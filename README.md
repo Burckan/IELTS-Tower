@@ -3,7 +3,7 @@
 A classroom game for IELTS Academic linking words (cohesive devices): Solo Ladder, Ladder Race and Team Battle,
 with a natural British voice (Emma). It installs as an app and works offline.
 
-**Play or install:** https://burckan.github.io/ielts-tower/
+**Play or install:** https://burckan.github.io/IELTS-Tower/
 
 ## Install it as an app
 - **iPhone / iPad:** open the link in Safari, tap Share, then **Add to Home Screen**.
