@@ -9,8 +9,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#080d18",
-  "theme_color": "#080d18",
+  "background_color": "#060b16",
+  "theme_color": "#060b16",
   "categories": [
     "education",
     "games"

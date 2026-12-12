@@ -8188,12 +8188,13 @@
       }
 
       const diffLabel = state.config.difficulty === 'easy' ? 'Band 5.5–6.5' : state.config.difficulty === 'hard' ? 'Band 7.5–9.0' : 'Band 6.5–7.5';
+      const shareUrl = 'https://tower.burckandereli.com';
       if (isBattle()) {
         state.lastVictorySummary = [
           `🏰 Tower of Cohesion — Team Battle Results`,
           `🏆 Winner: ${winner.icon} ${winner.name} (${winner.step}/${state.config.totalSteps} blocks • ${winner.score.toLocaleString()} pts)`,
           `🎯 Accuracy: ${acc}% | 🔥 Peak Streak: ${bestCombo}× | 📊 Questions: ${state.totalTurns}`,
-          `🔗 https://burckan.github.io/IELTS-Tower/`,
+          `🔗 ${shareUrl}`,
           `Created by Burçkan Dereli`
         ].join('\n');
       } else if (state.teams.length === 1) {
@@ -8201,7 +8202,7 @@
           `🏔️ Tower of Cohesion — Band 9 Summit Conquered!`,
           `🪜 Solo Ladder: ${state.config.totalSteps}/${state.config.totalSteps} Rungs (${diffLabel})`,
           `✨ Score: ${winner.score.toLocaleString()} pts | 🎯 Accuracy: ${acc}% | 🔥 Peak Streak: ${bestCombo}×`,
-          `🔗 https://burckan.github.io/IELTS-Tower/`,
+          `🔗 ${shareUrl}`,
           `Created by Burçkan Dereli`
         ].join('\n');
       } else {
@@ -8209,7 +8210,7 @@
           `👑 Tower of Cohesion — Ladder Race Winner!`,
           `🏆 Champion: ${winner.icon} ${winner.name} (${winner.step}/${state.config.totalSteps} rungs • ${winner.score.toLocaleString()} pts)`,
           `🎯 Accuracy: ${acc}% | 🔥 Peak Streak: ${bestCombo}× | 🪜 Turns: ${state.totalTurns}`,
-          `🔗 https://burckan.github.io/IELTS-Tower/`,
+          `🔗 ${shareUrl}`,
           `Created by Burçkan Dereli`
         ].join('\n');
       }
@@ -8222,7 +8223,7 @@
 
     let shareResetTimer = null;
     document.getElementById('btn-share-result').addEventListener('click', async () => {
-      const text = state.lastVictorySummary || '🏔️ Tower of Cohesion — IELTS Academic Linking Game\nhttps://burckan.github.io/IELTS-Tower/\nCreated by Burçkan Dereli';
+      const text = state.lastVictorySummary || '🏔️ Tower of Cohesion — IELTS Academic Linking Game\nhttps://tower.burckandereli.com\nCreated by Burçkan Dereli';
       const btn = document.getElementById('btn-share-result');
       let copied = false;
       try {
@@ -9643,7 +9644,7 @@
     // ==================== INSTALLABLE APP ====================
     // Offline support (service worker), an "Install app" button, the offline-download progress and the update notice.
     (function installableApp() {
-      const APP_BUILD = 'b7f2c9a634';
+      const APP_BUILD = 'd4e8a2c519';
       const ua = navigator.userAgent || '';
       const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       const isMacSafari = !isIOS && /Macintosh/.test(ua) && /Version\/\d+.*Safari\//.test(ua) && !/Chrome|Chromium|Edg\/|Firefox|OPR\//.test(ua);
