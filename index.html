@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="IELTS Academic linking-words game: build towers with cohesive devices. Solo, Ladder Race and Team Battle, with a natural British voice. Works offline." />
+  <meta name="author" content="Burçkan Dereli" />
   <meta name="theme-color" content="#080d18" />
   <meta name="application-name" content="IELTS Tower" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -89,21 +90,83 @@
       padding: 0;
       min-height: 100vh;
       background-color: var(--background);
-      background-image:
-        radial-gradient(ellipse 80% 50% at 18% -10%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 60%),
-        radial-gradient(ellipse 65% 45% at 88% -8%, color-mix(in srgb, var(--warning) 11%, transparent), transparent 58%),
-        radial-gradient(var(--grid-dot) 1px, transparent 1px);
-      background-size: 100% 100%, 100% 100%, 22px 22px;
-      background-attachment: fixed;
       color: var(--foreground);
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
     }
     button, input, select { font-family: inherit; color: inherit; }
-    button { cursor: pointer; background: none; }
+    button {
+      cursor: pointer;
+      background: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button:active:not(:disabled) { transform: scale(0.975); }
     button:disabled { cursor: default; }
     h1, h2, h3, p { margin: 0; }
     code { font-family: var(--font-mono); }
+
+    /* ==================== CROSS-DEVICE LIVING ATMOSPHERE BACKDROP ==================== */
+    /* Fixed layer avoids iOS Safari background-attachment:fixed repaint bugs; uses GPU transform3d only */
+    #ambient-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      background-color: var(--background);
+      background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+    .ambient-orb {
+      position: absolute;
+      border-radius: 999px;
+      will-change: transform, opacity;
+      pointer-events: none;
+    }
+    .ambient-orb-1 {
+      top: -18vh;
+      left: -10vw;
+      width: 68vmax;
+      height: 54vmax;
+      background: radial-gradient(circle, color-mix(in srgb, var(--primary) 17%, transparent) 0%, color-mix(in srgb, var(--primary-2) 7%, transparent) 42%, transparent 72%);
+      animation: auroraDriftA 22s ease-in-out infinite alternate;
+    }
+    .ambient-orb-2 {
+      top: -12vh;
+      right: -12vw;
+      width: 58vmax;
+      height: 48vmax;
+      background: radial-gradient(circle, color-mix(in srgb, var(--warning) 13%, transparent) 0%, color-mix(in srgb, var(--primary) 6%, transparent) 45%, transparent 72%);
+      animation: auroraDriftB 26s ease-in-out infinite alternate;
+    }
+    .ambient-orb-3 {
+      bottom: -24vh;
+      left: 22vw;
+      width: 56vmax;
+      height: 42vmax;
+      background: radial-gradient(circle, color-mix(in srgb, var(--primary-2) 11%, transparent) 0%, transparent 70%);
+      animation: auroraDriftC 30s ease-in-out infinite alternate;
+    }
+    html.light .ambient-orb-1 { opacity: 0.72; }
+    html.light .ambient-orb-2 { opacity: 0.65; }
+    html.light .ambient-orb-3 { opacity: 0.5; }
+
+    #app-root { position: relative; z-index: 1; }
+
+    @keyframes auroraDriftA {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(5vw, 4vh, 0) scale(1.08); }
+    }
+    @keyframes auroraDriftB {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(-5vw, 5vh, 0) scale(1.1); }
+    }
+    @keyframes auroraDriftC {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(3vw, -4vh, 0) scale(1.06); }
+    }
 
     /* Custom Scrollbars */
     ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -1357,7 +1420,9 @@
       font-size: 0.85rem;
       line-height: 1;
     }
-    .reveal-ready { animation: urgentPulse 0.9s infinite ease-in-out; }
+    .reveal-ready {
+      animation: revealPulse 1.15s infinite ease-in-out;
+    }
     .new-badge {
       display: inline-block;
       margin-left: 4px;
@@ -1371,6 +1436,293 @@
       vertical-align: middle;
     }
 
+    /* ==================== CREATOR SIGNATURE & COLOPHON ==================== */
+    .creator-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.32rem;
+      padding: 0.16rem 0.6rem;
+      border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--border));
+      background: linear-gradient(135deg, color-mix(in srgb, var(--warning) 14%, var(--content)), color-mix(in srgb, var(--primary) 8%, var(--content)));
+      color: var(--foreground);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.015em;
+      white-space: nowrap;
+      box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--warning) 40%, transparent);
+    }
+    .creator-badge .creator-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--gold);
+      box-shadow: 0 0 8px var(--gold);
+      flex-shrink: 0;
+    }
+    .creator-name {
+      color: var(--gold);
+      font-weight: 800;
+    }
+    html.light .creator-name { color: var(--gold); }
+
+    .site-colophon {
+      margin-top: 0.5rem;
+      padding: 0.85rem 1rem;
+      border-radius: 1rem;
+      border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--card) 72%, transparent);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+      font-size: 0.74rem;
+      color: var(--muted-foreground);
+    }
+    .site-colophon strong {
+      color: var(--foreground);
+      font-weight: 700;
+    }
+
+    /* ==================== CROSS-DEVICE MOTION & POLISH (60FPS GPU-COMPOSITED) ==================== */
+    /* Animated Tower Logo Crown Glint */
+    .brand-emblem { transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease; }
+    .brand-emblem:hover { transform: translateY(-1px) rotate(-3deg) scale(1.04); }
+    .logo-crown { transform-box: fill-box; transform-origin: center; animation: logoCrownFloat 3.4s ease-in-out infinite; }
+    @keyframes logoCrownFloat {
+      0%, 100% { transform: translateY(0) scale(1); opacity: 0.95; }
+      50% { transform: translateY(-1.4px) scale(1.1); opacity: 1; }
+    }
+
+    /* Shimmering Progress Conduits (Altitude Bar, Ladder Rails, Lit Heat Segments) */
+    #altitude-bar,
+    .ladder-rail-fill,
+    #heat-seg-1.bg-\[var\(--primary\)\],
+    #heat-seg-2.bg-\[var\(--primary\)\],
+    #heat-seg-3.bg-\[var\(--primary\)\],
+    #heat-seg-4.bg-\[var\(--primary\)\] {
+      position: relative;
+      overflow: hidden;
+    }
+    #altitude-bar::after,
+    #heat-seg-1.bg-\[var\(--primary\)\]::after,
+    #heat-seg-2.bg-\[var\(--primary\)\]::after,
+    #heat-seg-3.bg-\[var\(--primary\)\]::after,
+    #heat-seg-4.bg-\[var\(--primary\)\]::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(105deg, transparent 22%, rgba(255, 255, 255, 0.42) 50%, transparent 78%);
+      transform: translateX(-100%);
+      animation: barSheen 2.6s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .ladder-rail-fill::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; top: 0;
+      height: 55%;
+      background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.52), transparent);
+      transform: translateY(200%);
+      animation: railEnergyUp 2.4s linear infinite;
+      pointer-events: none;
+    }
+    @keyframes barSheen {
+      0% { transform: translateX(-110%); }
+      55%, 100% { transform: translateX(130%); }
+    }
+    @keyframes railEnergyUp {
+      0% { transform: translateY(220%); opacity: 0; }
+      20% { opacity: 0.9; }
+      80% { opacity: 0.9; }
+      100% { transform: translateY(-120%); opacity: 0; }
+    }
+
+    /* Active Climber Gentle Breathing + Landing Ripple Ring */
+    .climber-pin.climber-active-z .climber-svg {
+      animation: climberIdleBob 2.6s ease-in-out infinite;
+    }
+    @keyframes climberIdleBob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-2.5px); }
+    }
+    .rung-ripple {
+      position: absolute;
+      left: 50%;
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      border: 2px solid var(--success);
+      transform: translate(-50%, -50%) scale(0.4);
+      opacity: 0.9;
+      pointer-events: none;
+      z-index: 8;
+      animation: rungRippleOut 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes rungRippleOut {
+      0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0.92; }
+      100% { transform: translate(-50%, -50%) scale(2.8); opacity: 0; }
+    }
+
+    /* Staggered Answer Option Reveal + Keycap Hover Accent */
+    .opt-stagger {
+      animation: optSlideIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      animation-delay: calc(var(--i, 0) * 45ms);
+    }
+    @keyframes optSlideIn {
+      0% { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.985); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    #q-options [data-opt-row]:hover:not(.opacity-55):not(.border-\[var\(--success\)\]):not(.border-\[var\(--error\)\]) .opt-keycap {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 12%, var(--card));
+    }
+
+    /* Blank Slot Breathing Glow + Answer Filled Pop */
+    .blank-slot:not(.blank-filled) {
+      animation: blankBreath 2.2s ease-in-out infinite;
+    }
+    .blank-filled {
+      animation: blankFillPop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes blankBreath {
+      0%, 100% { box-shadow: 0 2px 0 0 color-mix(in srgb, var(--primary) 28%, transparent); }
+      50% { box-shadow: 0 4px 12px -2px color-mix(in srgb, var(--primary) 42%, transparent); }
+    }
+    @keyframes blankFillPop {
+      0% { transform: scale(0.88); opacity: 0.65; }
+      60% { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Speaking Pulse Ring (Emma Voice Active Feedback) */
+    .is-speaking {
+      border-color: var(--primary) !important;
+      background: color-mix(in srgb, var(--primary) 16%, var(--content)) !important;
+      color: var(--primary) !important;
+      animation: speakingPulse 1.15s ease-in-out infinite;
+    }
+    @keyframes speakingPulse {
+      0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 50%, transparent); }
+      55% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary) 0%, transparent); }
+    }
+
+    /* Score Roll-Up Bump */
+    .score-bump { animation: scoreBumpPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    @keyframes scoreBumpPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.16); }
+      100% { transform: scale(1); }
+    }
+
+    /* Enhanced Team Battle Block Drop Bounce + Brick Gloss Sweep + Floating Popups */
+    .battle-block { position: relative; }
+    .battle-block.block-drop {
+      animation: blockDropBounce 0.66s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .battle-block.block-drop::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 15%, rgba(255, 255, 255, 0.62) 50%, transparent 85%);
+      transform: translateX(-110%);
+      animation: brickGloss 0.72s ease-out 0.22s forwards;
+      pointer-events: none;
+    }
+    @keyframes blockDropBounce {
+      0% { transform: translate3d(0, -155px, 0) scale(0.92, 1.08); opacity: 0; }
+      52% { transform: translate3d(0, 2px, 0) scale(1.06, 0.88); opacity: 1; }
+      74% { transform: translate3d(0, -5px, 0) scale(0.98, 1.03); opacity: 1; }
+      100% { transform: translate3d(0, 0, 0) scale(1, 1); opacity: 1; }
+    }
+    @keyframes brickGloss {
+      0% { transform: translateX(-120%); }
+      100% { transform: translateX(130%); }
+    }
+
+    /* Team Battle Floating Tower Score Popups */
+    .battle-float-popup {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 6;
+      white-space: nowrap;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 800;
+      background: var(--card);
+      border: 1.5px solid var(--success);
+      color: var(--success);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
+      pointer-events: none;
+      animation: floatUpFade 1.2s ease-out forwards;
+    }
+    .battle-float-popup.is-bad { border-color: var(--error); color: var(--error); }
+    .battle-float-popup.is-steal { border-color: var(--gold); color: var(--gold); }
+
+    /* Team Battle Scoreboard Leader Top Sheen + Streak Flame Dance */
+    .battle-score-card.is-leader::after {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--gold), #fef08a, var(--gold), transparent);
+      transform: translateX(-100%);
+      animation: leaderEdgeSheen 3.2s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes leaderEdgeSheen {
+      0% { transform: translateX(-100%); }
+      55%, 100% { transform: translateX(100%); }
+    }
+    .streak-flame {
+      display: inline-block;
+      animation: flameDance 0.9s ease-in-out infinite alternate;
+      transform-origin: bottom center;
+    }
+    @keyframes flameDance {
+      0% { transform: scale(1) rotate(-5deg); }
+      100% { transform: scale(1.18) rotate(5deg); }
+    }
+    .lock-pop { animation: lockPopAnim 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    @keyframes lockPopAnim {
+      0% { transform: scale(0.9); }
+      55% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+    @keyframes revealPulse {
+      0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 58%, transparent), 0 12px 28px -10px color-mix(in srgb, var(--primary) 65%, transparent); }
+      50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary) 0%, transparent), 0 16px 34px -8px color-mix(in srgb, var(--primary) 80%, transparent); }
+    }
+
+    /* Victory Crest Golden Halo & Staggered Stat Reveal */
+    .victory-crest-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 4.5rem;
+      height: 4.5rem;
+    }
+    .victory-crest-halo {
+      position: absolute;
+      inset: -8px;
+      border-radius: 999px;
+      background: radial-gradient(circle, color-mix(in srgb, var(--gold) 44%, transparent) 0%, color-mix(in srgb, var(--primary) 16%, transparent) 48%, transparent 72%);
+      animation: auraPulse 2.4s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .vic-stat-card {
+      animation: optSlideIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      animation-delay: calc(var(--i, 0) * 70ms);
+    }
+
     .projector-mode .battle-score-val { font-size: 2.35rem; line-height: 2.65rem; }
     .projector-mode .battle-status { font-size: 0.86rem; line-height: 1.32rem; }
     .projector-mode .battle-tower-label { font-size: 0.92rem; }
@@ -1379,6 +1731,11 @@
     .projector-mode .pick-chip { min-width: 2.05rem; height: 2.05rem; font-size: 1.05rem; }
 
     @media (prefers-reduced-motion: reduce) {
+      .ambient-orb, .logo-crown, #altitude-bar::after, .ladder-rail-fill::after,
+      #heat-seg-1::after, #heat-seg-2::after, #heat-seg-3::after, #heat-seg-4::after,
+      .climber-pin.climber-active-z .climber-svg, .rung-ripple, .opt-stagger,
+      .blank-slot, .blank-filled, .is-speaking, .score-bump, .battle-block.block-drop::after,
+      .battle-score-card.is-leader::after, .streak-flame, .lock-pop, .victory-crest-halo, .vic-stat-card,
       .battle-block.block-drop, .battle-block.block-fall, .battle-block.block-flash,
       .battle-tower.tower-wobble .battle-stack, .battle-turn-tag, .battle-crown, .reveal-ready, .battle-pop,
       .anim-camera-shake, .anim-shake-x, .anim-combo, .anim-crown-float, .anim-urgent-pulse, .rung-beacon, .climber-aura {
@@ -1439,6 +1796,13 @@
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-0 m-0">
+  <!-- GPU-Composited Ambient Aurora & Blueprint Backdrop (60fps across iOS, Android, Desktop & Projectors) -->
+  <div id="ambient-backdrop" aria-hidden="true">
+    <div class="ambient-orb ambient-orb-1"></div>
+    <div class="ambient-orb ambient-orb-2"></div>
+    <div class="ambient-orb ambient-orb-3"></div>
+  </div>
+
   <!-- Full-Viewport Theme-Aware Visual Effects Canvas (Climb Sparks, Combo Shards, Fireworks & Confetti) -->
   <canvas id="fx-canvas" class="fixed inset-0 pointer-events-none z-50 hidden"></canvas>
 
@@ -1450,14 +1814,17 @@
           <svg viewBox="0 0 36 36" width="24" height="24" fill="none">
             <path d="M12 31V9.5M24 31V9.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
             <path d="M12 26H24M12 20.5H24M12 15H24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
-            <path d="M18 4L21.5 8.5L18 7.2L14.5 8.5L18 4Z" fill="#fbbf24"/>
-            <circle cx="18" cy="4" r="1.4" fill="#fef08a"/>
+            <g class="logo-crown">
+              <path d="M18 4L21.5 8.5L18 7.2L14.5 8.5L18 4Z" fill="#fbbf24"/>
+              <circle cx="18" cy="4" r="1.4" fill="#fef08a"/>
+            </g>
           </svg>
         </div>
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <h1 class="font-display text-base sm:text-lg font-extrabold tracking-tight">Tower of Cohesion</h1>
             <span class="brand-pill">300 Qs • 230+ Linkers</span>
+            <span class="creator-badge"><span class="creator-dot" aria-hidden="true"></span>Created by <span class="creator-name">Burçkan Dereli</span></span>
           </div>
           <p class="text-xs text-[var(--muted-foreground)]">Academic Task 1 &amp; Task 2 Conjunctions • Solo Ladder, Ladder Race &amp; Team Battle with Voice &amp; FX</p>
         </div>
@@ -1950,7 +2317,10 @@
     <!-- ==================== VIEW 3: SUMMIT VICTORY ==================== -->
     <section id="view-victory" class="hidden surface-card rounded-2xl p-5 sm:p-6 space-y-5 anim-card-in">
       <div class="text-center space-y-2 border-b border-[var(--border)] pb-5">
-        <div class="text-3xl anim-crown-float inline-block">👑</div>
+        <div class="victory-crest-wrap mx-auto">
+          <div class="victory-crest-halo" aria-hidden="true"></div>
+          <div class="text-3xl anim-crown-float inline-block relative">👑</div>
+        </div>
         <h2 id="vic-title" class="font-display text-xl font-extrabold">Summit Conquered! Band 9 Citadel Reached!</h2>
         <p id="vic-subtitle" class="text-xs text-[var(--muted-foreground)]"></p>
       </div>
@@ -1983,6 +2353,16 @@
         </button>
       </div>
     </section>
+
+    <!-- Creator Attribution Colophon -->
+    <footer class="site-colophon">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-display font-bold text-[var(--foreground)]">Tower of Cohesion</span>
+        <span aria-hidden="true">•</span>
+        <span>Created by <strong class="creator-name">Burçkan Dereli</strong></span>
+      </div>
+      <div class="text-xs font-mono">IELTS Academic Cohesion • Solo Ladder, Ladder Race &amp; Team Battle</div>
+    </footer>
   </main>
 
   <!-- ==================== MODAL: NATURAL VOICE STUDIO ==================== -->
@@ -3169,9 +3549,17 @@
       else setTimeout(warm, 800);
     })();
 
+    function setSpeakingVisual(kind, active) {
+      const listenBtn = document.getElementById('btn-listen-q');
+      const pronBtn = document.getElementById('btn-pronounce-ans');
+      if (listenBtn) listenBtn.classList.toggle('is-speaking', !!(active && kind === 'excerpt'));
+      if (pronBtn) pronBtn.classList.toggle('is-speaking', !!(active && kind === 'pronounce'));
+    }
+
     function stopSpeech() {
       speechRunId += 1;
       stopNaturalVoice();
+      setSpeakingVisual('', false);
       if (speechDelayTimer) {
         clearTimeout(speechDelayTimer);
         speechDelayTimer = null;
@@ -3255,21 +3643,26 @@
             idx += 1;
             if (idx < chunks.length) {
               utt.onend = () => { if (myRun === speechRunId) speakNext(); };
+            } else {
+              utt.onend = () => { if (myRun === speechRunId) setSpeakingVisual('', false); };
             }
+            utt.onerror = () => { if (myRun === speechRunId) setSpeakingVisual('', false); };
             window.speechSynthesis.speak(utt);
           };
 
           speakNext();
-        } catch (_) {}
+        } catch (_) { setSpeakingVisual('', false); }
       };
 
       const startSpeaking = () => {
         if (myRun !== speechRunId) return;
+        setSpeakingVisual(kind, true);
         if (usingBuiltInVoice()) {
           const plan = planNaturalClips(clean);
           if (plan && plan.length) {
             playNaturalPlan(plan, myRun).then(ok => {
               if (!ok && myRun === speechRunId) speakWithBrowserVoice();
+              else if (myRun === speechRunId) setSpeakingVisual('', false);
             });
             return;
           }
@@ -3520,25 +3913,37 @@
       });
     });
 
+    const prefersReducedMotion = () => {
+      try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (_) { return false; }
+    };
+
     function ensureFxLoop() {
+      if (prefersReducedMotion()) { fxParticles = []; return; }
       const canvas = document.getElementById('fx-canvas');
       if (!canvas || typeof canvas.getContext !== 'function') return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = window.innerWidth || 1024;
       const h = window.innerHeight || 768;
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
+      const bw = Math.round(w * dpr);
+      const bh = Math.round(h * dpr);
+      if (canvas.width !== bw || canvas.height !== bh) {
+        canvas.width = bw;
+        canvas.height = bh;
+        canvas.style.width = `${w}px`;
+        canvas.style.height = `${h}px`;
       }
+      if (w < 640 && fxParticles.length > 90) fxParticles = fxParticles.slice(-90);
       canvas.classList.remove('hidden');
       if (fxFrame) return;
 
       function tick() {
-        const cw = canvas.width;
-        const ch = canvas.height;
-        ctx.clearRect(0, 0, cw, ch);
+        const curW = window.innerWidth || 1024;
+        const curH = window.innerHeight || 768;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, curW, curH);
         const remaining = [];
         for (let i = 0; i < fxParticles.length; i++) {
           const p = fxParticles[i];
@@ -3548,7 +3953,7 @@
           p.vx *= p.drag;
           p.rot += p.vr;
           p.life -= p.decay;
-          if (p.life > 0 && p.y < ch + 40 && p.x > -40 && p.x < cw + 40) {
+          if (p.life > 0 && p.y < curH + 40 && p.x > -40 && p.x < curW + 40) {
             remaining.push(p);
             ctx.save();
             ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
@@ -3584,7 +3989,7 @@
         if (fxParticles.length > 0) {
           fxFrame = requestAnimationFrame(tick);
         } else {
-          ctx.clearRect(0, 0, cw, ch);
+          ctx.clearRect(0, 0, curW, curH);
           canvas.classList.add('hidden');
           fxFrame = null;
         }
@@ -4380,6 +4785,19 @@
         }
       });
 
+      // Expanding landing ripple on climbed rung
+      if (animType === 'anim-climb') {
+        const floatLayer = document.getElementById('ladder-float-layer');
+        const ry = state.rungCoords[activeTeam.step];
+        if (floatLayer && ry !== undefined) {
+          const rip = document.createElement('div');
+          rip.className = 'rung-ripple';
+          rip.style.top = `${ry}px`;
+          floatLayer.appendChild(rip);
+          setTimeout(() => { if (rip.parentElement) rip.parentElement.removeChild(rip); }, 760);
+        }
+      }
+
       // Camera shake on slip
       const frame = document.getElementById('ladder-stage-frame');
       if (frame) {
@@ -4420,6 +4838,11 @@
         state.displayedScore = targetScore;
         scoreEl.textContent = targetScore.toLocaleString();
         return;
+      }
+      if (diff > 0) {
+        scoreEl.classList.remove('score-bump');
+        void scoreEl.offsetWidth;
+        scoreEl.classList.add('score-bump');
       }
       let stepIdx = 0;
       const totalSteps = 14;
@@ -4579,15 +5002,15 @@
       }
     }
 
-    function renderOptionButtons() {
+    function renderOptionButtons(stagger = false) {
       const letters = ['A', 'B', 'C', 'D'];
       const optBox = document.getElementById('q-options');
       optBox.innerHTML = state.shuffledOptions.map((opt, idx) => {
         const isElim = state.eliminatedIdxs.has(idx);
         return `
-          <div data-opt-row="${idx}" class="rounded-xl border ${isElim ? 'border-[var(--border)] opacity-45' : 'border-[var(--border)] hover:border-[var(--primary)]'} bg-[var(--content)] flex items-stretch transition overflow-hidden">
+          <div data-opt-row="${idx}" style="--i:${idx}" class="${stagger ? 'opt-stagger ' : ''}rounded-xl border ${isElim ? 'border-[var(--border)] opacity-45' : 'border-[var(--border)] hover:border-[var(--primary)]'} bg-[var(--content)] flex items-stretch transition overflow-hidden">
             <button type="button" data-opt-idx="${idx}" class="option-btn flex-1 p-3.5 text-left flex items-center gap-3 transition">
-              <span class="w-7 h-7 rounded-lg border border-[var(--border)] bg-[var(--card)] flex items-center justify-center text-xs font-bold font-mono shrink-0">${letters[idx]}</span>
+              <span class="opt-keycap w-7 h-7 rounded-lg border border-[var(--border)] bg-[var(--card)] flex items-center justify-center text-xs font-bold font-mono shrink-0 transition">${letters[idx]}</span>
               <span class="proj-opt text-sm font-semibold ${isElim ? 'line-through' : ''}">${escapeHtml(opt)}</span>
             </button>
             <button type="button" data-elim-idx="${idx}" class="px-3 border-l border-[var(--border)] hover:bg-[var(--accent)] text-xs font-mono text-[var(--muted-foreground)] transition" title="${isElim ? 'Restore option' : 'Cross out / eliminate distractor'}">
@@ -4650,7 +5073,7 @@
         [opts[i], opts[j]] = [opts[j], opts[i]];
       }
       state.shuffledOptions = opts;
-      renderOptionButtons();
+      renderOptionButtons(true);
       if (isBattle()) battleOnQuestionPresented();
 
       if (state.config.useTimer) startTimer();
@@ -5043,19 +5466,19 @@
       const bestCombo = Math.max(...state.teams.map(t => t.maxCombo));
 
       document.getElementById('vic-stats').innerHTML = `
-        <div class="vic-stat-card p-4 rounded-xl text-center">
+        <div class="vic-stat-card p-4 rounded-xl text-center" style="--i:0">
           <div class="text-[10px] text-[var(--muted-foreground)] uppercase font-bold tracking-wider">Winning Score</div>
           <div class="text-xl font-extrabold font-mono mt-1 tabular-nums text-[var(--primary)]">${winner.score.toLocaleString()}</div>
         </div>
-        <div class="vic-stat-card p-4 rounded-xl text-center">
+        <div class="vic-stat-card p-4 rounded-xl text-center" style="--i:1">
           <div class="text-[10px] text-[var(--muted-foreground)] uppercase font-bold tracking-wider">Peak Combo</div>
-          <div class="text-xl font-extrabold font-mono mt-1 tabular-nums text-[var(--warning)]">${bestCombo}× 🔥</div>
+          <div class="text-xl font-extrabold font-mono mt-1 tabular-nums text-[var(--warning)]">${bestCombo}× <span class="streak-flame">🔥</span></div>
         </div>
-        <div class="vic-stat-card p-4 rounded-xl text-center">
+        <div class="vic-stat-card p-4 rounded-xl text-center" style="--i:2">
           <div class="text-[10px] text-[var(--muted-foreground)] uppercase font-bold tracking-wider">Accuracy</div>
           <div class="text-xl font-extrabold font-mono mt-1 tabular-nums text-[var(--success)]">${acc}%</div>
         </div>
-        <div class="vic-stat-card p-4 rounded-xl text-center">
+        <div class="vic-stat-card p-4 rounded-xl text-center" style="--i:3">
           <div class="text-[10px] text-[var(--muted-foreground)] uppercase font-bold tracking-wider">${isBattle() ? 'Questions' : 'Total Turns'}</div>
           <div class="text-xl font-extrabold font-mono mt-1 tabular-nums">${state.totalTurns}</div>
         </div>
@@ -5498,7 +5921,7 @@
               <div id="bsc-score-${t.idx}" class="battle-score-val">${(battleShownScores[t.idx] || 0).toLocaleString()}</div>
               <div class="text-right text-xs font-mono leading-none space-y-1 pb-1">
                 <div>🧱 <strong>${t.step}</strong>/${state.config.totalSteps}</div>
-                <div class="${t.combo >= 2 ? 'text-[var(--warning)] font-bold' : 'text-[var(--muted-foreground)]'}">${t.combo >= 2 ? `🔥 ${t.combo}× streak` : `${t.combo}× streak`}</div>
+                <div class="${t.combo >= 2 ? 'text-[var(--warning)] font-bold' : 'text-[var(--muted-foreground)]'}">${t.combo >= 2 ? `<span class="streak-flame">🔥</span> ${t.combo}× streak` : `${t.combo}× streak`}</div>
               </div>
             </div>
             <div class="mt-1"><span id="bsc-status-${t.idx}" class="battle-status ${stCls}">${stText}</span></div>
@@ -5687,6 +6110,19 @@
       });
     }
 
+    function spawnBattlePopup(teamIdx, text, tone = 'good') {
+      const tower = document.getElementById(`battle-tower-${teamIdx}`);
+      if (!tower) return;
+      const stack = document.getElementById(`battle-stack-${teamIdx}`);
+      const stackH = stack ? stack.offsetHeight : 0;
+      const el = document.createElement('div');
+      el.className = `battle-float-popup${tone === 'bad' ? ' is-bad' : tone === 'steal' ? ' is-steal' : ''}`;
+      el.style.bottom = `${Math.min(Math.max(24, stackH + 16), Math.max(40, (tower.clientHeight || 280) - 58))}px`;
+      el.textContent = text;
+      tower.appendChild(el);
+      setTimeout(() => { if (el.parentElement) el.parentElement.removeChild(el); }, 1250);
+    }
+
     function spawnBattleSparks(teamIdx, strength = 1) {
       const t = state.teams[teamIdx];
       const stack = document.getElementById(`battle-stack-${teamIdx}`);
@@ -5829,7 +6265,10 @@
       b.mainResult = r;
       b.prevLeader = prevLeader;
       playTone('wrong', Math.max(2, r.brokeCombo));
-      if (r.lostBlock) spawnBattleShards(team.idx);
+      if (r.lostBlock) {
+        spawnBattleShards(team.idx);
+        spawnBattlePopup(team.idx, '▼ −1 BLOCK', 'bad');
+      }
 
       // Open the steal: the correct answer stays hidden until the steal is resolved.
       b.phase = 'steal';
@@ -5930,8 +6369,17 @@
 
       renderBattleStage(fx);
       renderBattleLockPanel();
-      fx.added.forEach(i => spawnBattleSparks(i, state.teams[i].combo || 2));
-      Object.keys(fx.removed).forEach(i => spawnBattleShards(Number(i)));
+      fx.added.forEach(i => {
+        spawnBattleSparks(i, state.teams[i].combo || 2);
+        const r = results && results[i];
+        const pts = r && r.gained ? `+${r.gained}` : '+1 BLOCK';
+        spawnBattlePopup(i, r && r.stole ? `⚡ STEAL ${pts}` : `▲ ${pts}`, r && r.stole ? 'steal' : 'good');
+      });
+      Object.keys(fx.removed).forEach(i => {
+        const idx = Number(i);
+        spawnBattleShards(idx);
+        spawnBattlePopup(idx, '▼ −1 BLOCK', 'bad');
+      });
       if (fx.added.length && !battleTurnsMode()) showStepDelta(`▲ ${fx.added.length} BLOCK${fx.added.length === 1 ? '' : 'S'}`, true);
       else if (fx.added.length) showStepDelta('▲ +1 BLOCK', true);
 
@@ -6098,6 +6546,8 @@
       playTone('tick');
       renderBattleLockPanel();
       renderBattleScoreboard();
+      const rowBtn = document.querySelector(`#battle-lock-grid button[data-lock-team="${btn.dataset.lockTeam}"][data-lock-opt="${btn.dataset.lockOpt}"]`);
+      if (rowBtn) rowBtn.classList.add('lock-pop');
     });
 
     document.getElementById('btn-battle-reveal').addEventListener('click', () => {
@@ -6230,7 +6680,7 @@
     // ==================== INSTALLABLE APP ====================
     // Offline support (service worker), an "Install app" button, the offline-download progress and the update notice.
     (function installableApp() {
-      const APP_BUILD = '9e4c7b2a10';
+      const APP_BUILD = 'a7f3c8e512';
       const ua = navigator.userAgent || '';
       const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       const isMacSafari = !isIOS && /Macintosh/.test(ua) && /Version\/\d+.*Safari\//.test(ua) && !/Chrome|Chromium|Edg\/|Firefox|OPR\//.test(ua);
