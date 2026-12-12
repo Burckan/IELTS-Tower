@@ -285,6 +285,7 @@
     .w-8 { width: 2rem; }
     .w-10 { width: 2.5rem; }
     .w-14 { width: 3.5rem; }
+    .w-24 { width: 6rem; }
     .h-2\.5 { height: 0.625rem; }
     .h-3 { height: 0.75rem; }
     .h-4 { height: 1rem; }
@@ -326,6 +327,7 @@
     .gap-2\.5 { gap: 0.625rem; }
     .gap-3 { gap: 0.75rem; }
     .gap-4 { gap: 1rem; }
+    .gap-5 { gap: 1.25rem; }
 
     .p-0 { padding: 0; }
     .p-2 { padding: 0.5rem; }
@@ -359,6 +361,7 @@
     .pt-4 { padding-top: 1rem; }
     .pb-2 { padding-bottom: 0.5rem; }
     .pb-2\.5 { padding-bottom: 0.625rem; }
+    .pb-3 { padding-bottom: 0.75rem; }
     .pb-4 { padding-bottom: 1rem; }
     .pb-5 { padding-bottom: 1.25rem; }
 
@@ -2723,6 +2726,445 @@
       100% { opacity: 1; transform: perspective(700px) rotateX(0deg) scale(1); }
     }
 
+    /* ==================== LAYOUT 4.0: THE GRAND ARCHITECTURAL ATELIER ==================== */
+    /* Whisper-Slim Floating Top Bar & Grouped Segmented Docks */
+    .atelier-nav {
+      background:
+        linear-gradient(180deg, var(--surface-top-sheen) 0%, transparent 55%),
+        var(--glass-bg);
+      backdrop-filter: blur(22px) saturate(145%);
+      -webkit-backdrop-filter: blur(22px) saturate(145%);
+      border: 1px solid var(--border-strong);
+      border-radius: 1.25rem;
+      padding: 0.58rem 0.95rem;
+      box-shadow: var(--shadow-card);
+      position: sticky;
+      top: 0.65rem;
+      z-index: 35;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem 1rem;
+    }
+    .atelier-brand-divider {
+      width: 1px;
+      height: 1.2rem;
+      background: var(--border-strong);
+      flex-shrink: 0;
+    }
+    .nav-dock {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.24rem;
+      border-radius: 0.92rem;
+      background: color-mix(in srgb, var(--content) 72%, transparent);
+      border: 1px solid var(--border);
+    }
+    .nav-dock .nav-btn {
+      border-radius: 0.68rem;
+      padding: 0.38rem 0.68rem;
+      background: transparent;
+      border-color: transparent;
+      font-size: 0.74rem;
+    }
+    .nav-dock .nav-btn:hover {
+      background: color-mix(in srgb, var(--card-elevated) 82%, transparent);
+      border-color: var(--border-strong);
+    }
+    .nav-dock .nav-btn.border-\[var\(--primary\)\] {
+      background: color-mix(in srgb, var(--primary) 14%, var(--card));
+      border-color: color-mix(in srgb, var(--primary) 55%, transparent);
+    }
+    .nav-dock .nav-btn.border-\[var\(--success\)\] {
+      background: color-mix(in srgb, var(--success) 12%, var(--card));
+      border-color: color-mix(in srgb, var(--success) 52%, transparent);
+    }
+
+    /* ACT I: Full-Bleed Architectural Gallery Hero */
+    .atelier-hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 1.65rem;
+      padding: 1.5rem 1.35rem;
+      background:
+        radial-gradient(ellipse 56% 110% at 84% 48%, color-mix(in srgb, var(--gold) 16%, transparent), transparent 65%),
+        radial-gradient(ellipse 60% 95% at 6% 0%, color-mix(in srgb, var(--primary) 17%, transparent), transparent 62%),
+        linear-gradient(145deg, color-mix(in srgb, var(--card-elevated) 94%, var(--primary) 6%) 0%, var(--card) 58%, color-mix(in srgb, var(--card) 92%, var(--gold) 8%) 100%);
+      border: 1px solid var(--border-strong);
+      box-shadow:
+        0 28px 64px -26px rgba(2, 6, 23, 0.88),
+        0 1px 0 var(--surface-specular) inset;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.5rem;
+      align-items: center;
+    }
+    html.light .atelier-hero {
+      box-shadow:
+        0 24px 52px -24px rgba(15, 23, 42, 0.16),
+        0 1px 0 rgba(255, 255, 255, 0.95) inset;
+    }
+    @media (min-width: 860px) {
+      .atelier-hero {
+        padding: 2rem 2.35rem;
+        grid-template-columns: minmax(0, 1.35fr) 316px;
+        gap: 2rem;
+      }
+    }
+    .atelier-hero::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 8%; right: 8%;
+      height: 1.5px;
+      background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary) 75%, transparent) 28%, color-mix(in srgb, var(--gold) 90%, transparent) 72%, transparent);
+      pointer-events: none;
+    }
+    .atelier-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.88rem, 3.4vw, 2.82rem);
+      line-height: 1.08;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--foreground);
+    }
+    .atelier-title em {
+      font-style: italic;
+      font-weight: 700;
+      background: linear-gradient(120deg, var(--primary) 0%, var(--gold) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .atelier-lead {
+      font-size: 0.92rem;
+      line-height: 1.62;
+      color: var(--muted-foreground);
+      max-width: 36rem;
+    }
+    /* Hairline-Divided Editorial Telemetry Ribbon (Replaces Boxy Stat Cards) */
+    .atelier-telemetry {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem 0;
+      padding: 0.85rem 0 0.25rem;
+      border-top: 1px solid var(--border);
+    }
+    @media (min-width: 560px) {
+      .atelier-telemetry { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    .telemetry-cell {
+      padding: 0 0.85rem;
+      border-left: 1px solid var(--border);
+    }
+    .telemetry-cell:first-child { padding-left: 0; border-left: 0; }
+    @media (max-width: 559px) {
+      .telemetry-cell:nth-child(odd) { padding-left: 0; border-left: 0; }
+    }
+    .telemetry-val {
+      font-family: var(--font-display);
+      font-size: 1.38rem;
+      font-weight: 800;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+    .telemetry-lbl {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted-foreground);
+      margin-top: 0.16rem;
+    }
+
+    /* Grand Living Citadel Panorama Stage */
+    .atelier-panorama {
+      position: relative;
+      display: none;
+      width: 100%;
+      height: 268px;
+      border-radius: 1.35rem;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 85% 58% at 50% 8%, color-mix(in srgb, var(--gold) 22%, transparent), transparent 68%),
+        radial-gradient(ellipse 75% 75% at 50% 72%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 72%),
+        linear-gradient(180deg, color-mix(in srgb, var(--primary-2) 16%, var(--background-deep)) 0%, var(--background-deep) 100%);
+      border: 1px solid color-mix(in srgb, var(--border-strong) 80%, transparent);
+      box-shadow: inset 0 0 36px rgba(2, 6, 23, 0.58), 0 18px 40px -20px rgba(2, 6, 23, 0.8);
+    }
+    html.light .atelier-panorama {
+      background:
+        radial-gradient(ellipse 85% 58% at 50% 8%, color-mix(in srgb, var(--warning) 22%, transparent), transparent 68%),
+        linear-gradient(180deg, #dbeafe 0%, #eff6ff 55%, #f4efe6 100%);
+      box-shadow: inset 0 0 24px rgba(15, 23, 42, 0.08), var(--shadow-soft);
+    }
+    @media (min-width: 860px) { .atelier-panorama { display: block; } }
+    .climber-beacon-dot {
+      animation: climberBeaconClimb 7s ease-in-out infinite;
+    }
+    @keyframes climberBeaconClimb {
+      0%, 100% { transform: translateY(0px); opacity: 0.9; }
+      50% { transform: translateY(-118px); opacity: 1; }
+    }
+    .monument-orbit-rev {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: slowSpin 52s linear infinite reverse;
+    }
+
+    /* ACT II: Full-Width Expedition Gallery Showcase */
+    .atelier-section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+      padding: 0 0.25rem;
+    }
+    .atelier-section-title {
+      font-family: var(--font-display);
+      font-size: 1.18rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .expedition-grid {
+      display: grid;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+      gap: 0.8rem;
+    }
+    @media (min-width: 560px) { .expedition-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 980px) { .expedition-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+    .expedition-grid .preset-card {
+      border-radius: 1.15rem;
+      padding: 1rem 1.05rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 122px;
+    }
+    .expedition-grid .preset-card.border-2 {
+      transform: translateY(-2px);
+    }
+
+    /* ACT III: Hairline-Divided Bespoke Atelier Configurator + Architectural Elevation Atlas */
+    .atelier-card {
+      border-radius: 1.45rem;
+      background:
+        linear-gradient(180deg, var(--surface-top-sheen) 0%, transparent 24%),
+        var(--card);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-card);
+      padding: 1.35rem 1.4rem;
+    }
+    @media (min-width: 640px) { .atelier-card { padding: 1.7rem 1.85rem; } }
+    .atelier-row {
+      padding: 1.05rem 0;
+      border-top: 1px solid var(--border);
+    }
+    .atelier-row:first-of-type { padding-top: 0; border-top: 0; }
+    .atelier-switch-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.72rem;
+    }
+    .atelier-switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      cursor: pointer;
+      padding: 0.42rem 0.65rem;
+      border-radius: 0.75rem;
+      transition: background-color 0.18s ease;
+    }
+    .atelier-switch-row:hover { background: color-mix(in srgb, var(--content) 80%, transparent); }
+
+    /* Architectural Sky-Zone Elevation Spine (Lobby Right Column) */
+    .atlas-spine {
+      position: relative;
+      padding-left: 1.65rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+    .atlas-spine::before {
+      content: "";
+      position: absolute;
+      left: 7px;
+      top: 14px;
+      bottom: 14px;
+      width: 2.5px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--gold) 0%, var(--primary-2) 32%, var(--primary) 62%, var(--success) 82%, var(--border-strong) 100%);
+    }
+    .atlas-node {
+      position: relative;
+      padding: 0.62rem 0.85rem;
+      border-radius: 0.88rem;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .atlas-node::before {
+      content: "";
+      position: absolute;
+      left: -1.48rem;
+      top: 50%;
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      transform: translateY(-50%);
+      background: var(--node-c, var(--primary));
+      box-shadow: 0 0 0 3px var(--card), 0 0 10px color-mix(in srgb, var(--node-c, var(--primary)) 65%, transparent);
+    }
+    .atlas-node:hover {
+      transform: translateX(3px);
+      border-color: color-mix(in srgb, var(--node-c, var(--primary)) 65%, var(--border));
+    }
+    .mechanics-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.55rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+    .mech-pill {
+      padding: 0.62rem 0.72rem;
+      border-radius: 0.85rem;
+      background: color-mix(in srgb, var(--content) 76%, transparent);
+      border: 1px solid var(--border);
+      font-size: 0.72rem;
+      line-height: 1.42;
+    }
+
+    /* VIEW 2: CINEMATIC FOCUS THEATRE (Unified Cockpit Ribbon + 4/8 Split Stage) */
+    .cockpit-ribbon {
+      border-radius: 1.25rem;
+      padding: 0.78rem 1.15rem;
+      background:
+        linear-gradient(180deg, var(--surface-top-sheen) 0%, transparent 45%),
+        var(--card);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem 1.2rem;
+    }
+    .cockpit-combo-inline {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.38rem 0.78rem;
+      border-radius: 0.9rem;
+      border: 1px solid var(--border);
+      background: var(--content);
+      transition: all 0.25s ease;
+    }
+    .focus-theater {
+      width: 100%;
+      max-width: 56rem;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    #view-game .ladder-viewport { height: 560px; }
+    @media (max-width: 1023px) { #view-game .ladder-viewport { height: 340px; } }
+    .editorial-stage-card {
+      border-radius: 1.45rem;
+      padding: 1.35rem 1.35rem;
+    }
+    @media (min-width: 640px) { .editorial-stage-card { padding: 1.85rem 2.1rem; } }
+    .editorial-stage-card .excerpt-box {
+      font-size: 1.18rem;
+      line-height: 1.88;
+      padding: 1.35rem 1.5rem;
+      border-radius: 1.1rem;
+    }
+    @media (min-width: 640px) {
+      .editorial-stage-card .excerpt-box {
+        font-size: 1.24rem;
+        padding: 1.55rem 1.8rem;
+      }
+    }
+
+    /* Choreographed Stage & Excerpt Transitions */
+    .anim-stage-in { animation: stageEnter 0.44s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @keyframes stageEnter {
+      0% { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.992); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    .anim-excerpt-in { animation: excerptReveal 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @keyframes excerptReveal {
+      0% { opacity: 0; transform: translate3d(0, 8px, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+
+    /* VIEW 3: GRAND ROYAL CITATION VICTORY HALL */
+    .victory-pavilion {
+      position: relative;
+      overflow: hidden;
+      border-radius: 1.65rem;
+      padding: 2rem 1.5rem 1.65rem;
+      background:
+        radial-gradient(ellipse 68% 60% at 50% 0%, color-mix(in srgb, var(--gold) 20%, transparent), transparent 72%),
+        linear-gradient(180deg, color-mix(in srgb, var(--card-elevated) 92%, var(--gold) 8%) 0%, var(--card) 52%);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-card);
+    }
+    @media (min-width: 640px) { .victory-pavilion { padding: 2.5rem 2.6rem 2rem; } }
+    .victory-rays {
+      position: absolute;
+      top: -110px;
+      left: 50%;
+      width: 340px;
+      height: 340px;
+      transform: translateX(-50%);
+      background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--gold) 12%, transparent) 0deg 10deg, transparent 10deg 24deg);
+      border-radius: 999px;
+      mask-image: radial-gradient(circle, rgba(0,0,0,0.85) 0%, transparent 70%);
+      -webkit-mask-image: radial-gradient(circle, rgba(0,0,0,0.85) 0%, transparent 70%);
+      animation: victoryRaysSpin 48s linear infinite;
+      pointer-events: none;
+      z-index: 0;
+    }
+    @keyframes victoryRaysSpin {
+      from { transform: translateX(-50%) rotate(0deg); }
+      to { transform: translateX(-50%) rotate(360deg); }
+    }
+    .victory-title-grand {
+      font-family: var(--font-display);
+      font-size: clamp(1.55rem, 3vw, 2.25rem);
+      line-height: 1.15;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+    }
+    .victory-metrics-ribbon {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      border-radius: 1.15rem;
+      border: 1px solid var(--border-strong);
+      background: color-mix(in srgb, var(--content) 82%, transparent);
+      overflow: hidden;
+    }
+    @media (min-width: 640px) { .victory-metrics-ribbon { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    .victory-metrics-ribbon .vic-stat-card {
+      border: 0;
+      border-radius: 0;
+      border-left: 1px solid var(--border);
+      background: transparent;
+      box-shadow: none;
+      padding: 1.05rem 0.8rem;
+    }
+    .victory-metrics-ribbon .vic-stat-card:first-child { border-left: 0; }
+
     /* Refined Designer's Colophon Seal */
     .creator-badge {
       padding: 0.2rem 0.68rem;
@@ -2764,7 +3206,8 @@
       .blank-slot, .blank-filled, .is-speaking, .is-speaking .voice-eq i, .score-bump, .battle-block.block-drop::after,
       .battle-score-card.is-leader::after, .streak-flame, .lock-pop, .victory-crest-halo, .victory-astrolabe, .victory-astrolabe-inner, .vic-stat-card,
       .card-flash-good, .card-flash-bad, .milestone-card, .tower-stars,
-      .monument-beam, .monument-cloud-a, .monument-cloud-b, .monument-orbit,
+      .monument-beam, .monument-cloud-a, .monument-cloud-b, .monument-orbit, .monument-orbit-rev, .climber-beacon-dot, .victory-rays,
+      .anim-stage-in, .anim-excerpt-in,
       .shield-pill, .match-point-chip, .ach-toast-card, .anim-lex-flip,
       .battle-block.block-drop, .battle-block.block-fall, .battle-block.block-flash,
       .battle-tower.tower-wobble .battle-stack, .battle-turn-tag, .battle-crown, .reveal-ready, .battle-pop,
@@ -2845,12 +3288,12 @@
   <!-- Full-Viewport Theme-Aware Visual Effects Canvas (Climb Sparks, Combo Shards, Fireworks & Confetti) -->
   <canvas id="fx-canvas" class="fixed inset-0 pointer-events-none z-50 hidden"></canvas>
 
-  <main id="app-root" class="max-w-7xl mx-auto p-3 sm:p-5 space-y-4">
-    <!-- Top Glassmorphic Navigation Header -->
-    <header class="top-nav rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="brand-emblem flex items-center justify-center shrink-0 select-none" aria-hidden="true">
-          <svg viewBox="0 0 36 36" width="24" height="24" fill="none">
+  <main id="app-root" class="max-w-7xl mx-auto p-3 sm:p-5 space-y-5">
+    <!-- Whisper-Slim Floating Atelier Top Bar -->
+    <header class="atelier-nav">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="brand-emblem flex items-center justify-center shrink-0 select-none" style="width:38px;height:38px;border-radius:11px" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="21" height="21" fill="none">
             <path d="M12 31V9.5M24 31V9.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
             <path d="M12 26H24M12 20.5H24M12 15H24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
             <g class="logo-crown">
@@ -2859,49 +3302,56 @@
             </g>
           </svg>
         </div>
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <h1 class="font-display text-base sm:text-lg font-extrabold tracking-tight">Tower of Cohesion</h1>
-            <span class="brand-pill">300 Qs • 230+ Linkers</span>
-            <span class="creator-badge">
-              <svg class="ui-ico" style="width:12px;height:12px;color:var(--gold)" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" fill="currentColor" stroke="none"/></svg>
-              Created by <span class="creator-name">Burçkan Dereli</span>
-            </span>
-          </div>
-          <p class="text-xs text-[var(--muted-foreground)]">Academic Task 1 &amp; Task 2 Conjunctions • Solo Ladder, Ladder Race &amp; Team Battle with Voice &amp; FX</p>
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <h1 class="font-display text-base sm:text-lg font-extrabold tracking-tight">Tower of Cohesion</h1>
+          <span class="atelier-brand-divider" aria-hidden="true"></span>
+          <span class="creator-badge">
+            <svg class="ui-ico" style="width:11px;height:11px;color:var(--gold)" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" fill="currentColor" stroke="none"/></svg>
+            Created by <span class="creator-name">Burçkan Dereli</span>
+          </span>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-        <button id="btn-lexicon" type="button" class="nav-btn">
-          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8 7h8M8 11h5"/></svg>
-          <span>Lexicon (180)</span>
-          <span id="nav-star-badge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] font-mono text-xs">★ 0</span>
-        </button>
-        <button id="btn-voice" type="button" class="nav-btn border-[var(--primary)]" title="Toggle spoken Voice Coach callouts &amp; linker pronunciation">
-          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-          <span>Voice: ON</span>
-        </button>
-        <button id="btn-voice-studio" type="button" class="nav-btn" title="Choose a natural neural voice, speaking pace, and coach style">
-          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4M6 6v12M10 3v18M14 8v8M18 5v14M22 10v4"/></svg>
-          <span>Voice Setup</span>
-        </button>
-        <button id="btn-sound" type="button" class="nav-btn border-[var(--primary)]" title="Toggle procedural climbing &amp; combo sound effects">
-          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-          <span>SFX: ON</span>
-        </button>
-        <button id="btn-projector" type="button" class="nav-btn" title="Enlarge text for classroom projectors &amp; Smartboards">
-          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-          <span>A+</span>
-        </button>
-        <button id="btn-theme" type="button" class="nav-btn">
-          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-          <span>Light</span>
-        </button>
-        <button id="btn-restart-top" type="button" class="hidden nav-btn">
-          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
-          <span>Lobby</span>
-        </button>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="nav-dock">
+          <button id="btn-lexicon" type="button" class="nav-btn">
+            <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8 7h8M8 11h5"/></svg>
+            <span>Lexicon</span>
+            <span id="nav-star-badge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] font-mono text-[10px]">★ 0</span>
+          </button>
+          <button id="btn-open-mastery" type="button" class="nav-btn" title="Inspect your 5-category IELTS Cohesion Radar and 12 Collector Badges">
+            <svg class="ui-ico" style="color:var(--gold)" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+            <span>Mastery</span>
+            <span id="badge-count-pill" class="px-1.5 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] font-mono text-[10px] text-[var(--primary)]">0/12</span>
+          </button>
+        </div>
+
+        <div class="nav-dock">
+          <button id="btn-voice" type="button" class="nav-btn border-[var(--primary)]" title="Toggle spoken Voice Coach callouts &amp; linker pronunciation">
+            <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+            <span>Voice: ON</span>
+          </button>
+          <button id="btn-voice-studio" type="button" class="nav-btn" title="Choose a natural neural voice, speaking pace, and coach style">
+            <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4M6 6v12M10 3v18M14 8v8M18 5v14M22 10v4"/></svg>
+            <span>Voice Setup</span>
+          </button>
+          <button id="btn-sound" type="button" class="nav-btn border-[var(--primary)]" title="Toggle procedural climbing &amp; combo sound effects">
+            <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <span>SFX: ON</span>
+          </button>
+          <button id="btn-projector" type="button" class="nav-btn" title="Enlarge text for classroom projectors &amp; Smartboards">
+            <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <span>A+</span>
+          </button>
+          <button id="btn-theme" type="button" class="nav-btn">
+            <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <span>Light</span>
+          </button>
+          <button id="btn-restart-top" type="button" class="hidden nav-btn">
+            <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+            <span>Lobby</span>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -2910,176 +3360,182 @@
       <p id="chapter-banner-text" class="font-display text-sm sm:text-base font-extrabold text-[var(--primary)]"></p>
     </div>
 
-    <!-- ==================== VIEW 1: SETUP LOBBY ==================== -->
-    <section id="view-setup" class="space-y-4">
-      <!-- Architectural Observatory Hero & Personal Career Mastery Showcase -->
-      <div id="career-strip" class="hero-observatory rounded-2xl p-4 sm:p-5 anim-card-in">
-        <div class="flex-1 min-w-0 space-y-3">
+    <!-- ==================== VIEW 1: THE GRAND ARCHITECTURAL ATELIER LOBBY ==================== -->
+    <section id="view-setup" class="space-y-5 anim-stage-in">
+      <!-- ACT I: Full-Bleed Architectural Gallery Hero -->
+      <div id="career-strip" class="atelier-hero">
+        <div class="space-y-4 min-w-0">
           <div class="flex flex-wrap items-center gap-2">
             <span class="hero-eyebrow">
               <svg class="ui-ico" style="width:12px;height:12px" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" fill="currentColor" stroke="none"/></svg>
-              IELTS Academic Studio
+              IELTS Academic Studio • 300 Qs • 230+ Linkers
             </span>
             <span id="career-rank-pill" class="brand-pill">🧭 Base Camp Aspirant</span>
           </div>
-          <div class="space-y-1">
-            <h2 class="hero-headline">Ascend the Tower of Cohesion</h2>
-            <p id="career-welcome" class="text-xs text-[var(--muted-foreground)] max-w-xl leading-relaxed">Master Band 6 → Band 9 academic linking devices with spoken British coaching, visual towers, and classroom battles.</p>
+
+          <div class="space-y-2">
+            <h2 class="atelier-title">Tower <em>of Cohesion</em></h2>
+            <p id="career-welcome" class="atelier-lead">Ascend five architectural sky zones from Band 6 Foundation to the Band 9 Citadel — with neural British coaching, solo climbs, and classroom Team Battles.</p>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div class="career-stat" style="--stat-c: var(--gold)">
-              <span class="career-stat-ico" aria-hidden="true">
-                <svg class="ui-ico" viewBox="0 0 24 24"><path d="M2 18h20L19 7l-4.5 4.5L12 5l-2.5 6.5L5 7l-3 11Z"/><path d="M4 21h16"/></svg>
-              </span>
-              <div>
-                <div id="career-summits" class="career-stat-val text-[var(--warning)]">0</div>
-                <div class="career-stat-lbl">Summits</div>
-              </div>
-            </div>
-            <div class="career-stat" style="--stat-c: var(--primary)">
-              <span class="career-stat-ico" aria-hidden="true">
-                <svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-              </span>
-              <div>
-                <div id="career-best-combo" class="career-stat-val text-[var(--primary)]">0×</div>
-                <div class="career-stat-lbl">Best Streak</div>
-              </div>
-            </div>
-            <div class="career-stat" style="--stat-c: var(--success)">
-              <span class="career-stat-ico" aria-hidden="true">
-                <svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
-              </span>
-              <div>
-                <div id="career-accuracy" class="career-stat-val text-[var(--success)]">—</div>
-                <div class="career-stat-lbl">Accuracy</div>
-              </div>
-            </div>
-            <div class="career-stat" style="--stat-c: var(--primary-2)">
-              <span class="career-stat-ico" aria-hidden="true">
-                <svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
-              </span>
-              <div>
-                <div id="career-answered" class="career-stat-val">0</div>
-                <div class="career-stat-lbl">Answered</div>
-              </div>
-            </div>
-          </div>
-          <div class="space-y-1 pt-0.5">
-            <div class="flex items-center justify-between text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
-              <span id="career-progress-label">Band 6.0 Foundation → Band 9.0 Citadel</span>
-              <span id="career-progress-pct" class="text-[var(--primary)]">0%</span>
-            </div>
-            <div class="career-meter-track">
-              <div id="career-progress-bar" class="career-meter-fill" style="width: 4%"></div>
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 pt-1">
-            <button id="btn-daily-challenge" type="button" class="daily-btn" title="Play today's curated 10-rung IELTS Band 9 Daily Challenge">
+
+          <!-- Dual Hero Action Bar -->
+          <div class="flex flex-wrap items-center gap-2.5 pt-0.5">
+            <button id="btn-hero-launch" type="button" class="cta-primary px-6 py-3 rounded-xl font-extrabold text-sm tracking-wide inline-flex items-center gap-2">
+              <svg class="ui-ico ui-ico-md" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3" fill="currentColor" stroke="none"/></svg>
+              <span>Begin Ascent</span>
+            </button>
+            <button id="btn-daily-challenge" type="button" class="daily-btn py-2.5 px-4" title="Play today's curated 10-rung IELTS Band 9 Daily Challenge">
               <svg class="ui-ico" style="color:var(--gold)" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
               <span>Daily Band 9 Challenge</span>
               <span id="daily-status-pill" class="px-1.5 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] font-mono text-[10px] text-[var(--gold)]">10 Rungs</span>
             </button>
-            <button id="btn-open-mastery" type="button" class="nav-btn" title="Inspect your 5-category IELTS Cohesion Radar and 12 Collector Badges">
-              <svg class="ui-ico" style="color:var(--primary)" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-              <span>Mastery &amp; Badges</span>
-              <span id="badge-count-pill" class="px-1.5 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] font-mono text-[10px] text-[var(--primary)]">0/12</span>
-            </button>
+          </div>
+
+          <!-- Hairline-Divided Editorial Telemetry Ribbon -->
+          <div class="space-y-2.5">
+            <div class="atelier-telemetry">
+              <div class="telemetry-cell">
+                <div id="career-summits" class="telemetry-val text-[var(--gold)]">0</div>
+                <div class="telemetry-lbl">Summits</div>
+              </div>
+              <div class="telemetry-cell">
+                <div id="career-best-combo" class="telemetry-val text-[var(--primary)]">0×</div>
+                <div class="telemetry-lbl">Best Streak</div>
+              </div>
+              <div class="telemetry-cell">
+                <div id="career-accuracy" class="telemetry-val text-[var(--success)]">—</div>
+                <div class="telemetry-lbl">Accuracy</div>
+              </div>
+              <div class="telemetry-cell">
+                <div id="career-answered" class="telemetry-val">0</div>
+                <div class="telemetry-lbl">Answered</div>
+              </div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+                <span id="career-progress-label">Band 6.0 Foundation → Band 9.0 Citadel</span>
+                <span id="career-progress-pct" class="text-[var(--primary)]">0%</span>
+              </div>
+              <div class="career-meter-track">
+                <div id="career-progress-bar" class="career-meter-fill" style="width: 4%"></div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- Bespoke Animated Architectural Monument SVG Illustration -->
-        <div class="hero-monument-frame" aria-hidden="true">
-          <svg class="hero-monument-svg" viewBox="0 0 248 162" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Grand Living Architectural Citadel Panorama SVG -->
+        <div class="atelier-panorama" aria-hidden="true">
+          <svg class="hero-monument-svg" viewBox="0 0 316 268" fill="none" xmlns="http://www.w3.org/2000/svg">
             <defs>
-              <linearGradient id="monBeacon" x1="124" y1="4" x2="124" y2="56" gradientUnits="userSpaceOnUse">
+              <linearGradient id="monBeacon" x1="158" y1="0" x2="158" y2="82" gradientUnits="userSpaceOnUse">
                 <stop offset="0%" stop-color="var(--gold)" stop-opacity="0"/>
-                <stop offset="55%" stop-color="var(--gold)" stop-opacity="0.34"/>
+                <stop offset="52%" stop-color="var(--gold)" stop-opacity="0.30"/>
                 <stop offset="100%" stop-color="var(--gold)" stop-opacity="0.72"/>
               </linearGradient>
-              <linearGradient id="monTowerBody" x1="124" y1="36" x2="124" y2="158" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="var(--gold)" stop-opacity="0.92"/>
-                <stop offset="28%" stop-color="var(--primary-2)" stop-opacity="0.88"/>
-                <stop offset="62%" stop-color="var(--primary)" stop-opacity="0.82"/>
-                <stop offset="100%" stop-color="var(--content)" stop-opacity="0.95"/>
+              <linearGradient id="monTowerBody" x1="158" y1="54" x2="158" y2="258" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="var(--gold)" stop-opacity="0.95"/>
+                <stop offset="30%" stop-color="var(--primary-2)" stop-opacity="0.88"/>
+                <stop offset="64%" stop-color="var(--primary)" stop-opacity="0.84"/>
+                <stop offset="100%" stop-color="var(--content)" stop-opacity="0.96"/>
               </linearGradient>
-              <linearGradient id="monRidge" x1="124" y1="120" x2="124" y2="162" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="var(--primary)" stop-opacity="0.24"/>
+              <linearGradient id="monRidgeBack" x1="158" y1="168" x2="158" y2="268" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="var(--primary-2)" stop-opacity="0.22"/>
                 <stop offset="100%" stop-color="var(--background-deep)" stop-opacity="0.95"/>
+              </linearGradient>
+              <linearGradient id="monRidgeFront" x1="158" y1="202" x2="158" y2="268" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="var(--primary)" stop-opacity="0.28"/>
+                <stop offset="100%" stop-color="var(--background-deep)" stop-opacity="0.98"/>
               </linearGradient>
             </defs>
 
-            <!-- Celestial Starfield & Rotating Astrolabe Ring -->
-            <g opacity="0.78">
-              <circle cx="34" cy="24" r="1.2" fill="var(--foreground)"/>
-              <circle cx="62" cy="40" r="0.9" fill="var(--primary)"/>
-              <circle cx="192" cy="22" r="1.3" fill="var(--gold)"/>
-              <circle cx="218" cy="46" r="1" fill="var(--foreground)"/>
-              <circle cx="48" cy="68" r="0.9" fill="var(--gold)"/>
-              <circle cx="204" cy="76" r="1.1" fill="var(--primary)"/>
+            <!-- Constellation Starfield -->
+            <g opacity="0.8">
+              <circle cx="38" cy="30" r="1.3" fill="var(--foreground)"/>
+              <circle cx="72" cy="52" r="1.1" fill="var(--primary)"/>
+              <circle cx="246" cy="28" r="1.4" fill="var(--gold)"/>
+              <circle cx="282" cy="58" r="1.1" fill="var(--foreground)"/>
+              <circle cx="48" cy="96" r="1" fill="var(--gold)"/>
+              <circle cx="268" cy="108" r="1.2" fill="var(--primary)"/>
+              <circle cx="96" cy="24" r="0.9" fill="var(--gold)"/>
+              <circle cx="212" cy="46" r="1" fill="var(--primary)"/>
+              <path d="M38 30 L72 52 L96 24" stroke="var(--foreground)" stroke-opacity="0.14" stroke-width="0.7"/>
+              <path d="M212 46 L246 28 L282 58" stroke="var(--gold)" stroke-opacity="0.18" stroke-width="0.7"/>
             </g>
-            <g class="monument-orbit" opacity="0.28">
-              <circle cx="124" cy="68" r="48" stroke="var(--gold)" stroke-width="0.9" stroke-dasharray="3 4"/>
-              <circle cx="124" cy="68" r="35" stroke="var(--primary)" stroke-width="0.7"/>
+
+            <!-- Dual Counter-Rotating Observatory Astrolabe Rings -->
+            <g class="monument-orbit" opacity="0.34">
+              <circle cx="158" cy="104" r="76" stroke="var(--gold)" stroke-width="0.95" stroke-dasharray="3 5"/>
+            </g>
+            <g class="monument-orbit-rev" opacity="0.28">
+              <circle cx="158" cy="104" r="56" stroke="var(--primary)" stroke-width="0.85" stroke-dasharray="8 4"/>
             </g>
 
-            <!-- Ascending Golden Summit Light Beam -->
-            <polygon class="monument-beam" points="116,38 132,38 148,0 100,0" fill="url(#monBeacon)"/>
+            <!-- Volumetric Zenith Spotlight Cone -->
+            <polygon class="monument-beam" points="146,56 170,56 196,0 120,0" fill="url(#monBeacon)"/>
 
-            <!-- Distant Mountain Horizon Silhouettes -->
-            <path d="M0 162 L0 128 L42 108 L82 126 L124 102 L166 125 L208 106 L248 128 L248 162 Z" fill="url(#monRidge)"/>
+            <!-- Layered Mountain Horizons -->
+            <path d="M0 268 L0 202 L54 170 L108 196 L158 158 L214 194 L268 168 L316 198 L316 268 Z" fill="url(#monRidgeBack)"/>
+            <path d="M0 268 L0 228 L46 206 L94 226 L158 194 L224 224 L274 204 L316 226 L316 268 Z" fill="url(#monRidgeFront)"/>
 
-            <!-- Drifting Atmospheric Cloud Wisps -->
+            <!-- Drifting Volumetric Mist Layers -->
             <g class="monument-cloud-a" opacity="0.24">
-              <rect x="22" y="88" width="52" height="7" rx="3.5" fill="var(--foreground)"/>
-              <rect x="34" y="83" width="28" height="6" rx="3" fill="var(--foreground)"/>
+              <rect x="20" y="148" width="76" height="9" rx="4.5" fill="var(--foreground)"/>
+              <rect x="38" y="141" width="40" height="7" rx="3.5" fill="var(--foreground)"/>
             </g>
-            <g class="monument-cloud-b" opacity="0.2">
-              <rect x="172" y="64" width="54" height="6" rx="3" fill="var(--primary)"/>
-              <rect x="184" y="59" width="26" height="5" rx="2.5" fill="var(--foreground)"/>
+            <g class="monument-cloud-b" opacity="0.22">
+              <rect x="216" y="116" width="74" height="8" rx="4" fill="var(--primary)"/>
+              <rect x="234" y="109" width="38" height="6.5" rx="3.25" fill="var(--foreground)"/>
             </g>
 
-            <!-- 5-Tier Architectural Tower of Cohesion Monument -->
-            <!-- Tier I: Foundation Courtyard Plinth -->
-            <rect x="76" y="132" width="96" height="28" rx="3" fill="var(--card)" stroke="var(--border-strong)" stroke-width="1.1"/>
-            <path d="M90 160 V145 A6 6 0 0 1 102 145 V160 M118 160 V143 A6 6 0 0 1 130 143 V160 M146 160 V145 A6 6 0 0 1 158 145 V160" fill="var(--background-deep)" stroke="var(--primary)" stroke-opacity="0.45" stroke-width="0.9"/>
+            <!-- 5-TIER MONUMENTAL TOWER OF COHESION -->
+            <!-- Tier I: Foundation Courtyard Plinth & Arches -->
+            <rect x="92" y="218" width="132" height="44" rx="4" fill="var(--card)" stroke="var(--border-strong)" stroke-width="1.2"/>
+            <path d="M108 262 V238 A8 8 0 0 1 124 238 V262 M150 262 V235 A8 8 0 0 1 166 235 V262 M192 262 V238 A8 8 0 0 1 208 238 V262" fill="var(--background-deep)" stroke="var(--primary)" stroke-opacity="0.48" stroke-width="1"/>
+            <line x1="92" y1="224" x2="224" y2="224" stroke="var(--primary)" stroke-opacity="0.32" stroke-width="1"/>
 
             <!-- Tier II: Scholar's Gallery Colonnade -->
-            <rect x="88" y="106" width="72" height="26" rx="2.5" fill="var(--card-elevated)" stroke="var(--primary)" stroke-opacity="0.48" stroke-width="1"/>
-            <line x1="100" y1="108" x2="100" y2="130" stroke="var(--success)" stroke-opacity="0.7" stroke-width="2"/>
-            <line x1="112" y1="108" x2="112" y2="130" stroke="var(--success)" stroke-opacity="0.7" stroke-width="2"/>
-            <line x1="124" y1="108" x2="124" y2="130" stroke="var(--primary)" stroke-opacity="0.85" stroke-width="2"/>
-            <line x1="136" y1="108" x2="136" y2="130" stroke="var(--success)" stroke-opacity="0.7" stroke-width="2"/>
-            <line x1="148" y1="108" x2="148" y2="130" stroke="var(--success)" stroke-opacity="0.7" stroke-width="2"/>
+            <rect x="108" y="176" width="100" height="42" rx="3" fill="var(--card-elevated)" stroke="var(--success)" stroke-opacity="0.52" stroke-width="1.1"/>
+            <line x1="122" y1="180" x2="122" y2="215" stroke="var(--success)" stroke-opacity="0.72" stroke-width="2.4"/>
+            <line x1="138" y1="180" x2="138" y2="215" stroke="var(--success)" stroke-opacity="0.72" stroke-width="2.4"/>
+            <line x1="158" y1="180" x2="158" y2="215" stroke="var(--primary)" stroke-opacity="0.88" stroke-width="2.4"/>
+            <line x1="178" y1="180" x2="178" y2="215" stroke="var(--success)" stroke-opacity="0.72" stroke-width="2.4"/>
+            <line x1="194" y1="180" x2="194" y2="215" stroke="var(--success)" stroke-opacity="0.72" stroke-width="2.4"/>
 
             <!-- Tier III: Rhetoric Spire -->
-            <path d="M100 106 L105 78 H143 L148 106 Z" fill="url(#monTowerBody)" fill-opacity="0.34" stroke="var(--primary)" stroke-width="1.1"/>
-            <line x1="116" y1="81" x2="116" y2="104" stroke="var(--foreground)" stroke-opacity="0.35" stroke-width="1.4"/>
-            <line x1="132" y1="81" x2="132" y2="104" stroke="var(--foreground)" stroke-opacity="0.35" stroke-width="1.4"/>
+            <path d="M124 176 L132 132 H184 L192 176 Z" fill="url(#monTowerBody)" fill-opacity="0.34" stroke="var(--primary)" stroke-width="1.2"/>
+            <line x1="144" y1="136" x2="144" y2="173" stroke="var(--foreground)" stroke-opacity="0.34" stroke-width="1.6"/>
+            <line x1="172" y1="136" x2="172" y2="173" stroke="var(--foreground)" stroke-opacity="0.34" stroke-width="1.6"/>
 
             <!-- Tier IV: Grand Observatory Dome -->
-            <path d="M106 78 C106 60 142 60 142 78 Z" fill="var(--card-elevated)" stroke="var(--primary-2)" stroke-width="1.2"/>
-            <line x1="106" y1="74" x2="142" y2="74" stroke="var(--primary)" stroke-opacity="0.55" stroke-width="1"/>
-            <circle cx="124" cy="68" r="3" fill="var(--primary)"/>
+            <path d="M133 132 C133 102 183 102 183 132 Z" fill="var(--card-elevated)" stroke="var(--primary-2)" stroke-width="1.35"/>
+            <line x1="133" y1="126" x2="183" y2="126" stroke="var(--primary)" stroke-opacity="0.6" stroke-width="1.1"/>
+            <circle cx="158" cy="116" r="4.2" fill="var(--primary)"/>
 
-            <!-- Tier V: Band 9 Citadel Spire & Golden Crown -->
-            <path d="M117 62 L124 38 L131 62 Z" fill="var(--gold)" fill-opacity="0.92"/>
-            <circle cx="124" cy="34" r="3.4" fill="var(--gold)"/>
-            <circle cx="124" cy="34" r="7" stroke="var(--gold)" stroke-opacity="0.5" stroke-width="1"/>
+            <!-- Tier V: Band 9 Golden Citadel Crown -->
+            <path d="M148 104 L158 64 L168 104 Z" fill="var(--gold)" fill-opacity="0.95"/>
+            <circle cx="158" cy="57" r="4.4" fill="var(--gold)"/>
+            <circle cx="158" cy="57" r="10" stroke="var(--gold)" stroke-opacity="0.48" stroke-width="1.1"/>
 
             <!-- Illuminated Vertical Cohesion Ladder Centerline -->
-            <line x1="121" y1="48" x2="121" y2="156" stroke="var(--gold)" stroke-opacity="0.72" stroke-width="1.2"/>
-            <line x1="127" y1="48" x2="127" y2="156" stroke="var(--gold)" stroke-opacity="0.72" stroke-width="1.2"/>
-            <path d="M121 62 H127 M121 76 H127 M121 90 H127 M121 104 H127 M121 118 H127 M121 132 H127 M121 146 H127" stroke="#ffffff" stroke-opacity="0.78" stroke-width="1.2"/>
+            <line x1="154" y1="78" x2="154" y2="256" stroke="var(--gold)" stroke-opacity="0.75" stroke-width="1.3"/>
+            <line x1="162" y1="78" x2="162" y2="256" stroke="var(--gold)" stroke-opacity="0.75" stroke-width="1.3"/>
+            <path d="M154 94 H162 M154 114 H162 M154 134 H162 M154 154 H162 M154 174 H162 M154 194 H162 M154 214 H162 M154 234 H162" stroke="#ffffff" stroke-opacity="0.82" stroke-width="1.25"/>
 
-            <!-- Subtle Elevation Labels -->
-            <text x="12" y="20" fill="var(--gold)" font-family="var(--font-mono)" font-size="8" font-weight="800" opacity="0.88">BAND 9.0</text>
-            <text x="12" y="152" fill="var(--muted-foreground)" font-family="var(--font-mono)" font-size="7.5" font-weight="700" opacity="0.8">BAND 6.0</text>
+            <!-- Animated Ascending Climber Light Beacon -->
+            <g class="climber-beacon-dot">
+              <circle cx="158" cy="224" r="6.5" fill="var(--gold)" fill-opacity="0.28"/>
+              <circle cx="158" cy="224" r="3" fill="#fef08a"/>
+            </g>
+
+            <!-- Crisp Elevation Markers -->
+            <text x="14" y="24" fill="var(--gold)" font-family="var(--font-mono)" font-size="8.5" font-weight="800" opacity="0.92">BAND 9.0 • CITADEL</text>
+            <text x="14" y="254" fill="var(--muted-foreground)" font-family="var(--font-mono)" font-size="8" font-weight="700" opacity="0.85">BAND 6.0 • BASE</text>
           </svg>
         </div>
       </div>
 
       <!-- Auto-Saved Climb Resume Banner -->
-      <div id="resume-banner" class="hidden surface-card border-2 border-[var(--primary)] rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 anim-card-in">
+      <div id="resume-banner" class="hidden surface-card border-2 border-[var(--primary)] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 anim-card-in">
         <div class="space-y-0.5">
           <div class="text-sm font-extrabold text-[var(--primary)]">▶ Unfinished Ladder Climb Saved</div>
           <p id="resume-summary" class="text-xs text-[var(--muted-foreground)]"></p>
@@ -3094,118 +3550,137 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <!-- Main Ladder Configurator -->
-        <div class="lg:col-span-8 surface-card rounded-2xl p-4 sm:p-6 space-y-5">
-          <!-- Quick-Start Ladder Presets -->
-          <div class="space-y-2.5 border-b border-[var(--border)] pb-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h2 class="font-display text-base font-bold tracking-tight">Quick-Start Ascents</h2>
-              <span class="text-xs text-[var(--muted-foreground)]">Choose a preset or fine-tune below</span>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2.5" id="preset-bar">
-              <button type="button" data-preset="sprint" style="--preset-accent: var(--success);" class="preset-card p-3 rounded-xl text-left space-y-1">
-                <div class="preset-badge-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
-                <div class="text-xs font-extrabold text-[var(--success)]">Quick Sprint</div>
-                <div class="text-xs font-bold">10 Rungs • Easy</div>
-                <div class="text-xs text-[var(--muted-foreground)]">5-min solo warm-up</div>
-              </button>
-              <button type="button" data-preset="ascent" style="--preset-accent: var(--primary);" class="preset-card p-3 rounded-xl border-2 border-[var(--primary)] text-left space-y-1">
-                <div class="preset-badge-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M8 3l4 8 5-5 5 15H2L8 3z"/></svg></div>
-                <div class="text-xs font-extrabold text-[var(--primary)]">Standard Ascent</div>
-                <div class="text-xs font-bold">25 Rungs • Default</div>
-                <div class="text-xs text-[var(--muted-foreground)]">Balanced Band 7 climb</div>
-              </button>
-              <button type="button" data-preset="race" style="--preset-accent: var(--primary-2);" class="preset-card p-3 rounded-xl text-left space-y-1">
-                <div class="preset-badge-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/><path d="M9.5 17.5L21 6V3h-3L6.5 14.5M11 19l-6-6M8 16l-4 4M5 21l-2-2"/></svg></div>
-                <div class="text-xs font-extrabold" style="color: var(--primary-2);">Ladder Race</div>
-                <div class="text-xs font-bold">25 Rungs • 2 Climbers</div>
-                <div class="text-xs text-[var(--muted-foreground)]">Head-to-head classroom</div>
-              </button>
-              <button type="button" data-preset="summit" style="--preset-accent: var(--warning);" class="preset-card p-3 rounded-xl text-left space-y-1">
-                <div class="preset-badge-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M2 18h20L19 7l-4.5 4.5L12 5l-2.5 6.5L5 7l-3 11Z"/><path d="M4 21h16"/></svg></div>
-                <div class="text-xs font-extrabold text-[var(--warning)]">Summit Trial</div>
-                <div class="text-xs font-bold">50 Rungs • Hard • 30s</div>
-                <div class="text-xs text-[var(--muted-foreground)]">Band 8–9 inversion traps</div>
-              </button>
-              <button type="button" data-preset="battle" style="--preset-accent: var(--team-4);" class="preset-card p-3 rounded-xl text-left space-y-1">
-                <div class="preset-badge-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M4 21V9l4-2 4 2 4-2 4 2v12H4z"/><path d="M4 9h16M9 21v-5a3 3 0 0 1 6 0v5"/></svg></div>
-                <div class="text-xs font-extrabold" style="color: var(--team-4);">Team Battle<span class="new-badge">NEW</span></div>
-                <div class="text-xs font-bold">15 Blocks • 4 Teams</div>
-                <div class="text-xs text-[var(--muted-foreground)]">Whole-class projector game</div>
-              </button>
-            </div>
+      <!-- ACT II: Full-Width Expedition Showcase Gallery -->
+      <div class="space-y-3">
+        <div class="atelier-section-head">
+          <div>
+            <span class="section-kicker">Curated Modes</span>
+            <h3 class="atelier-section-title mt-0.5">Choose Your Expedition</h3>
           </div>
+          <span class="text-xs text-[var(--muted-foreground)]">Select a ready-made climb or tailor every detail in the Atelier below</span>
+        </div>
+        <div class="expedition-grid" id="preset-bar">
+          <button type="button" data-preset="sprint" style="--preset-accent: var(--success);" class="preset-card text-left">
+            <div>
+              <div class="preset-badge-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
+              <div class="font-display text-sm font-extrabold text-[var(--success)]">Quick Sprint</div>
+            </div>
+            <div class="space-y-0.5 pt-2">
+              <div class="text-xs font-bold">10 Rungs • Easy</div>
+              <div class="text-xs text-[var(--muted-foreground)]">5-min solo warm-up</div>
+            </div>
+          </button>
+          <button type="button" data-preset="ascent" style="--preset-accent: var(--primary);" class="preset-card border-2 border-[var(--primary)] text-left">
+            <div>
+              <div class="preset-badge-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M8 3l4 8 5-5 5 15H2L8 3z"/></svg></div>
+              <div class="font-display text-sm font-extrabold text-[var(--primary)]">Standard Ascent</div>
+            </div>
+            <div class="space-y-0.5 pt-2">
+              <div class="text-xs font-bold">25 Rungs • Default</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Balanced Band 7 climb</div>
+            </div>
+          </button>
+          <button type="button" data-preset="race" style="--preset-accent: var(--primary-2);" class="preset-card text-left">
+            <div>
+              <div class="preset-badge-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/><path d="M9.5 17.5L21 6V3h-3L6.5 14.5M11 19l-6-6M8 16l-4 4M5 21l-2-2"/></svg></div>
+              <div class="font-display text-sm font-extrabold" style="color: var(--primary-2);">Ladder Race</div>
+            </div>
+            <div class="space-y-0.5 pt-2">
+              <div class="text-xs font-bold">25 Rungs • 2 Climbers</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Head-to-head duel</div>
+            </div>
+          </button>
+          <button type="button" data-preset="summit" style="--preset-accent: var(--warning);" class="preset-card text-left">
+            <div>
+              <div class="preset-badge-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M2 18h20L19 7l-4.5 4.5L12 5l-2.5 6.5L5 7l-3 11Z"/><path d="M4 21h16"/></svg></div>
+              <div class="font-display text-sm font-extrabold text-[var(--warning)]">Summit Trial</div>
+            </div>
+            <div class="space-y-0.5 pt-2">
+              <div class="text-xs font-bold">50 Rungs • Hard • 30s</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Band 8–9 inversion traps</div>
+            </div>
+          </button>
+          <button type="button" data-preset="battle" style="--preset-accent: var(--team-4);" class="preset-card text-left">
+            <div>
+              <div class="preset-badge-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M4 21V9l4-2 4 2 4-2 4 2v12H4z"/><path d="M4 9h16M9 21v-5a3 3 0 0 1 6 0v5"/></svg></div>
+              <div class="font-display text-sm font-extrabold" style="color: var(--team-4);">Team Battle<span class="new-badge">LIVE</span></div>
+            </div>
+            <div class="space-y-0.5 pt-2">
+              <div class="text-xs font-bold">15 Blocks • 4 Teams</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Classroom projector arena</div>
+            </div>
+          </button>
+        </div>
+      </div>
 
-          <!-- 1. Ladder Height -->
-          <div class="space-y-2.5">
-            <label class="section-kicker"><span class="step-num">1</span> <span id="setup-steps-label">Ladder Height</span></label>
+      <!-- ACT III: Bespoke Ascent Atelier (7-Col Hairline Configurator + 5-Col Elevation Atlas) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div class="lg:col-span-7 atelier-card">
+          <div class="atelier-row space-y-2.5">
+            <label class="section-kicker"><span class="step-num">01</span> <span id="setup-steps-label">Ladder Height</span></label>
             <div class="grid grid-cols-3 gap-2.5" id="setup-steps">
               <button type="button" data-steps="10" class="setup-pill p-3 rounded-xl border border-[var(--border)] text-left transition">
                 <div class="text-sm font-bold">10 Rungs</div>
-                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Quick Sprint • 2/chapter</div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Quick Sprint • 2/ch</div>
               </button>
               <button type="button" data-steps="25" class="setup-pill p-3 rounded-xl border-2 border-[var(--primary)] text-left transition">
                 <div class="text-sm font-bold">25 Rungs</div>
-                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Standard Climb • 5/chapter</div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Standard • 5/ch</div>
               </button>
               <button type="button" data-steps="50" class="setup-pill p-3 rounded-xl border border-[var(--border)] text-left transition">
                 <div class="text-sm font-bold">50 Rungs</div>
-                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Grand Spire • 10/chapter</div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Grand Spire • 10/ch</div>
               </button>
             </div>
           </div>
 
-          <!-- 2. Difficulty -->
-          <div class="space-y-2.5">
-            <label class="section-kicker"><span class="step-num">2</span> Difficulty Tier</label>
+          <div class="atelier-row space-y-2.5">
+            <label class="section-kicker"><span class="step-num">02</span> Difficulty Tier</label>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" id="setup-diff">
               <button type="button" data-diff="easy" class="setup-pill p-3 rounded-xl border border-[var(--border)] text-left transition">
                 <div class="text-sm font-bold">Easy <span class="font-mono text-xs text-[var(--success)]">5.5–6.5</span></div>
-                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">3 choices • Core linkers • Optional tip</div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">3 choices • Core linkers</div>
               </button>
               <button type="button" data-diff="default" class="setup-pill p-3 rounded-xl border-2 border-[var(--primary)] text-left transition">
                 <div class="text-sm font-bold">Default <span class="font-mono text-xs text-[var(--primary)]">6.5–7.5</span></div>
-                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">4 choices • Clause vs. phrase traps</div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">4 choices • Grammar traps</div>
               </button>
               <button type="button" data-diff="hard" class="setup-pill p-3 rounded-xl border border-[var(--border)] text-left transition">
                 <div class="text-sm font-bold">Hard <span class="font-mono text-xs text-[var(--warning)]">7.5–9.0</span></div>
-                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">4 choices • Inversion &amp; nuance traps</div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">4 choices • Band 9 inversion</div>
               </button>
             </div>
           </div>
 
-          <!-- 3. Question Focus -->
-          <div class="space-y-2.5">
-            <label class="section-kicker"><span class="step-num">3</span> Question Focus</label>
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5" id="setup-qmode">
-              <button type="button" data-qmode="mixed" class="setup-pill p-3 rounded-xl border-2 border-[var(--primary)] text-left transition">
-                <div class="text-sm font-bold">Mixed (Best)</div>
-                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Excerpts + Synonyms</div>
+          <div class="atelier-row space-y-2.5">
+            <label class="section-kicker"><span class="step-num">03</span> Question Focus</label>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="setup-qmode">
+              <button type="button" data-qmode="mixed" class="setup-pill p-2.5 rounded-xl border-2 border-[var(--primary)] text-left transition">
+                <div class="text-xs font-bold">Mixed (Best)</div>
+                <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5">Excerpts + Synonyms</div>
               </button>
-              <button type="button" data-qmode="context" class="setup-pill p-3 rounded-xl border border-[var(--border)] text-left transition">
-                <div class="text-sm font-bold">Writing Excerpts</div>
-                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Task 1 &amp; 2 sentences</div>
+              <button type="button" data-qmode="context" class="setup-pill p-2.5 rounded-xl border border-[var(--border)] text-left transition">
+                <div class="text-xs font-bold">Writing Excerpts</div>
+                <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5">Task 1 &amp; 2 gaps</div>
               </button>
-              <button type="button" data-qmode="synonym" class="setup-pill p-3 rounded-xl border border-[var(--border)] text-left transition">
-                <div class="text-sm font-bold">Synonyms Only</div>
-                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Band 7–9 upgrades</div>
+              <button type="button" data-qmode="synonym" class="setup-pill p-2.5 rounded-xl border border-[var(--border)] text-left transition">
+                <div class="text-xs font-bold">Synonyms Only</div>
+                <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5">Band 7–9 upgrades</div>
               </button>
-              <button type="button" data-qmode="weak" class="setup-pill p-3 rounded-xl border border-[var(--border)] text-left transition">
-                <div class="text-sm font-bold">⭐ Saved &amp; Weak</div>
-                <div id="weak-pill-sub" class="text-xs text-[var(--muted-foreground)] mt-0.5">Star linkers to drill</div>
+              <button type="button" data-qmode="weak" class="setup-pill p-2.5 rounded-xl border border-[var(--border)] text-left transition">
+                <div class="text-xs font-bold">⭐ Saved &amp; Weak</div>
+                <div id="weak-pill-sub" class="text-[10px] text-[var(--muted-foreground)] mt-0.5">Star linkers to drill</div>
               </button>
             </div>
           </div>
 
-          <!-- 4. Players & Game Mode + 5. Climb Experience -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+          <div class="atelier-row grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div class="space-y-2.5">
-              <label class="section-kicker"><span class="step-num">4</span> Players &amp; Game Mode</label>
+              <label class="section-kicker"><span class="step-num">04</span> Players &amp; Format</label>
               <div class="grid grid-cols-3 gap-2" id="setup-mode">
                 <button type="button" data-mode="solo" class="setup-pill py-2.5 px-2 rounded-xl border-2 border-[var(--primary)] text-xs font-bold text-center">🧗 Solo</button>
-                <button type="button" data-mode="race" class="setup-pill py-2.5 px-2 rounded-xl border border-[var(--border)] text-xs font-bold text-center">⚔️ Ladder Race</button>
-                <button type="button" data-mode="battle" class="setup-pill py-2.5 px-2 rounded-xl border border-[var(--border)] text-xs font-bold text-center">🏰 Team Battle</button>
+                <button type="button" data-mode="race" class="setup-pill py-2.5 px-2 rounded-xl border border-[var(--border)] text-xs font-bold text-center">⚔️ Race</button>
+                <button type="button" data-mode="battle" class="setup-pill py-2.5 px-2 rounded-xl border border-[var(--border)] text-xs font-bold text-center">🏰 Battle</button>
               </div>
               <div id="setup-teams-row" class="hidden">
                 <div class="grid grid-cols-3 gap-2" id="setup-teams">
@@ -3218,125 +3693,136 @@
                 <div class="text-xs font-bold">How do teams answer?</div>
                 <div class="grid grid-cols-2 gap-2" id="setup-bstyle">
                   <button type="button" data-bstyle="all" class="setup-pill p-2.5 rounded-lg border-2 border-[var(--primary)] text-left transition">
-                    <div class="text-xs font-bold">👥 All Teams Answer</div>
-                    <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Every team locks in every question</div>
+                    <div class="text-xs font-bold">👥 All Teams</div>
+                    <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5">Everyone locks in</div>
                   </button>
                   <button type="button" data-bstyle="turns" class="setup-pill p-2.5 rounded-lg border border-[var(--border)] text-left transition">
                     <div class="text-xs font-bold">🔁 Take Turns</div>
-                    <div class="text-xs text-[var(--muted-foreground)] mt-0.5">A wrong answer opens a steal</div>
+                    <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5">Misses open steals</div>
                   </button>
                 </div>
                 <label class="flex items-center justify-between gap-2 cursor-pointer text-xs pt-0.5">
-                  <span class="font-medium">🧱 Wrong answer knocks the top block off</span>
+                  <span class="font-medium">🧱 Wrong answer knocks top block</span>
                   <input id="opt-knockoff" type="checkbox" class="ui-switch" />
                 </label>
               </div>
               <div id="team-names-box" class="hidden grid grid-cols-2 gap-2 pt-1"></div>
             </div>
 
-            <div class="space-y-2.5">
-              <label class="section-kicker"><span class="step-num">5</span> Climb Experience</label>
-              <div class="space-y-2.5 bg-[var(--content)] border border-[var(--border)] rounded-xl p-3.5 text-xs">
-                <label class="flex items-center justify-between gap-2 cursor-pointer">
-                  <span class="font-medium">⏱️ 30-Second Pressure Clock</span>
+            <div class="space-y-2">
+              <label class="section-kicker"><span class="step-num">05</span> Studio Atmosphere</label>
+              <div class="atelier-switch-list text-xs">
+                <label class="atelier-switch-row">
+                  <span class="font-medium">⏱️ 30s Pressure Clock</span>
                   <input id="opt-timer" type="checkbox" class="ui-switch" />
                 </label>
-                <label class="flex items-center justify-between gap-2 cursor-pointer">
-                  <span class="font-medium">🗣️ Spoken Voice Coach &amp; Pronunciation</span>
+                <label class="atelier-switch-row">
+                  <span class="font-medium">🗣️ Spoken Voice Coach</span>
                   <input id="opt-voice" type="checkbox" checked class="ui-switch" />
                 </label>
-                <label class="flex items-center justify-between gap-2 cursor-pointer">
-                  <span class="font-medium">🔊 Climbing &amp; Combo Audio FX</span>
+                <label class="atelier-switch-row">
+                  <span class="font-medium">🔊 Harmonic Audio FX</span>
                   <input id="opt-sfx" type="checkbox" checked class="ui-switch" />
                 </label>
-                <label class="flex items-center justify-between gap-2 cursor-pointer">
-                  <span class="font-medium">🌌 Studio Focus Soundscape <span class="text-[var(--muted-foreground)] font-normal">(soft ambient pad)</span></span>
+                <label class="atelier-switch-row">
+                  <span class="font-medium">🌌 Focus Ambient Pad</span>
                   <input id="opt-ambience" type="checkbox" class="ui-switch" />
                 </label>
-                <div class="pt-2.5 border-t border-[var(--border)] flex items-center justify-between gap-2">
+                <div class="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2 px-1.5">
                   <div class="min-w-0">
-                    <div class="text-xs text-[var(--muted-foreground)] font-semibold">Natural Voice</div>
+                    <div class="text-[10px] font-mono uppercase tracking-wider text-[var(--muted-foreground)]">Voice Engine</div>
                     <div id="lobby-voice-label" class="text-xs font-bold truncate">✨ Emma · British English (built in)</div>
                   </div>
-                  <button id="btn-lobby-voice" type="button" class="nav-btn shrink-0">
-                    🎙️ Change
-                  </button>
+                  <button id="btn-lobby-voice" type="button" class="nav-btn shrink-0">Change</button>
                 </div>
               </div>
             </div>
           </div>
 
-          <button id="btn-start-game" type="button" class="cta-primary w-full py-3.5 px-6 rounded-xl font-extrabold text-sm tracking-wide">
-            🪜 Begin Climbing the Ladder
-          </button>
-        </div>
-
-        <!-- Architectural Ladder Spire Preview & Rules -->
-        <div class="lg:col-span-4 surface-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-4">
-          <div class="space-y-3.5">
-            <div class="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
-              <h3 class="font-display text-base font-bold">How the Tower Works</h3>
-              <span class="text-xs font-mono text-[var(--muted-foreground)]">BAND 6 → 9</span>
-            </div>
-            <div class="space-y-2 text-xs">
-              <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]" style="border-left: 3px solid var(--success);">
-                <span class="font-bold text-[var(--success)]">▲ Correct Rung:</span> Physically climb <strong>+1 Rung</strong> higher and ignite your <strong>Combo Streak</strong> (<code>100 × Combo</code> pts) with rising chime &amp; aura FX.
-              </div>
-              <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]" style="border-left: 3px solid var(--error);">
-                <span class="font-bold text-[var(--error)]">▼ Slip Penalty:</span> Any mistake <strong>shatters your Combo to 0×</strong> and drops you <strong>1 Rung lower</strong> down the ladder!
-              </div>
-              <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]" style="border-left: 3px solid var(--primary);">
-                <span class="font-bold text-[var(--primary)]">🗣️ Voice &amp; Elimination:</span> Press <strong>L</strong> to hear IELTS excerpts spoken aloud, and click <strong>✕</strong> (or right-click) to cross out distractors.
-              </div>
-              <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]" style="border-left: 3px solid var(--warning);">
-                <span class="font-bold text-[var(--warning)]">🏰 Team Battle:</span> 2–4 teams each build their own tower. Every correct answer adds a <strong>block with the linker written on it</strong>; the first tower to the top wins.
-              </div>
-            </div>
-
-            <!-- Miniature Visual 5-Zone Sky Ladder Preview -->
-            <div class="space-y-2 pt-1">
-              <div class="section-kicker">The 5 Sky Zones to the Summit</div>
-              <div class="relative pl-5 space-y-1.5 text-xs">
-                <div class="mini-rail-left"></div>
-                <div class="mini-rail-right"></div>
-                <div class="zone-preview-card zone-preview-5">
-                  <span><strong>👑 Ch. V:</strong> Band 9 Citadel</span>
-                  <span class="band-chip">8.5–9.0</span>
-                </div>
-                <div class="zone-preview-card zone-preview-4">
-                  <span><strong>🔭 Ch. IV:</strong> Grand Observatory</span>
-                  <span class="band-chip">7.5–8.0</span>
-                </div>
-                <div class="zone-preview-card zone-preview-3">
-                  <span><strong>☁️ Ch. III:</strong> Rhetoric Spire</span>
-                  <span class="band-chip">7.0</span>
-                </div>
-                <div class="zone-preview-card zone-preview-2">
-                  <span><strong>🏛️ Ch. II:</strong> Scholar's Gallery</span>
-                  <span class="band-chip">6.5</span>
-                </div>
-                <div class="zone-preview-card zone-preview-1">
-                  <span><strong>🧱 Ch. I:</strong> Foundation Courtyard</span>
-                  <span class="band-chip">6.0</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="p-3.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs text-[var(--muted-foreground)] leading-relaxed">
-            <strong class="text-[var(--foreground)]">300 Spoiler-Free IELTS Questions</strong> (150 Writing Excerpts + 150 Synonym Upgrades) &amp; <strong class="text-[var(--foreground)]">180 Pronounceable Lexicon Cards</strong> covering <strong class="text-[var(--foreground)]">230+ Academic Linkers</strong>.
+          <div class="pt-4 border-t border-[var(--border)]">
+            <button id="btn-start-game" type="button" class="cta-primary w-full py-3.5 px-6 rounded-xl font-extrabold text-sm tracking-wide">
+              🪜 Begin Climbing the Ladder
+            </button>
           </div>
         </div>
+
+        <!-- Right 5-Col: Architectural Elevation Atlas & Crisp Mechanics Strip -->
+        <aside class="lg:col-span-5 atelier-card space-y-4">
+          <div class="flex items-end justify-between border-b border-[var(--border)] pb-3">
+            <div>
+              <span class="section-kicker">Elevation Atlas</span>
+              <h3 class="font-display text-lg font-extrabold tracking-tight mt-0.5">The 5 Sky Zones</h3>
+            </div>
+            <span class="brand-pill">BAND 6.0 → 9.0</span>
+          </div>
+
+          <div class="atlas-spine text-xs">
+            <div class="atlas-node zone-preview-5" style="--node-c: var(--gold)">
+              <div>
+                <div class="font-display font-extrabold text-sm">Ch. V — Band 9 Citadel</div>
+                <div class="text-[10px] text-[var(--muted-foreground)]">Inversion, synthesis &amp; precision</div>
+              </div>
+              <span class="band-chip">8.5–9.0</span>
+            </div>
+            <div class="atlas-node zone-preview-4" style="--node-c: var(--primary-2)">
+              <div>
+                <div class="font-display font-bold">Ch. IV — Grand Observatory</div>
+                <div class="text-[10px] text-[var(--muted-foreground)]">Multi-clause flow &amp; conditionals</div>
+              </div>
+              <span class="band-chip">7.5–8.0</span>
+            </div>
+            <div class="atlas-node zone-preview-3" style="--node-c: var(--primary)">
+              <div>
+                <div class="font-display font-bold">Ch. III — Rhetoric Spire</div>
+                <div class="text-[10px] text-[var(--muted-foreground)]">Formal academic register upgrades</div>
+              </div>
+              <span class="band-chip">7.0</span>
+            </div>
+            <div class="atlas-node zone-preview-2" style="--node-c: var(--success)">
+              <div>
+                <div class="font-display font-bold">Ch. II — Scholar's Gallery</div>
+                <div class="text-[10px] text-[var(--muted-foreground)]">Clause vs. noun-phrase control</div>
+              </div>
+              <span class="band-chip">6.5</span>
+            </div>
+            <div class="atlas-node zone-preview-1" style="--node-c: var(--muted-foreground)">
+              <div>
+                <div class="font-display font-bold">Ch. I — Foundation Courtyard</div>
+                <div class="text-[10px] text-[var(--muted-foreground)]">Core addition, contrast &amp; cause</div>
+              </div>
+              <span class="band-chip">6.0</span>
+            </div>
+          </div>
+
+          <div class="mechanics-strip">
+            <div class="mech-pill">
+              <div class="font-extrabold text-[var(--success)]">▲ Climb &amp; Speed</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">+1 rung &amp; <code>100×Combo</code>. Answer ≤6s for <strong>⚡+50</strong>.</div>
+            </div>
+            <div class="mech-pill">
+              <div class="font-extrabold text-[var(--primary)]">🛡️ 5× Cohesion Shield</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">Hit a 5× streak to forge a shield blocking your next slip.</div>
+            </div>
+            <div class="mech-pill">
+              <div class="font-extrabold text-[var(--error)]">▼ Slip Stakes</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">Mistakes reset your streak and drop 1 rung unless shielded.</div>
+            </div>
+            <div class="mech-pill">
+              <div class="font-extrabold text-[var(--warning)]">🏰 Classroom Arena</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">2–4 teams build linker towers with steals, 2× rounds &amp; spinner.</div>
+            </div>
+          </div>
+        </aside>
       </div>
     </section>
 
-    <!-- ==================== VIEW 2: ACTIVE LADDER CLIMB ==================== -->
-    <section id="view-game" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+    <!-- ==================== VIEW 2: CINEMATIC FOCUS THEATRE ==================== -->
+    <section id="view-game" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 items-start anim-stage-in">
       <!-- Team Battle: live scoreboard for the projector -->
       <div id="battle-scoreboard-wrap" class="hidden lg:col-span-12 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2 min-w-0">
-            <span class="font-display text-base font-extrabold">🏰 Team Battle</span>
+            <span class="font-display text-base font-extrabold">🏰 Team Battle Arena</span>
             <span id="battle-round-pill" class="brand-pill">Question 1</span>
             <span id="battle-goal-pill" class="text-xs text-[var(--muted-foreground)]"></span>
           </div>
@@ -3351,35 +3837,70 @@
         <div id="battle-momentum" class="battle-momentum" aria-hidden="true"></div>
       </div>
 
-      <!-- Left Column: Living Animated Vertical Ladder Stage -->
-      <aside id="tower-column" class="lg:col-span-5 surface-card rounded-2xl p-3.5 sm:p-4 space-y-3">
-        <!-- Stage Header -->
-        <div class="flex items-center justify-between border-b border-[var(--border)] pb-2.5 gap-2">
-          <div>
-            <h2 class="font-display text-base font-extrabold flex items-center gap-1.5">🪜 Tower Ladder</h2>
-            <p id="tower-subtitle" class="text-xs text-[var(--muted-foreground)]">25 Rungs • Default Mode</p>
+      <!-- Solo / Ladder Race: Unified Full-Width Floating Cockpit Ribbon -->
+      <div id="hud-card" class="lg:col-span-12 cockpit-ribbon">
+        <div class="space-y-0.5 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="hud-team-badge" class="px-2.5 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-extrabold">Climber</span>
+            <span id="hud-band-pill" class="band-pill-live" title="Live projected IELTS Cohesion Band for this ascent">Band 6.5</span>
+            <span id="hud-shield-pill" class="hidden shield-pill" title="Cohesion Shield active — blocks your next rung slip!">🛡️ Shield Ready</span>
+            <span id="hud-chapter-label" class="text-xs font-semibold text-[var(--muted-foreground)]">Chapter I • Foundation Courtyard</span>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="font-display text-sm sm:text-base font-extrabold" id="hud-step-readout">Base Camp (Rung 0) → Climbing to Rung 1</div>
+        </div>
+
+        <!-- Compact Inline 4-Segment Combo Heat Meter -->
+        <div id="hud-combo-box" class="cockpit-combo-inline">
+          <div id="hud-combo-val" class="text-base font-extrabold font-mono tabular-nums">0×</div>
+          <div class="leading-none space-y-0.5">
+            <div id="hud-combo-tier" class="text-xs font-bold">Ready to Climb</div>
+            <div id="hud-combo-next" class="text-[10px] text-[var(--muted-foreground)] font-mono">Next: +100 pts</div>
+          </div>
+          <div class="flex items-center gap-1 w-24" title="Combo Streak Heat Meter" style="width:5.5rem">
+            <div id="heat-seg-1" class="h-2.5 flex-1 rounded-full bg-[var(--card)] border border-[var(--border)] transition-all"></div>
+            <div id="heat-seg-2" class="h-2.5 flex-1 rounded-full bg-[var(--card)] border border-[var(--border)] transition-all"></div>
+            <div id="heat-seg-3" class="h-2.5 flex-1 rounded-full bg-[var(--card)] border border-[var(--border)] transition-all"></div>
+            <div id="heat-seg-4" class="h-2.5 flex-1 rounded-full bg-[var(--card)] border border-[var(--border)] transition-all"></div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-focus-arena" type="button" class="nav-btn" title="Expand question stage into Cinema Focus Theatre">
+            ⤢ Focus View
+          </button>
+          <div class="score-chip px-3.5 py-1.5 rounded-xl text-center min-w-[100px]">
+            <div class="text-[10px] text-[var(--muted-foreground)] uppercase font-bold tracking-wider leading-none">Score</div>
+            <div id="hud-score-val" class="text-base font-extrabold font-mono tabular-nums text-[var(--primary)] mt-0.5">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Left 4-Col: Tall Slender Architectural Spire Stage (Solo / Race) -->
+      <aside id="tower-column" class="lg:col-span-4 surface-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-2.5 gap-2">
+          <div class="min-w-0">
+            <h2 class="font-display text-base font-extrabold tracking-tight">Tower Spire</h2>
+            <p id="tower-subtitle" class="text-xs text-[var(--muted-foreground)] truncate">25 Rungs • Default Mode</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
             <span id="step-delta-pill" class="hidden px-2.5 py-0.5 rounded-full text-xs font-extrabold font-mono"></span>
             <span id="summit-goal-pill" class="px-2.5 py-1 rounded-full bg-[var(--content)] border border-[var(--border)] text-xs font-mono font-bold">25 Left</span>
           </div>
         </div>
 
-        <!-- Summit Elevation Bar with 5 Chapter Milestones -->
         <div class="space-y-1.5">
           <div class="flex items-center justify-between text-xs">
-            <span class="font-semibold text-[var(--muted-foreground)]">Altitude Progress</span>
+            <span class="font-semibold text-[var(--muted-foreground)]">Altitude</span>
             <span id="altitude-label" class="font-mono font-bold">0% (Rung 0 / 25)</span>
           </div>
-          <div class="relative w-full h-3 rounded-full bg-[var(--content)] border border-[var(--border)] overflow-hidden">
+          <div class="relative w-full h-2.5 rounded-full bg-[var(--content)] border border-[var(--border)] overflow-hidden">
             <div id="altitude-bar" class="h-full transition-all duration-500 rounded-full" style="width: 0%"></div>
-            <!-- 4 internal chapter dividers at 20%, 40%, 60%, 80% -->
             <span class="altitude-tick" style="left:20%"></span>
             <span class="altitude-tick" style="left:40%"></span>
             <span class="altitude-tick" style="left:60%"></span>
             <span class="altitude-tick" style="left:80%"></span>
           </div>
-          <div class="grid grid-cols-5 text-center text-xs font-mono text-[var(--muted-foreground)]">
+          <div class="grid grid-cols-5 text-center text-[10px] font-mono text-[var(--muted-foreground)]">
             <span id="chap-pip-1">Ch.I</span>
             <span id="chap-pip-2">Ch.II</span>
             <span id="chap-pip-3">Ch.III</span>
@@ -3388,10 +3909,8 @@
           </div>
         </div>
 
-        <!-- Climber Roster / Live Stats Strip -->
         <div id="team-strip" class="grid grid-cols-1 gap-2"></div>
 
-        <!-- THE LIVING VERTICAL LADDER VIEWPORT -->
         <div id="ladder-stage-frame" class="relative rounded-2xl overflow-hidden">
           <div class="tower-stars" aria-hidden="true"></div>
           <div id="ladder-elev-hud" class="ladder-elev-hud" aria-hidden="true">
@@ -3400,88 +3919,41 @@
             <span style="opacity:0.45">•</span>
             <span id="ladder-elev-band" class="text-[var(--gold)]">BAND 6.0</span>
           </div>
-          <!-- Ambient Atmospheric Horizon Layer -->
           <div id="ladder-viewport" class="ladder-viewport overflow-y-auto relative">
             <div id="ladder-track" class="relative w-full select-none">
-              <!-- Continuous Left & Right Ladder Rails + Center Golden Safety Tether -->
               <div class="ladder-rail ladder-rail-left"><div id="rail-fill-left" class="ladder-rail-fill" style="height:0%"></div></div>
               <div class="ladder-center-rope"><div id="ladder-rope-fill" class="ladder-rope-fill" style="height:0%"></div></div>
               <div class="ladder-rail ladder-rail-right"><div id="rail-fill-right" class="ladder-rail-fill" style="height:0%"></div></div>
-              <!-- Dynamic Rungs & Chapter Gates Container -->
               <div id="ladder-rungs" class="relative w-full"></div>
-              <!-- Persistent Animated SVG Climber Avatar Layer -->
               <div id="climber-layer" class="absolute inset-0 pointer-events-none"></div>
-              <!-- World-Space Floating Score / Rung Popups Layer -->
               <div id="ladder-float-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
             </div>
           </div>
         </div>
       </aside>
 
-      <!-- Team Battle: one tower per team -->
+      <!-- Team Battle: one tower per team (5-col generous masonry display) -->
       <aside id="battle-column" class="hidden lg:col-span-5 surface-card rounded-2xl p-3.5 sm:p-4 space-y-3">
         <div class="flex items-center justify-between border-b border-[var(--border)] pb-2.5 gap-2">
           <h2 class="font-display text-base font-extrabold">🏗️ Team Towers</h2>
-          <span class="text-xs text-[var(--muted-foreground)]">Each block = one linker your team got right</span>
+          <span class="text-xs text-[var(--muted-foreground)]">Each block = one linker mastered</span>
         </div>
         <div id="battle-towers" class="battle-towers"></div>
       </aside>
 
-      <!-- Right Column: Combo Aura HUD + Question Arena -->
-      <div id="arena-column" class="lg:col-span-7 space-y-3">
-        <!-- Live Climber & Combo Heat HUD -->
-        <div id="hud-card" class="surface-card rounded-2xl p-3.5 sm:p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="space-y-0.5">
-              <div class="flex flex-wrap items-center gap-2">
-                <span id="hud-team-badge" class="px-2.5 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-extrabold">Climber</span>
-                <span id="hud-band-pill" class="band-pill-live" title="Live projected IELTS Cohesion Band for this ascent">Band 6.5</span>
-                <span id="hud-shield-pill" class="hidden shield-pill" title="Cohesion Shield active — blocks your next rung slip!">🛡️ Shield Ready</span>
-                <span id="hud-chapter-label" class="text-xs font-semibold text-[var(--muted-foreground)]">Chapter I • Foundation Courtyard</span>
-              </div>
-              <div class="font-display text-sm sm:text-base font-extrabold" id="hud-step-readout">Base Camp (Rung 0) → Climbing to Rung 1</div>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-              <button id="btn-focus-arena" type="button" class="nav-btn" title="Expand question arena to full width">
-                ⤢ Focus View
-              </button>
-              <div class="score-chip px-3.5 py-1.5 rounded-xl text-center min-w-[104px]">
-                <div class="text-[10px] text-[var(--muted-foreground)] uppercase font-bold tracking-wider">Score</div>
-                <div id="hud-score-val" class="text-base font-extrabold font-mono tabular-nums text-[var(--primary)]">0</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Visual 4-Segment Combo Mastery Heat Meter -->
-          <div id="hud-combo-box" class="p-3 rounded-xl border border-[var(--border)] bg-[var(--content)] flex flex-wrap items-center justify-between gap-3 transition-all">
-            <div class="flex items-center gap-3">
-              <div id="hud-combo-val" class="text-lg font-extrabold font-mono tabular-nums">0×</div>
-              <div>
-                <div id="hud-combo-tier" class="text-xs font-bold">Ready to Climb</div>
-                <div id="hud-combo-next" class="text-xs text-[var(--muted-foreground)] font-mono">Next Rung: +100 pts</div>
-              </div>
-            </div>
-            <div class="flex items-center gap-1.5 min-w-[140px] flex-1 max-w-xs" title="Combo Streak Heat Meter">
-              <div id="heat-seg-1" class="h-2.5 flex-1 rounded-full bg-[var(--card)] border border-[var(--border)] transition-all"></div>
-              <div id="heat-seg-2" class="h-2.5 flex-1 rounded-full bg-[var(--card)] border border-[var(--border)] transition-all"></div>
-              <div id="heat-seg-3" class="h-2.5 flex-1 rounded-full bg-[var(--card)] border border-[var(--border)] transition-all"></div>
-              <div id="heat-seg-4" class="h-2.5 flex-1 rounded-full bg-[var(--card)] border border-[var(--border)] transition-all"></div>
-            </div>
-          </div>
-        </div>
-
+      <!-- Right 8-Col (or Centered Focus Theatre): Grand Editorial Question Stage -->
+      <div id="arena-column" class="lg:col-span-8 space-y-3">
         <!-- Optional 30s Pressure Clock -->
-        <div id="timer-wrap" class="hidden surface-card rounded-xl px-3.5 py-2.5 flex items-center gap-3 transition">
+        <div id="timer-wrap" class="hidden surface-card rounded-xl px-4 py-2.5 flex items-center gap-3 transition">
           <span class="text-xs font-extrabold font-mono w-14 tabular-nums" id="timer-text">⏱ 30s</span>
           <div class="flex-1 h-2.5 rounded-full bg-[var(--content)] border border-[var(--border)] overflow-hidden">
             <div id="timer-bar" class="h-full bg-[var(--primary)] transition-all duration-300 rounded-full" style="width:100%"></div>
           </div>
         </div>
 
-        <!-- Main Question Card -->
-        <div id="question-card" class="surface-card rounded-2xl p-4 sm:p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
+        <!-- Grand Editorial Question Stage -->
+        <div id="question-card" class="surface-card editorial-stage-card space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
             <div class="flex flex-wrap items-center gap-1.5">
               <span id="q-turn-badge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-extrabold border-2" style="border-color: var(--tc, var(--primary)); background: color-mix(in srgb, var(--tc, var(--primary)) 16%, var(--content));"></span>
               <span id="q-task-badge" class="px-2.5 py-0.5 rounded-md bg-[var(--content)] border border-[var(--border)] text-xs font-bold">IELTS Task 2</span>
@@ -3500,19 +3972,20 @@
             </div>
           </div>
 
-          <p id="q-instruction" class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
-            Select the linker or conjunction that accurately completes this IELTS Academic excerpt:
-          </p>
-
-          <!-- IELTS Academic Excerpt Display -->
-          <div id="q-sentence" class="excerpt-box proj-sentence p-4 sm:p-5 rounded-xl font-medium"></div>
+          <div class="space-y-3">
+            <p id="q-instruction" class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+              Select the linker or conjunction that accurately completes this IELTS Academic excerpt:
+            </p>
+            <!-- IELTS Academic Excerpt Display -->
+            <div id="q-sentence" class="excerpt-box proj-sentence font-medium"></div>
+          </div>
 
           <!-- Spoiler-Free Reading Tip Banner -->
-          <div id="q-hint-box" class="hidden p-3 rounded-xl border border-[var(--border)] bg-[var(--content)] text-xs text-[var(--muted-foreground)]" style="border-left: 3px solid var(--warning);"></div>
+          <div id="q-hint-box" class="hidden p-3.5 rounded-xl border border-[var(--border)] bg-[var(--content)] text-xs text-[var(--muted-foreground)]" style="border-left: 3px solid var(--warning);"></div>
 
-          <!-- Answer Options with Process-of-Elimination -->
-          <div class="space-y-2">
-            <div id="q-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          <!-- Answer Options with Tactile Process-of-Elimination -->
+          <div class="space-y-2.5">
+            <div id="q-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
             <p id="q-keys-help" class="text-xs text-[var(--muted-foreground)]">Click <kbd class="key-chip">✕</kbd> (or right-click) to cross out distractors • Keys <kbd class="key-chip">1–4</kbd> / <kbd class="key-chip">A–D</kbd> answer • <kbd class="key-chip">L</kbd> listen • <kbd class="key-chip">Enter</kbd> next rung.</p>
           </div>
 
@@ -3530,7 +4003,7 @@
           </div>
 
           <!-- Post-Answer Examiner Feedback Panel -->
-          <div id="q-feedback" class="hidden rounded-xl border p-4 space-y-2.5 text-xs anim-card-in">
+          <div id="q-feedback" class="hidden rounded-xl border p-4 sm:p-5 space-y-3 text-xs anim-card-in">
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div id="q-feedback-title" class="text-sm font-extrabold"></div>
               <div class="flex items-center gap-1.5 shrink-0">
@@ -3556,68 +4029,73 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 3: SUMMIT VICTORY ==================== -->
-    <section id="view-victory" class="hidden surface-card rounded-2xl p-5 sm:p-6 space-y-5 anim-card-in">
-      <div class="text-center space-y-2.5 border-b border-[var(--border)] pb-5">
-        <div class="victory-crest-wrap mx-auto">
-          <div class="victory-crest-halo" aria-hidden="true"></div>
-          <div class="victory-astrolabe" aria-hidden="true"></div>
-          <div class="victory-astrolabe-inner" aria-hidden="true"></div>
-          <svg class="anim-crown-float relative" viewBox="0 0 72 72" width="66" height="66" fill="none" aria-hidden="true">
-            <defs>
-              <linearGradient id="vicGold" x1="16" y1="12" x2="56" y2="58" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#fef08a"/>
-                <stop offset="50%" stop-color="#f5c542"/>
-                <stop offset="100%" stop-color="#d97706"/>
-              </linearGradient>
-            </defs>
-            <circle cx="36" cy="36" r="24" fill="var(--content)" stroke="url(#vicGold)" stroke-width="2.2"/>
-            <!-- Laurel Leaves -->
-            <path d="M18 46 C14 37 16 26 23 20 M54 46 C58 37 56 26 49 20" stroke="url(#vicGold)" stroke-width="2" stroke-linecap="round" opacity="0.85"/>
-            <!-- Imperial Crown -->
-            <path d="M23 44 H49 L52 28 L43 34 L36 22 L29 34 L20 28 L23 44 Z" fill="url(#vicGold)" stroke="#78350f" stroke-width="1.2" stroke-linejoin="round"/>
-            <rect x="23" y="46" width="26" height="4" rx="2" fill="url(#vicGold)"/>
-            <circle cx="36" cy="19.5" r="2.3" fill="#fef08a"/>
-            <circle cx="20" cy="26" r="1.7" fill="#fef08a"/>
-            <circle cx="52" cy="26" r="1.7" fill="#fef08a"/>
-          </svg>
+    <!-- ==================== VIEW 3: GRAND ROYAL CITATION VICTORY HALL ==================== -->
+    <section id="view-victory" class="hidden space-y-5 anim-stage-in">
+      <div class="victory-pavilion space-y-5">
+        <div class="victory-rays" aria-hidden="true"></div>
+        <div class="text-center space-y-3 relative" style="z-index:1">
+          <div class="victory-crest-wrap mx-auto">
+            <div class="victory-crest-halo" aria-hidden="true"></div>
+            <div class="victory-astrolabe" aria-hidden="true"></div>
+            <div class="victory-astrolabe-inner" aria-hidden="true"></div>
+            <svg class="anim-crown-float relative" viewBox="0 0 72 72" width="68" height="68" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="vicGold" x1="16" y1="12" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#fef08a"/>
+                  <stop offset="50%" stop-color="#f5c542"/>
+                  <stop offset="100%" stop-color="#d97706"/>
+                </linearGradient>
+              </defs>
+              <circle cx="36" cy="36" r="24" fill="var(--content)" stroke="url(#vicGold)" stroke-width="2.2"/>
+              <path d="M18 46 C14 37 16 26 23 20 M54 46 C58 37 56 26 49 20" stroke="url(#vicGold)" stroke-width="2" stroke-linecap="round" opacity="0.85"/>
+              <path d="M23 44 H49 L52 28 L43 34 L36 22 L29 34 L20 28 L23 44 Z" fill="url(#vicGold)" stroke="#78350f" stroke-width="1.2" stroke-linejoin="round"/>
+              <rect x="23" y="46" width="26" height="4" rx="2" fill="url(#vicGold)"/>
+              <circle cx="36" cy="19.5" r="2.3" fill="#fef08a"/>
+              <circle cx="20" cy="26" r="1.7" fill="#fef08a"/>
+              <circle cx="52" cy="26" r="1.7" fill="#fef08a"/>
+            </svg>
+          </div>
+          <h2 id="vic-title" class="victory-title-grand">Summit Conquered! Band 9 Citadel Reached!</h2>
+          <p id="vic-subtitle" class="text-sm text-[var(--muted-foreground)] max-w-xl mx-auto"></p>
         </div>
-        <h2 id="vic-title" class="font-display text-xl font-extrabold">Summit Conquered! Band 9 Citadel Reached!</h2>
-        <p id="vic-subtitle" class="text-xs text-[var(--muted-foreground)]"></p>
+
+        <div id="vic-stats" class="victory-metrics-ribbon relative" style="z-index:1"></div>
+        <div id="vic-podium" class="hidden space-y-3 relative" style="z-index:1"></div>
+
+        <div class="flex flex-wrap justify-center gap-2.5 pt-2 relative" style="z-index:1">
+          <button id="btn-play-again" type="button" class="cta-primary px-6 py-2.5 rounded-xl text-xs font-bold">
+            🪜 Configure New Ladder Climb
+          </button>
+          <button id="btn-share-result" type="button" class="nav-btn px-5 py-2.5 rounded-xl border-[var(--success)] text-xs font-bold">
+            📋 Copy Scorecard
+          </button>
+          <button id="btn-battle-rematch" type="button" class="hidden nav-btn px-5 py-2.5 rounded-xl border-2 border-[var(--warning)] text-xs font-bold">
+            🔁 Rematch (same teams)
+          </button>
+          <button id="btn-retry-weak" type="button" class="hidden nav-btn px-5 py-2.5 rounded-xl border-2 border-[var(--primary)] text-xs font-bold">
+            🎯 Drill Missed &amp; Saved Linkers
+          </button>
+          <button id="btn-open-mastery-vic" type="button" class="nav-btn px-5 py-2.5 rounded-xl border-[var(--warning)] text-xs font-bold">
+            🏆 Mastery Radar &amp; Badges
+          </button>
+          <button id="btn-open-lexicon-vic" type="button" class="nav-btn px-5 py-2.5 rounded-xl text-xs font-bold">
+            📖 Open 180-Card Lexicon
+          </button>
+        </div>
       </div>
 
-      <div id="vic-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
-      <div id="vic-podium" class="hidden space-y-2"></div>
-
-      <div id="vic-mistakes-section" class="space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="font-display text-base font-bold">Examiner's Mistake Review Log</h3>
+      <!-- Examiner's Mistake Review Atelier -->
+      <div id="vic-mistakes-section" class="atelier-card space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+          <div>
+            <span class="section-kicker">Examiner's Diagnostic</span>
+            <h3 class="font-display text-base font-bold mt-0.5">Mistake Review &amp; Cohesion Log</h3>
+          </div>
           <button id="btn-star-all-mistakes" type="button" class="hidden nav-btn">
             ⭐ Save All Missed Linkers
           </button>
         </div>
-        <div id="vic-mistakes-list" class="space-y-2 max-h-96 overflow-y-auto pr-1"></div>
-      </div>
-
-      <div class="flex flex-wrap justify-center gap-3 pt-2">
-        <button id="btn-play-again" type="button" class="cta-primary px-6 py-2.5 rounded-xl text-xs font-bold">
-          🪜 Configure New Ladder Climb
-        </button>
-        <button id="btn-share-result" type="button" class="nav-btn px-5 py-2.5 rounded-xl border-[var(--success)] text-xs font-bold">
-          📋 Copy Scorecard
-        </button>
-        <button id="btn-battle-rematch" type="button" class="hidden nav-btn px-5 py-2.5 rounded-xl border-2 border-[var(--warning)] text-xs font-bold">
-          🔁 Rematch (same teams)
-        </button>
-        <button id="btn-retry-weak" type="button" class="hidden nav-btn px-5 py-2.5 rounded-xl border-2 border-[var(--primary)] text-xs font-bold">
-          🎯 Drill Missed &amp; Saved Linkers
-        </button>
-        <button id="btn-open-lexicon-vic" type="button" class="nav-btn px-5 py-2.5 rounded-xl text-xs font-bold">
-          📖 Open 180-Card Lexicon
-        </button>
-        <button id="btn-open-mastery-vic" type="button" class="nav-btn px-5 py-2.5 rounded-xl border-[var(--warning)] text-xs font-bold">
-          🏆 Mastery Radar &amp; Badges
-        </button>
+        <div id="vic-mistakes-list" class="space-y-2.5 max-h-96 overflow-y-auto pr-1"></div>
       </div>
     </section>
 
@@ -3630,7 +4108,7 @@
         <span>Designed &amp; Created by <strong class="creator-name">Burçkan Dereli</strong></span>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
-        <span>IELTS Academic Cohesion • Solo Ladder, Ladder Race &amp; Team Battle</span>
+        <span>IELTS Academic Studio • Band 6 → 9</span>
         <button id="btn-shortcuts" type="button" class="nav-btn" style="padding:0.2rem 0.52rem;font-size:0.68rem" title="View keyboard shortcuts (?)">
           <kbd class="key-chip">?</kbd> Shortcuts
         </button>
@@ -7171,7 +7649,11 @@
         ? 'Select the linker or conjunction that accurately completes this IELTS Academic excerpt:'
         : 'Select the academic linker that best replaces the highlighted expression (preserving meaning & grammar):';
 
-      document.getElementById('q-sentence').innerHTML = formatQuestionSentence(q);
+      const sentEl = document.getElementById('q-sentence');
+      sentEl.innerHTML = formatQuestionSentence(q);
+      sentEl.classList.remove('anim-excerpt-in');
+      void sentEl.offsetWidth;
+      sentEl.classList.add('anim-excerpt-in');
 
       const hintBtn = document.getElementById('btn-hint');
       const hintBox = document.getElementById('q-hint-box');
@@ -8091,6 +8573,11 @@
       startBtn.textContent = mode === 'battle'
         ? `🏰 Start the Team Battle (${state.config.teamCount} Teams)`
         : mode === 'race' ? `⚔️ Start the ${state.config.teamCount}-Climber Ladder Race` : '🪜 Begin Climbing the Ladder';
+      const heroBtn = document.getElementById('btn-hero-launch');
+      if (heroBtn) {
+        const lbl = heroBtn.querySelector('span');
+        if (lbl) lbl.textContent = mode === 'battle' ? `Start Team Battle (${state.config.teamCount})` : mode === 'race' ? `Start Ladder Race (${state.config.teamCount})` : 'Begin Ascent';
+      }
       renderStepsPills();
     }
 
@@ -8106,8 +8593,10 @@
       document.getElementById('battle-scoreboard-wrap').classList.toggle('hidden', !battle);
       document.getElementById('hud-card').classList.toggle('hidden', battle);
       arenaCol.classList.toggle('lg:col-span-12', focus);
-      arenaCol.classList.toggle('lg:col-span-7', !focus);
-      document.getElementById('btn-focus-arena').textContent = focus ? '⤡ Show Ladder' : '⤢ Focus View';
+      arenaCol.classList.toggle('focus-theater', focus);
+      arenaCol.classList.toggle('lg:col-span-8', !focus && !battle);
+      arenaCol.classList.toggle('lg:col-span-7', !focus && battle);
+      document.getElementById('btn-focus-arena').textContent = focus ? '⤡ Show Spire' : '⤢ Focus View';
       document.getElementById('btn-battle-focus').textContent = focus ? '⤡ Show Towers' : '⤢ Focus';
       if (battle && !focus) requestAnimationFrame(() => renderBattleTowers());
     }
@@ -8995,6 +9484,9 @@
       });
     }
 
+    document.getElementById('btn-hero-launch').addEventListener('click', () => {
+      document.getElementById('btn-start-game').click();
+    });
     document.getElementById('btn-daily-challenge').addEventListener('click', startDailyChallenge);
     function openMasteryModal() {
       renderMasteryModal();
@@ -9151,7 +9643,7 @@
     // ==================== INSTALLABLE APP ====================
     // Offline support (service worker), an "Install app" button, the offline-download progress and the update notice.
     (function installableApp() {
-      const APP_BUILD = 'e9d5b1f408';
+      const APP_BUILD = 'b7f2c9a634';
       const ua = navigator.userAgent || '';
       const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       const isMacSafari = !isIOS && /Macintosh/.test(ua) && /Version\/\d+.*Safari\//.test(ua) && !/Chrome|Chromium|Edg\/|Firefox|OPR\//.test(ua);
