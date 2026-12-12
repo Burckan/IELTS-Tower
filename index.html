@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="IELTS Academic linking-words game: build towers with cohesive devices. Solo, Ladder Race and Team Battle, with a natural British voice. Works offline." />
   <meta name="author" content="Burçkan Dereli" />
-  <meta name="theme-color" content="#080d18" />
+  <meta name="theme-color" content="#060b16" />
   <meta name="application-name" content="IELTS Tower" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -20,53 +20,71 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <title>Tower of Cohesion — IELTS Academic Ladder Climb</title>
+  <script>
+    try {
+      const _p = JSON.parse(localStorage.getItem('ielts_tower_ladder_prefs_v4') || '{}');
+      if (_p && _p.theme === 'light') {
+        document.documentElement.classList.add('light');
+        const _tc = document.querySelector('meta[name="theme-color"]');
+        if (_tc) _tc.setAttribute('content', '#f4efe6');
+      }
+    } catch (_) {}
+  </script>
   <style>
-    /* ==================== DESIGN TOKENS: MIDNIGHT OBSERVATORY & OXFORD IVORY ==================== */
+    /* ==================== DESIGN TOKENS: ROYAL OBSERVATORY & OXFORD ARCHIVAL IVORY ==================== */
     :root {
-      --background: #080d18;
-      --background-deep: #050912;
-      --content: #111a2c;
-      --card: #0e1626;
-      --card-elevated: #152137;
-      --border: rgba(148, 163, 184, 0.17);
-      --border-strong: rgba(148, 163, 184, 0.30);
-      --foreground: #f1f5f9;
-      --muted-foreground: #94a3b8;
+      --background: #060b16;
+      --background-deep: #040811;
+      --content: #0f192d;
+      --card: #0c1425;
+      --card-elevated: #142139;
+      --border: rgba(148, 179, 224, 0.16);
+      --border-strong: rgba(148, 179, 224, 0.29);
+      --foreground: #f4f7fb;
+      --muted-foreground: #94a8c4;
       --primary: #38bdf8;
       --primary-2: #818cf8;
-      --primary-foreground: #051626;
+      --primary-foreground: #041322;
       --accent: rgba(56, 189, 248, 0.12);
       --success: #10b981;
       --warning: #f59e0b;
-      --gold: #fbbf24;
-      --error: #f43f5e;
+      --gold: #f5c542;
+      --error: #fb7185;
       --team-1: #38bdf8;
       --team-2: #10b981;
       --team-3: #f59e0b;
       --team-4: #c084fc;
-      --shadow-card: 0 14px 36px -14px rgba(2, 6, 23, 0.72), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
-      --shadow-soft: 0 6px 18px -8px rgba(2, 6, 23, 0.55);
-      --glass-bg: rgba(14, 22, 38, 0.84);
-      --grid-dot: rgba(148, 163, 184, 0.09);
+      --surface-top-sheen: rgba(255, 255, 255, 0.055);
+      --surface-specular: rgba(255, 255, 255, 0.10);
+      --bevel-lip: rgba(2, 6, 23, 0.65);
+      --shadow-card:
+        0 20px 44px -20px rgba(2, 6, 23, 0.85),
+        0 4px 12px -4px rgba(2, 6, 23, 0.55),
+        0 1px 0 rgba(255, 255, 255, 0.085) inset;
+      --shadow-soft:
+        0 8px 20px -10px rgba(2, 6, 23, 0.62),
+        0 1px 0 rgba(255, 255, 255, 0.05) inset;
+      --glass-bg: rgba(11, 19, 36, 0.82);
+      --grid-dot: rgba(148, 179, 224, 0.09);
       --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       --font-display: "Fraunces", "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, Cambria, serif;
       --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
     html.light {
-      --background: #f4f1ea;
-      --background-deep: #ebe6dc;
-      --content: #f8f6f1;
-      --card: #ffffff;
+      --background: #f4efe6;
+      --background-deep: #e9e2d5;
+      --content: #f8f4ec;
+      --card: #fffdf9;
       --card-elevated: #ffffff;
       --border: rgba(30, 41, 59, 0.12);
       --border-strong: rgba(30, 41, 59, 0.22);
-      --foreground: #121826;
-      --muted-foreground: #526075;
-      --primary: #0284c7;
-      --primary-2: #4f46e5;
+      --foreground: #0f172a;
+      --muted-foreground: #4c5b73;
+      --primary: #0369a1;
+      --primary-2: #4338ca;
       --primary-foreground: #ffffff;
-      --accent: rgba(2, 132, 199, 0.09);
+      --accent: rgba(3, 105, 161, 0.09);
       --success: #059669;
       --warning: #d97706;
       --gold: #b45309;
@@ -75,9 +93,17 @@
       --team-2: #059669;
       --team-3: #d97706;
       --team-4: #9333ea;
-      --shadow-card: 0 12px 30px -14px rgba(15, 23, 42, 0.14), 0 1px 2px rgba(15, 23, 42, 0.04);
-      --shadow-soft: 0 4px 12px -4px rgba(15, 23, 42, 0.08);
-      --glass-bg: rgba(255, 255, 255, 0.88);
+      --surface-top-sheen: rgba(255, 255, 255, 0.85);
+      --surface-specular: rgba(255, 255, 255, 0.95);
+      --bevel-lip: rgba(15, 23, 42, 0.14);
+      --shadow-card:
+        0 18px 38px -18px rgba(15, 23, 42, 0.16),
+        0 2px 6px -1px rgba(15, 23, 42, 0.05),
+        0 1px 0 rgba(255, 255, 255, 0.95) inset;
+      --shadow-soft:
+        0 6px 16px -8px rgba(15, 23, 42, 0.10),
+        0 1px 0 rgba(255, 255, 255, 0.8) inset;
+      --glass-bg: rgba(255, 253, 249, 0.86);
       --grid-dot: rgba(15, 23, 42, 0.075);
     }
 
@@ -120,8 +146,19 @@
       overflow: hidden;
       background-color: var(--background);
       background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
-      background-size: 22px 22px;
+      background-size: 24px 24px;
     }
+    /* Subtle tactile film-grain / archival vellum micro-texture (zero plastic flatness) */
+    #ambient-backdrop::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: 0.032;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 180px 180px;
+      pointer-events: none;
+    }
+    html.light #ambient-backdrop::after { opacity: 0.04; }
     .ambient-orb {
       position: absolute;
       border-radius: 999px;
@@ -300,6 +337,7 @@
     .py-3\.5 { padding-top: 0.875rem; padding-bottom: 0.875rem; }
     .pl-5 { padding-left: 1.25rem; }
     .pr-1 { padding-right: 0.25rem; }
+    .pt-0\.5 { padding-top: 0.125rem; }
     .pt-1 { padding-top: 0.25rem; }
     .pt-1\.5 { padding-top: 0.375rem; }
     .pt-2 { padding-top: 0.5rem; }
@@ -314,6 +352,7 @@
     .space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem; }
     .space-y-2\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.625rem; }
     .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.75rem; }
+    .space-y-3\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.875rem; }
     .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem; }
     .space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: 1.25rem; }
 
@@ -421,21 +460,40 @@
 
     /* ==================== ELEVATED SURFACES & GLASS CHROME ==================== */
     .surface-card {
-      background: var(--card);
+      background:
+        linear-gradient(180deg, var(--surface-top-sheen) 0%, transparent 26%),
+        var(--card);
       border: 1px solid var(--border);
       box-shadow: var(--shadow-card);
     }
 
     .top-nav {
-      background: var(--glass-bg);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      background:
+        linear-gradient(180deg, var(--surface-top-sheen) 0%, transparent 45%),
+        var(--glass-bg);
+      backdrop-filter: blur(18px) saturate(135%);
+      -webkit-backdrop-filter: blur(18px) saturate(135%);
       border: 1px solid var(--border-strong);
       box-shadow: var(--shadow-card);
       position: sticky;
       top: 0.75rem;
       z-index: 30;
     }
+
+    .ui-ico {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      display: inline-block;
+      vertical-align: -2px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .ui-ico-md { width: 16px; height: 16px; }
+    .ui-ico-lg { width: 20px; height: 20px; }
 
     .brand-emblem {
       width: 44px;
@@ -537,8 +595,11 @@
     .preset-card {
       position: relative;
       overflow: hidden;
-      background: var(--content);
+      background:
+        linear-gradient(180deg, var(--surface-top-sheen) 0%, transparent 40%),
+        var(--content);
       border: 1px solid var(--border);
+      border-bottom: 3px solid color-mix(in srgb, var(--border-strong) 90%, var(--bevel-lip));
       box-shadow: var(--shadow-soft);
       transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
     }
@@ -547,42 +608,67 @@
       position: absolute;
       top: 0; left: 0; right: 0;
       height: 3px;
-      background: var(--preset-accent, var(--primary));
-      opacity: 0.68;
+      background: linear-gradient(90deg, var(--preset-accent, var(--primary)), color-mix(in srgb, var(--preset-accent, var(--primary)) 45%, #ffffff));
+      opacity: 0.75;
       transition: opacity 0.2s ease, height 0.2s ease;
     }
     .preset-card:hover {
-      transform: translateY(-2px);
+      transform: translateY(-2.5px);
       border-color: color-mix(in srgb, var(--preset-accent, var(--primary)) 75%, transparent);
-      box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--preset-accent, var(--primary)) 40%, transparent);
+      box-shadow: 0 14px 28px -12px color-mix(in srgb, var(--preset-accent, var(--primary)) 44%, transparent);
     }
     .preset-card:hover::before { opacity: 1; }
+    .preset-card:active { transform: translateY(0px) scale(0.99); }
     .preset-card.border-2 {
       border-width: 1.5px;
+      border-bottom-width: 3px;
       border-color: var(--preset-accent, var(--primary)) !important;
-      background: color-mix(in srgb, var(--preset-accent, var(--primary)) 10%, var(--content));
+      background:
+        radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--preset-accent, var(--primary)) 18%, transparent), transparent 65%),
+        color-mix(in srgb, var(--preset-accent, var(--primary)) 10%, var(--content));
       box-shadow:
         0 0 0 1px color-mix(in srgb, var(--preset-accent, var(--primary)) 34%, transparent),
-        0 10px 26px -12px color-mix(in srgb, var(--preset-accent, var(--primary)) 52%, transparent);
+        0 12px 28px -12px color-mix(in srgb, var(--preset-accent, var(--primary)) 52%, transparent);
     }
     .preset-card.border-2::before { opacity: 1; height: 3.5px; }
+    .preset-badge-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: color-mix(in srgb, var(--preset-accent, var(--primary)) 16%, var(--card));
+      border: 1px solid color-mix(in srgb, var(--preset-accent, var(--primary)) 42%, transparent);
+      color: var(--preset-accent, var(--primary));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      margin-bottom: 0.3rem;
+    }
 
     .setup-pill {
       position: relative;
-      background: var(--content);
-      transition: transform 0.16s ease, border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+      background:
+        linear-gradient(180deg, var(--surface-top-sheen) 0%, transparent 45%),
+        var(--content);
+      border-bottom-width: 2.5px;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
     }
     .setup-pill:hover {
-      border-color: color-mix(in srgb, var(--primary) 65%, var(--border));
-      transform: translateY(-1px);
+      border-color: color-mix(in srgb, var(--primary) 68%, var(--border));
+      transform: translateY(-1.5px);
+      box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--primary) 35%, transparent);
     }
+    .setup-pill:active { transform: translateY(1px); }
     .setup-pill.border-2 {
       border-width: 1.5px;
+      border-bottom-width: 2.5px;
       border-color: var(--primary) !important;
-      background: color-mix(in srgb, var(--primary) 11%, var(--content));
+      background:
+        linear-gradient(180deg, color-mix(in srgb, var(--primary) 16%, transparent) 0%, transparent 70%),
+        color-mix(in srgb, var(--primary) 9%, var(--content));
       box-shadow:
         0 0 0 1px color-mix(in srgb, var(--primary) 26%, transparent),
-        0 8px 20px -12px color-mix(in srgb, var(--primary) 55%, transparent);
+        0 10px 22px -12px color-mix(in srgb, var(--primary) 55%, transparent);
     }
 
     /* Sleek Custom Toggle Switches */
@@ -620,36 +706,41 @@
     input[type="checkbox"].ui-switch:checked::after { transform: translateX(1.02rem); }
     input[type="checkbox"].ui-switch:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
-    /* Primary Gradient CTA Button */
+    /* Primary Gradient CTA Button — Sculpted Physical Game Plinth */
     .cta-primary {
       position: relative;
       overflow: hidden;
       background: linear-gradient(135deg, var(--primary) 0%, var(--primary-2) 100%);
       color: #ffffff !important;
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-bottom: 3px solid color-mix(in srgb, var(--primary-2) 60%, #020617);
+      text-shadow: 0 1px 2px rgba(2, 6, 23, 0.35);
       box-shadow:
-        0 12px 28px -10px color-mix(in srgb, var(--primary) 65%, transparent),
-        0 1px 0 rgba(255, 255, 255, 0.28) inset;
-      transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease;
+        0 14px 30px -10px color-mix(in srgb, var(--primary) 68%, transparent),
+        0 1px 0 rgba(255, 255, 255, 0.36) inset;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, filter 0.2s ease;
     }
     .cta-primary::after {
       content: "";
       position: absolute;
       top: 0; left: -120%;
       width: 75%; height: 100%;
-      background: linear-gradient(110deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+      background: linear-gradient(110deg, transparent, rgba(255, 255, 255, 0.32), transparent);
       transition: left 0.55s ease;
       pointer-events: none;
     }
     .cta-primary:hover:not(:disabled) {
-      transform: translateY(-1.5px);
-      filter: brightness(1.06);
+      transform: translateY(-2px);
+      filter: brightness(1.07);
       box-shadow:
-        0 16px 34px -10px color-mix(in srgb, var(--primary) 75%, transparent),
-        0 1px 0 rgba(255, 255, 255, 0.35) inset;
+        0 18px 36px -10px color-mix(in srgb, var(--primary) 78%, transparent),
+        0 1px 0 rgba(255, 255, 255, 0.44) inset;
     }
     .cta-primary:hover:not(:disabled)::after { left: 135%; }
-    .cta-primary:active:not(:disabled) { transform: translateY(0) scale(0.992); }
+    .cta-primary:active:not(:disabled) {
+      transform: translateY(1.5px) scale(0.994);
+      border-bottom-width: 1px;
+    }
 
     select, input[type="text"] { transition: border-color 0.18s ease, box-shadow 0.18s ease; }
     select:focus, input[type="text"]:focus {
@@ -932,13 +1023,29 @@
     .excerpt-box {
       position: relative;
       font-family: var(--font-display);
-      font-size: 1.07rem;
-      line-height: 1.78;
-      letter-spacing: 0.004em;
-      background: linear-gradient(145deg, var(--content) 0%, color-mix(in srgb, var(--primary) 4%, var(--content)) 100%);
+      font-size: 1.09rem;
+      line-height: 1.82;
+      letter-spacing: 0.002em;
+      background:
+        radial-gradient(ellipse 65% 55% at 100% 0%, color-mix(in srgb, var(--primary) 7%, transparent), transparent 72%),
+        linear-gradient(160deg, var(--content) 0%, color-mix(in srgb, var(--card) 85%, var(--content)) 100%);
       border: 1px solid var(--border-strong);
       border-left: 4px solid var(--primary);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), var(--shadow-soft);
+      box-shadow:
+        inset 0 1px 0 var(--surface-specular),
+        0 12px 26px -18px rgba(2, 6, 23, 0.72);
+    }
+    .excerpt-box::after {
+      content: "";
+      position: absolute;
+      bottom: 8px;
+      right: 10px;
+      width: 14px;
+      height: 14px;
+      border-right: 1.5px solid color-mix(in srgb, var(--primary) 30%, transparent);
+      border-bottom: 1.5px solid color-mix(in srgb, var(--primary) 30%, transparent);
+      border-bottom-right-radius: 3px;
+      pointer-events: none;
     }
 
     .blank-slot {
@@ -975,20 +1082,37 @@
     }
 
     #q-options [data-opt-row] {
+      border-bottom: 3px solid color-mix(in srgb, var(--border-strong) 92%, var(--bevel-lip));
+      background:
+        linear-gradient(180deg, var(--surface-top-sheen) 0%, transparent 45%),
+        var(--content);
       box-shadow: var(--shadow-soft);
-      transition: transform 0.16s ease, border-color 0.18s ease, background-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, background-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
     }
     #q-options [data-opt-row]:hover:not(.opacity-55):not(.border-\[var\(--success\)\]):not(.border-\[var\(--error\)\]) {
-      transform: translateY(-1.5px);
-      box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--primary) 42%, transparent);
+      transform: translateY(-2px);
+      border-color: color-mix(in srgb, var(--primary) 80%, transparent);
+      box-shadow: 0 12px 24px -12px color-mix(in srgb, var(--primary) 48%, transparent);
+    }
+    #q-options [data-opt-row]:active:not(.opacity-55):not(.border-\[var\(--success\)\]):not(.border-\[var\(--error\)\]) {
+      transform: translateY(1px);
+    }
+    #q-options [data-opt-row] .opt-keycap {
+      border-bottom-width: 2.5px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
     #q-options [data-opt-row].border-\[var\(--success\)\] {
-      background: color-mix(in srgb, var(--success) 14%, var(--content)) !important;
-      box-shadow: 0 0 0 1px color-mix(in srgb, var(--success) 45%, transparent), 0 8px 22px -10px color-mix(in srgb, var(--success) 45%, transparent);
+      border-bottom-width: 3px;
+      border-bottom-color: var(--success) !important;
+      background:
+        linear-gradient(135deg, color-mix(in srgb, var(--success) 18%, var(--content)), color-mix(in srgb, var(--success) 8%, var(--content))) !important;
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--success) 48%, transparent), 0 12px 26px -10px color-mix(in srgb, var(--success) 52%, transparent);
     }
     #q-options [data-opt-row].border-\[var\(--error\)\] {
-      background: color-mix(in srgb, var(--error) 13%, var(--content)) !important;
-      box-shadow: 0 0 0 1px color-mix(in srgb, var(--error) 40%, transparent);
+      border-bottom-width: 3px;
+      border-bottom-color: var(--error) !important;
+      background: color-mix(in srgb, var(--error) 14%, var(--content)) !important;
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--error) 44%, transparent);
     }
     .option-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 
@@ -1307,9 +1431,12 @@
     .battle-block {
       width: 100%;
       flex-shrink: 0;
-      border-radius: 5px;
-      background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 78%, #ffffff) 0%, var(--tc) 48%, color-mix(in srgb, var(--tc) 74%, #020617) 100%);
+      border-radius: 6px;
+      background:
+        linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0%, transparent 12%, transparent 88%, rgba(2, 6, 23, 0.22) 100%),
+        linear-gradient(180deg, color-mix(in srgb, var(--tc) 72%, #ffffff) 0%, var(--tc) 42%, color-mix(in srgb, var(--tc) 68%, #020617) 100%);
       border: 1px solid color-mix(in srgb, var(--tc) 55%, #020617);
+      border-top-color: color-mix(in srgb, var(--tc) 45%, #ffffff);
       color: #06101f;
       font-weight: 800;
       letter-spacing: -0.01em;
@@ -1320,15 +1447,30 @@
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
-      padding: 0 5px;
+      padding: 0 6px;
       box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.48),
-        inset 0 -1px 0 rgba(0, 0, 0, 0.22),
-        0 2px 6px rgba(0, 0, 0, 0.28);
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.56),
+        inset 0 -2px 0 rgba(2, 6, 23, 0.28),
+        0 4px 10px -2px rgba(2, 6, 23, 0.42);
     }
-    html.light .battle-block { color: #ffffff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+    html.light .battle-block { color: #ffffff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.38); }
     .battle-block span { overflow: hidden; text-overflow: ellipsis; }
-    .battle-block:nth-child(even) { width: 91%; }
+    .battle-block:nth-child(even) { width: 92%; }
+    .battle-score-prog {
+      margin-top: 0.48rem;
+      height: 4px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--foreground) 9%, transparent);
+      overflow: hidden;
+    }
+    .battle-score-prog > i {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--tc), color-mix(in srgb, var(--tc) 60%, #ffffff));
+      box-shadow: 0 0 10px color-mix(in srgb, var(--tc) 65%, transparent);
+      transition: width 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
     .battle-block.block-drop { animation: blockDrop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
     .battle-block.block-fall { animation: blockFall 0.8s ease-in forwards; }
     .battle-block.block-flash { animation: blockFlash 0.65s ease-in-out; }
@@ -1916,6 +2058,315 @@
       100% { opacity: 0.95; }
     }
 
+    /* ==================== VISUAL STANDARDS 3.0: OBSERVATORY HERO, AUDIO EQ, ARCHITECTURAL DEPTH & ASTROLABE CREST ==================== */
+    .hero-observatory {
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 1.15rem;
+      background:
+        radial-gradient(ellipse 60% 100% at 88% 42%, color-mix(in srgb, var(--gold) 15%, transparent), transparent 64%),
+        radial-gradient(ellipse 55% 95% at 8% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 66%),
+        linear-gradient(135deg, color-mix(in srgb, var(--card-elevated) 92%, var(--primary) 8%) 0%, var(--card) 58%, color-mix(in srgb, var(--card) 92%, var(--warning) 8%) 100%);
+      border: 1px solid var(--border-strong);
+      box-shadow:
+        var(--shadow-card),
+        0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent) inset;
+    }
+    @media (min-width: 768px) {
+      .hero-observatory {
+        flex-direction: row;
+        align-items: center;
+      }
+    }
+    .hero-observatory::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1.5px;
+      background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary) 70%, transparent) 24%, color-mix(in srgb, var(--gold) 80%, transparent) 72%, transparent);
+      pointer-events: none;
+    }
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.42rem;
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+    .hero-headline {
+      font-family: var(--font-display);
+      font-size: clamp(1.32rem, 2.3vw, 1.82rem);
+      line-height: 1.16;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      background: linear-gradient(125deg, var(--foreground) 25%, color-mix(in srgb, var(--primary) 75%, var(--foreground)) 78%, var(--gold) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    html.light .hero-headline {
+      background: linear-gradient(125deg, #0f172a 20%, #0369a1 72%, #b45309 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero-monument-frame {
+      position: relative;
+      display: none;
+      width: 248px;
+      height: 168px;
+      border-radius: 1rem;
+      border: 1px solid color-mix(in srgb, var(--border-strong) 85%, transparent);
+      background:
+        radial-gradient(ellipse 80% 48% at 50% 6%, color-mix(in srgb, var(--gold) 22%, transparent), transparent 72%),
+        linear-gradient(180deg, color-mix(in srgb, var(--primary-2) 18%, var(--background-deep)) 0%, var(--background-deep) 100%);
+      box-shadow: inset 0 0 28px rgba(2, 6, 23, 0.55), var(--shadow-soft);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    @media (min-width: 768px) {
+      .hero-monument-frame { display: block; }
+    }
+    html.light .hero-monument-frame {
+      background:
+        radial-gradient(ellipse 80% 48% at 50% 6%, color-mix(in srgb, var(--warning) 22%, transparent), transparent 72%),
+        linear-gradient(180deg, #dbeafe 0%, #eff6ff 52%, #f4efe6 100%);
+      box-shadow: inset 0 0 18px rgba(15, 23, 42, 0.08), var(--shadow-soft);
+    }
+    .hero-monument-svg { width: 100%; height: 100%; display: block; }
+    .monument-beam {
+      transform-box: fill-box;
+      transform-origin: center bottom;
+      animation: monumentBeamPulse 3.6s ease-in-out infinite alternate;
+    }
+    .monument-cloud-a { animation: cloudGlideA 14s ease-in-out infinite alternate; }
+    .monument-cloud-b { animation: cloudGlideB 18s ease-in-out infinite alternate; }
+    .monument-orbit {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: slowSpin 38s linear infinite;
+    }
+    @keyframes monumentBeamPulse {
+      0% { opacity: 0.35; transform: scaleY(0.92); }
+      100% { opacity: 0.78; transform: scaleY(1.06); }
+    }
+    @keyframes cloudGlideA {
+      0% { transform: translateX(-8px); }
+      100% { transform: translateX(10px); }
+    }
+    @keyframes cloudGlideB {
+      0% { transform: translateX(9px); }
+      100% { transform: translateX(-9px); }
+    }
+    @keyframes slowSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Career Band Mastery Progress Meter */
+    .career-meter-track {
+      height: 5px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--foreground) 10%, transparent);
+      overflow: hidden;
+    }
+    .career-meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--success) 0%, var(--primary) 55%, var(--gold) 100%);
+      box-shadow: 0 0 10px color-mix(in srgb, var(--primary) 50%, transparent);
+      transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .career-stat {
+      padding: 0.5rem 0.78rem;
+      border-radius: 0.82rem;
+      border: 1px solid var(--border);
+      background:
+        linear-gradient(180deg, var(--surface-top-sheen) 0%, transparent 55%),
+        color-mix(in srgb, var(--content) 84%, transparent);
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      align-items: center;
+      gap: 0.52rem;
+    }
+    .career-stat-ico {
+      width: 28px;
+      height: 28px;
+      border-radius: 0.55rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: color-mix(in srgb, var(--stat-c, var(--primary)) 14%, var(--card));
+      border: 1px solid color-mix(in srgb, var(--stat-c, var(--primary)) 34%, transparent);
+      color: var(--stat-c, var(--primary));
+      flex-shrink: 0;
+    }
+
+    /* Live 4-Bar Audio Waveform Equalizer (dances inside Listen / Pronounce when Emma speaks) */
+    .voice-eq {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+      width: 14px;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .voice-eq i {
+      display: block;
+      width: 2px;
+      border-radius: 999px;
+      background: currentColor;
+      height: 4px;
+      transition: height 0.2s ease;
+    }
+    .voice-eq i:nth-child(2) { height: 9px; }
+    .voice-eq i:nth-child(3) { height: 6px; }
+    .voice-eq i:nth-child(4) { height: 11px; }
+    .is-speaking .voice-eq i { animation: eqBounce 0.72s ease-in-out infinite alternate; }
+    .is-speaking .voice-eq i:nth-child(1) { animation-delay: 0ms; }
+    .is-speaking .voice-eq i:nth-child(2) { animation-delay: 140ms; }
+    .is-speaking .voice-eq i:nth-child(3) { animation-delay: 280ms; }
+    .is-speaking .voice-eq i:nth-child(4) { animation-delay: 80ms; }
+    @keyframes eqBounce {
+      0% { height: 3px; }
+      100% { height: 12px; }
+    }
+
+    /* Question Card Top Architectural Specular Accent */
+    #question-card {
+      position: relative;
+      overflow: hidden;
+    }
+    #question-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary) 65%, transparent) 30%, color-mix(in srgb, var(--primary-2) 60%, transparent) 70%, transparent);
+      pointer-events: none;
+    }
+
+    /* Climber Alpine Scarf Gentle Flutter */
+    .climber-scarf {
+      transform-box: fill-box;
+      transform-origin: left center;
+      animation: scarfFlutter 2.2s ease-in-out infinite alternate;
+    }
+    @keyframes scarfFlutter {
+      0% { transform: rotate(-6deg) scaleX(0.95); }
+      100% { transform: rotate(8deg) scaleX(1.06); }
+    }
+
+    /* Victory Astrolabe & Imperial Band 9 Laurel Crest */
+    .victory-crest-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 6.2rem;
+      height: 6.2rem;
+    }
+    .victory-astrolabe {
+      position: absolute;
+      inset: -4px;
+      border-radius: 999px;
+      border: 1px dashed color-mix(in srgb, var(--gold) 52%, transparent);
+      animation: slowSpin 26s linear infinite;
+      pointer-events: none;
+    }
+    .victory-astrolabe-inner {
+      position: absolute;
+      inset: 6px;
+      border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--primary) 38%, transparent);
+      animation: slowSpin 18s linear infinite reverse;
+      pointer-events: none;
+    }
+    .vic-stat-card {
+      position: relative;
+      overflow: hidden;
+    }
+    .vic-stat-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 18%; right: 18%;
+      height: 2px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, var(--stat-accent, var(--primary)), transparent);
+    }
+
+    /* Architectural Ladder Track Continuous Sky Backdrop & Rung Sockets */
+    #ladder-track {
+      background:
+        linear-gradient(180deg,
+          color-mix(in srgb, var(--gold) 14%, var(--background-deep)) 0%,
+          color-mix(in srgb, var(--primary-2) 15%, var(--background-deep)) 24%,
+          color-mix(in srgb, var(--primary) 11%, var(--background-deep)) 50%,
+          color-mix(in srgb, var(--success) 7%, var(--background-deep)) 76%,
+          var(--background-deep) 100%);
+    }
+    .rung-bar::before,
+    .rung-bar::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      transform: translateY(-50%);
+      background: color-mix(in srgb, var(--foreground) 32%, var(--card));
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .rung-bar::before { left: -3px; }
+    .rung-bar::after { right: -3px; }
+    .rung-passed::before, .rung-passed::after { background: #a7f3d0; }
+    .rung-current::before, .rung-current::after { background: #ffffff; box-shadow: 0 0 8px var(--primary); }
+
+    /* Team Battle Architectural Elevation Grid inside Towers */
+    .battle-tower::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, color-mix(in srgb, var(--foreground) 4%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 3.5%, transparent) 1px, transparent 1px);
+      background-size: 24px 24px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Refined Designer's Colophon Seal */
+    .creator-badge {
+      padding: 0.2rem 0.68rem;
+      border-color: color-mix(in srgb, var(--gold) 52%, var(--border));
+      background: linear-gradient(135deg, color-mix(in srgb, var(--gold) 16%, var(--content)), color-mix(in srgb, var(--primary) 8%, var(--content)));
+      box-shadow:
+        0 4px 14px -6px color-mix(in srgb, var(--gold) 48%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+    .site-colophon {
+      position: relative;
+      overflow: hidden;
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-soft);
+    }
+    .site-colophon::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold) 55%, transparent) 50%, transparent);
+    }
+
     .projector-mode .battle-score-val { font-size: 2.35rem; line-height: 2.65rem; }
     .projector-mode .battle-status { font-size: 0.86rem; line-height: 1.32rem; }
     .projector-mode .battle-tower-label { font-size: 0.92rem; }
@@ -1926,10 +2377,11 @@
     @media (prefers-reduced-motion: reduce) {
       .ambient-orb, .logo-crown, #altitude-bar::after, .ladder-rail-fill::after,
       #heat-seg-1::after, #heat-seg-2::after, #heat-seg-3::after, #heat-seg-4::after,
-      .climber-pin.climber-active-z .climber-svg, .rung-ripple, .opt-stagger,
-      .blank-slot, .blank-filled, .is-speaking, .score-bump, .battle-block.block-drop::after,
-      .battle-score-card.is-leader::after, .streak-flame, .lock-pop, .victory-crest-halo, .vic-stat-card,
+      .climber-pin.climber-active-z .climber-svg, .climber-scarf, .rung-ripple, .opt-stagger,
+      .blank-slot, .blank-filled, .is-speaking, .is-speaking .voice-eq i, .score-bump, .battle-block.block-drop::after,
+      .battle-score-card.is-leader::after, .streak-flame, .lock-pop, .victory-crest-halo, .victory-astrolabe, .victory-astrolabe-inner, .vic-stat-card,
       .card-flash-good, .card-flash-bad, .milestone-card, .tower-stars,
+      .monument-beam, .monument-cloud-a, .monument-cloud-b, .monument-orbit,
       .battle-block.block-drop, .battle-block.block-fall, .battle-block.block-flash,
       .battle-tower.tower-wobble .battle-stack, .battle-turn-tag, .battle-crown, .reveal-ready, .battle-pop,
       .anim-camera-shake, .anim-shake-x, .anim-combo, .anim-crown-float, .anim-urgent-pulse, .rung-beacon, .climber-aura {
@@ -2014,8 +2466,8 @@
             <path d="M12 31V9.5M24 31V9.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
             <path d="M12 26H24M12 20.5H24M12 15H24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
             <g class="logo-crown">
-              <path d="M18 4L21.5 8.5L18 7.2L14.5 8.5L18 4Z" fill="#fbbf24"/>
-              <circle cx="18" cy="4" r="1.4" fill="#fef08a"/>
+              <path d="M18 3.6L21.8 8.4L18 7.1L14.2 8.4L18 3.6Z" fill="#f5c542"/>
+              <circle cx="18" cy="3.6" r="1.45" fill="#fef08a"/>
             </g>
           </svg>
         </div>
@@ -2023,7 +2475,10 @@
           <div class="flex flex-wrap items-center gap-2">
             <h1 class="font-display text-base sm:text-lg font-extrabold tracking-tight">Tower of Cohesion</h1>
             <span class="brand-pill">300 Qs • 230+ Linkers</span>
-            <span class="creator-badge"><span class="creator-dot" aria-hidden="true"></span>Created by <span class="creator-name">Burçkan Dereli</span></span>
+            <span class="creator-badge">
+              <svg class="ui-ico" style="width:12px;height:12px;color:var(--gold)" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" fill="currentColor" stroke="none"/></svg>
+              Created by <span class="creator-name">Burçkan Dereli</span>
+            </span>
           </div>
           <p class="text-xs text-[var(--muted-foreground)]">Academic Task 1 &amp; Task 2 Conjunctions • Solo Ladder, Ladder Race &amp; Team Battle with Voice &amp; FX</p>
         </div>
@@ -2031,25 +2486,33 @@
 
       <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
         <button id="btn-lexicon" type="button" class="nav-btn">
-          📖 Lexicon (180) <span id="nav-star-badge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] font-mono text-xs">⭐ 0</span>
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8 7h8M8 11h5"/></svg>
+          <span>Lexicon (180)</span>
+          <span id="nav-star-badge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] font-mono text-xs">★ 0</span>
         </button>
         <button id="btn-voice" type="button" class="nav-btn border-[var(--primary)]" title="Toggle spoken Voice Coach callouts &amp; linker pronunciation">
-          🗣️ Voice: ON
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+          <span>Voice: ON</span>
         </button>
         <button id="btn-voice-studio" type="button" class="nav-btn" title="Choose a natural neural voice, speaking pace, and coach style">
-          🎙️ Voice Setup
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4M6 6v12M10 3v18M14 8v8M18 5v14M22 10v4"/></svg>
+          <span>Voice Setup</span>
         </button>
         <button id="btn-sound" type="button" class="nav-btn border-[var(--primary)]" title="Toggle procedural climbing &amp; combo sound effects">
-          🔊 SFX: ON
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <span>SFX: ON</span>
         </button>
         <button id="btn-projector" type="button" class="nav-btn" title="Enlarge text for classroom projectors &amp; Smartboards">
-          🔍 A+
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <span>A+</span>
         </button>
         <button id="btn-theme" type="button" class="nav-btn">
-          ☀️ Light
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <span>Light</span>
         </button>
         <button id="btn-restart-top" type="button" class="hidden nav-btn">
-          ⚙️ Lobby
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+          <span>Lobby</span>
         </button>
       </div>
     </header>
@@ -2061,43 +2524,157 @@
 
     <!-- ==================== VIEW 1: SETUP LOBBY ==================== -->
     <section id="view-setup" class="space-y-4">
-      <!-- Personal Career Mastery Strip -->
-      <div id="career-strip" class="career-strip rounded-2xl p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-3 anim-card-in">
-        <div class="space-y-0.5 min-w-0">
+      <!-- Architectural Observatory Hero & Personal Career Mastery Showcase -->
+      <div id="career-strip" class="hero-observatory rounded-2xl p-4 sm:p-5 anim-card-in">
+        <div class="flex-1 min-w-0 space-y-3">
           <div class="flex flex-wrap items-center gap-2">
+            <span class="hero-eyebrow">
+              <svg class="ui-ico" style="width:12px;height:12px" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" fill="currentColor" stroke="none"/></svg>
+              IELTS Academic Studio
+            </span>
             <span id="career-rank-pill" class="brand-pill">🧭 Base Camp Aspirant</span>
-            <span id="career-welcome" class="text-xs font-semibold text-[var(--muted-foreground)]">Master Band 6 → Band 9 cohesion &amp; track your lifetime progress on this device.</span>
+          </div>
+          <div class="space-y-1">
+            <h2 class="hero-headline">Ascend the Tower of Cohesion</h2>
+            <p id="career-welcome" class="text-xs text-[var(--muted-foreground)] max-w-xl leading-relaxed">Master Band 6 → Band 9 academic linking devices with spoken British coaching, visual towers, and classroom battles.</p>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div class="career-stat" style="--stat-c: var(--gold)">
+              <span class="career-stat-ico" aria-hidden="true">
+                <svg class="ui-ico" viewBox="0 0 24 24"><path d="M2 18h20L19 7l-4.5 4.5L12 5l-2.5 6.5L5 7l-3 11Z"/><path d="M4 21h16"/></svg>
+              </span>
+              <div>
+                <div id="career-summits" class="career-stat-val text-[var(--warning)]">0</div>
+                <div class="career-stat-lbl">Summits</div>
+              </div>
+            </div>
+            <div class="career-stat" style="--stat-c: var(--primary)">
+              <span class="career-stat-ico" aria-hidden="true">
+                <svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+              </span>
+              <div>
+                <div id="career-best-combo" class="career-stat-val text-[var(--primary)]">0×</div>
+                <div class="career-stat-lbl">Best Streak</div>
+              </div>
+            </div>
+            <div class="career-stat" style="--stat-c: var(--success)">
+              <span class="career-stat-ico" aria-hidden="true">
+                <svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
+              </span>
+              <div>
+                <div id="career-accuracy" class="career-stat-val text-[var(--success)]">—</div>
+                <div class="career-stat-lbl">Accuracy</div>
+              </div>
+            </div>
+            <div class="career-stat" style="--stat-c: var(--primary-2)">
+              <span class="career-stat-ico" aria-hidden="true">
+                <svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+              </span>
+              <div>
+                <div id="career-answered" class="career-stat-val">0</div>
+                <div class="career-stat-lbl">Answered</div>
+              </div>
+            </div>
+          </div>
+          <div class="space-y-1 pt-0.5">
+            <div class="flex items-center justify-between text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+              <span id="career-progress-label">Band 6.0 Foundation → Band 9.0 Citadel</span>
+              <span id="career-progress-pct" class="text-[var(--primary)]">0%</span>
+            </div>
+            <div class="career-meter-track">
+              <div id="career-progress-bar" class="career-meter-fill" style="width: 4%"></div>
+            </div>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="career-stat">
-            <span class="text-base leading-none">👑</span>
-            <div>
-              <div id="career-summits" class="career-stat-val text-[var(--warning)]">0</div>
-              <div class="career-stat-lbl">Summits</div>
-            </div>
-          </div>
-          <div class="career-stat">
-            <span class="text-base leading-none">🔥</span>
-            <div>
-              <div id="career-best-combo" class="career-stat-val text-[var(--primary)]">0×</div>
-              <div class="career-stat-lbl">Best Streak</div>
-            </div>
-          </div>
-          <div class="career-stat">
-            <span class="text-base leading-none">🎯</span>
-            <div>
-              <div id="career-accuracy" class="career-stat-val text-[var(--success)]">—</div>
-              <div class="career-stat-lbl">Accuracy</div>
-            </div>
-          </div>
-          <div class="career-stat">
-            <span class="text-base leading-none">✨</span>
-            <div>
-              <div id="career-answered" class="career-stat-val">0</div>
-              <div class="career-stat-lbl">Answered</div>
-            </div>
-          </div>
+
+        <!-- Bespoke Animated Architectural Monument SVG Illustration -->
+        <div class="hero-monument-frame" aria-hidden="true">
+          <svg class="hero-monument-svg" viewBox="0 0 248 162" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="monBeacon" x1="124" y1="4" x2="124" y2="56" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="var(--gold)" stop-opacity="0"/>
+                <stop offset="55%" stop-color="var(--gold)" stop-opacity="0.34"/>
+                <stop offset="100%" stop-color="var(--gold)" stop-opacity="0.72"/>
+              </linearGradient>
+              <linearGradient id="monTowerBody" x1="124" y1="36" x2="124" y2="158" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="var(--gold)" stop-opacity="0.92"/>
+                <stop offset="28%" stop-color="var(--primary-2)" stop-opacity="0.88"/>
+                <stop offset="62%" stop-color="var(--primary)" stop-opacity="0.82"/>
+                <stop offset="100%" stop-color="var(--content)" stop-opacity="0.95"/>
+              </linearGradient>
+              <linearGradient id="monRidge" x1="124" y1="120" x2="124" y2="162" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="var(--primary)" stop-opacity="0.24"/>
+                <stop offset="100%" stop-color="var(--background-deep)" stop-opacity="0.95"/>
+              </linearGradient>
+            </defs>
+
+            <!-- Celestial Starfield & Rotating Astrolabe Ring -->
+            <g opacity="0.78">
+              <circle cx="34" cy="24" r="1.2" fill="var(--foreground)"/>
+              <circle cx="62" cy="40" r="0.9" fill="var(--primary)"/>
+              <circle cx="192" cy="22" r="1.3" fill="var(--gold)"/>
+              <circle cx="218" cy="46" r="1" fill="var(--foreground)"/>
+              <circle cx="48" cy="68" r="0.9" fill="var(--gold)"/>
+              <circle cx="204" cy="76" r="1.1" fill="var(--primary)"/>
+            </g>
+            <g class="monument-orbit" opacity="0.28">
+              <circle cx="124" cy="68" r="48" stroke="var(--gold)" stroke-width="0.9" stroke-dasharray="3 4"/>
+              <circle cx="124" cy="68" r="35" stroke="var(--primary)" stroke-width="0.7"/>
+            </g>
+
+            <!-- Ascending Golden Summit Light Beam -->
+            <polygon class="monument-beam" points="116,38 132,38 148,0 100,0" fill="url(#monBeacon)"/>
+
+            <!-- Distant Mountain Horizon Silhouettes -->
+            <path d="M0 162 L0 128 L42 108 L82 126 L124 102 L166 125 L208 106 L248 128 L248 162 Z" fill="url(#monRidge)"/>
+
+            <!-- Drifting Atmospheric Cloud Wisps -->
+            <g class="monument-cloud-a" opacity="0.24">
+              <rect x="22" y="88" width="52" height="7" rx="3.5" fill="var(--foreground)"/>
+              <rect x="34" y="83" width="28" height="6" rx="3" fill="var(--foreground)"/>
+            </g>
+            <g class="monument-cloud-b" opacity="0.2">
+              <rect x="172" y="64" width="54" height="6" rx="3" fill="var(--primary)"/>
+              <rect x="184" y="59" width="26" height="5" rx="2.5" fill="var(--foreground)"/>
+            </g>
+
+            <!-- 5-Tier Architectural Tower of Cohesion Monument -->
+            <!-- Tier I: Foundation Courtyard Plinth -->
+            <rect x="76" y="132" width="96" height="28" rx="3" fill="var(--card)" stroke="var(--border-strong)" stroke-width="1.1"/>
+            <path d="M90 160 V145 A6 6 0 0 1 102 145 V160 M118 160 V143 A6 6 0 0 1 130 143 V160 M146 160 V145 A6 6 0 0 1 158 145 V160" fill="var(--background-deep)" stroke="var(--primary)" stroke-opacity="0.45" stroke-width="0.9"/>
+
+            <!-- Tier II: Scholar's Gallery Colonnade -->
+            <rect x="88" y="106" width="72" height="26" rx="2.5" fill="var(--card-elevated)" stroke="var(--primary)" stroke-opacity="0.48" stroke-width="1"/>
+            <line x1="100" y1="108" x2="100" y2="130" stroke="var(--success)" stroke-opacity="0.7" stroke-width="2"/>
+            <line x1="112" y1="108" x2="112" y2="130" stroke="var(--success)" stroke-opacity="0.7" stroke-width="2"/>
+            <line x1="124" y1="108" x2="124" y2="130" stroke="var(--primary)" stroke-opacity="0.85" stroke-width="2"/>
+            <line x1="136" y1="108" x2="136" y2="130" stroke="var(--success)" stroke-opacity="0.7" stroke-width="2"/>
+            <line x1="148" y1="108" x2="148" y2="130" stroke="var(--success)" stroke-opacity="0.7" stroke-width="2"/>
+
+            <!-- Tier III: Rhetoric Spire -->
+            <path d="M100 106 L105 78 H143 L148 106 Z" fill="url(#monTowerBody)" fill-opacity="0.34" stroke="var(--primary)" stroke-width="1.1"/>
+            <line x1="116" y1="81" x2="116" y2="104" stroke="var(--foreground)" stroke-opacity="0.35" stroke-width="1.4"/>
+            <line x1="132" y1="81" x2="132" y2="104" stroke="var(--foreground)" stroke-opacity="0.35" stroke-width="1.4"/>
+
+            <!-- Tier IV: Grand Observatory Dome -->
+            <path d="M106 78 C106 60 142 60 142 78 Z" fill="var(--card-elevated)" stroke="var(--primary-2)" stroke-width="1.2"/>
+            <line x1="106" y1="74" x2="142" y2="74" stroke="var(--primary)" stroke-opacity="0.55" stroke-width="1"/>
+            <circle cx="124" cy="68" r="3" fill="var(--primary)"/>
+
+            <!-- Tier V: Band 9 Citadel Spire & Golden Crown -->
+            <path d="M117 62 L124 38 L131 62 Z" fill="var(--gold)" fill-opacity="0.92"/>
+            <circle cx="124" cy="34" r="3.4" fill="var(--gold)"/>
+            <circle cx="124" cy="34" r="7" stroke="var(--gold)" stroke-opacity="0.5" stroke-width="1"/>
+
+            <!-- Illuminated Vertical Cohesion Ladder Centerline -->
+            <line x1="121" y1="48" x2="121" y2="156" stroke="var(--gold)" stroke-opacity="0.72" stroke-width="1.2"/>
+            <line x1="127" y1="48" x2="127" y2="156" stroke="var(--gold)" stroke-opacity="0.72" stroke-width="1.2"/>
+            <path d="M121 62 H127 M121 76 H127 M121 90 H127 M121 104 H127 M121 118 H127 M121 132 H127 M121 146 H127" stroke="#ffffff" stroke-opacity="0.78" stroke-width="1.2"/>
+
+            <!-- Subtle Elevation Labels -->
+            <text x="12" y="20" fill="var(--gold)" font-family="var(--font-mono)" font-size="8" font-weight="800" opacity="0.88">BAND 9.0</text>
+            <text x="12" y="152" fill="var(--muted-foreground)" font-family="var(--font-mono)" font-size="7.5" font-weight="700" opacity="0.8">BAND 6.0</text>
+          </svg>
         </div>
       </div>
 
@@ -2128,27 +2705,32 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2.5" id="preset-bar">
               <button type="button" data-preset="sprint" style="--preset-accent: var(--success);" class="preset-card p-3 rounded-xl text-left space-y-1">
-                <div class="text-xs font-extrabold text-[var(--success)]">🪜 Quick Sprint</div>
+                <div class="preset-badge-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
+                <div class="text-xs font-extrabold text-[var(--success)]">Quick Sprint</div>
                 <div class="text-xs font-bold">10 Rungs • Easy</div>
                 <div class="text-xs text-[var(--muted-foreground)]">5-min solo warm-up</div>
               </button>
               <button type="button" data-preset="ascent" style="--preset-accent: var(--primary);" class="preset-card p-3 rounded-xl border-2 border-[var(--primary)] text-left space-y-1">
-                <div class="text-xs font-extrabold text-[var(--primary)]">🏔️ Standard Ascent</div>
+                <div class="preset-badge-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M8 3l4 8 5-5 5 15H2L8 3z"/></svg></div>
+                <div class="text-xs font-extrabold text-[var(--primary)]">Standard Ascent</div>
                 <div class="text-xs font-bold">25 Rungs • Default</div>
                 <div class="text-xs text-[var(--muted-foreground)]">Balanced Band 7 climb</div>
               </button>
               <button type="button" data-preset="race" style="--preset-accent: var(--primary-2);" class="preset-card p-3 rounded-xl text-left space-y-1">
-                <div class="text-xs font-extrabold" style="color: var(--primary-2);">⚔️ Ladder Race</div>
+                <div class="preset-badge-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/><path d="M9.5 17.5L21 6V3h-3L6.5 14.5M11 19l-6-6M8 16l-4 4M5 21l-2-2"/></svg></div>
+                <div class="text-xs font-extrabold" style="color: var(--primary-2);">Ladder Race</div>
                 <div class="text-xs font-bold">25 Rungs • 2 Climbers</div>
                 <div class="text-xs text-[var(--muted-foreground)]">Head-to-head classroom</div>
               </button>
               <button type="button" data-preset="summit" style="--preset-accent: var(--warning);" class="preset-card p-3 rounded-xl text-left space-y-1">
-                <div class="text-xs font-extrabold text-[var(--warning)]">👑 Summit Trial</div>
+                <div class="preset-badge-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M2 18h20L19 7l-4.5 4.5L12 5l-2.5 6.5L5 7l-3 11Z"/><path d="M4 21h16"/></svg></div>
+                <div class="text-xs font-extrabold text-[var(--warning)]">Summit Trial</div>
                 <div class="text-xs font-bold">50 Rungs • Hard • 30s</div>
                 <div class="text-xs text-[var(--muted-foreground)]">Band 8–9 inversion traps</div>
               </button>
               <button type="button" data-preset="battle" style="--preset-accent: var(--team-4);" class="preset-card p-3 rounded-xl text-left space-y-1">
-                <div class="text-xs font-extrabold" style="color: var(--team-4);">🏰 Team Battle<span class="new-badge">NEW</span></div>
+                <div class="preset-badge-icon" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M4 21V9l4-2 4 2 4-2 4 2v12H4z"/><path d="M4 9h16M9 21v-5a3 3 0 0 1 6 0v5"/></svg></div>
+                <div class="text-xs font-extrabold" style="color: var(--team-4);">Team Battle<span class="new-badge">NEW</span></div>
                 <div class="text-xs font-bold">15 Blocks • 4 Teams</div>
                 <div class="text-xs text-[var(--muted-foreground)]">Whole-class projector game</div>
               </button>
@@ -2492,10 +3074,12 @@
             </div>
             <div class="flex items-center gap-1.5">
               <button id="btn-listen-q" type="button" class="nav-btn" title="Read this IELTS excerpt aloud (L)">
-                🔊 Listen (L)
+                <span class="voice-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                <span>Listen (L)</span>
               </button>
               <button id="btn-hint" type="button" class="nav-btn" title="Toggle spoiler-free reading tip (H)">
-                💡 Reading Tip (H)
+                <svg class="ui-ico" style="color:var(--warning)" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
+                <span>Reading Tip (H)</span>
               </button>
             </div>
           </div>
@@ -2535,7 +3119,8 @@
               <div id="q-feedback-title" class="text-sm font-extrabold"></div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button id="btn-pronounce-ans" type="button" class="nav-btn font-bold" title="Hear pronunciation of target linker">
-                  🗣️ Pronounce
+                  <span class="voice-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  <span>Pronounce</span>
                 </button>
                 <button id="btn-star-current" type="button" class="nav-btn font-bold">
                   ☆ Save
@@ -2556,10 +3141,29 @@
 
     <!-- ==================== VIEW 3: SUMMIT VICTORY ==================== -->
     <section id="view-victory" class="hidden surface-card rounded-2xl p-5 sm:p-6 space-y-5 anim-card-in">
-      <div class="text-center space-y-2 border-b border-[var(--border)] pb-5">
+      <div class="text-center space-y-2.5 border-b border-[var(--border)] pb-5">
         <div class="victory-crest-wrap mx-auto">
           <div class="victory-crest-halo" aria-hidden="true"></div>
-          <div class="text-3xl anim-crown-float inline-block relative">👑</div>
+          <div class="victory-astrolabe" aria-hidden="true"></div>
+          <div class="victory-astrolabe-inner" aria-hidden="true"></div>
+          <svg class="anim-crown-float relative" viewBox="0 0 72 72" width="66" height="66" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="vicGold" x1="16" y1="12" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#fef08a"/>
+                <stop offset="50%" stop-color="#f5c542"/>
+                <stop offset="100%" stop-color="#d97706"/>
+              </linearGradient>
+            </defs>
+            <circle cx="36" cy="36" r="24" fill="var(--content)" stroke="url(#vicGold)" stroke-width="2.2"/>
+            <!-- Laurel Leaves -->
+            <path d="M18 46 C14 37 16 26 23 20 M54 46 C58 37 56 26 49 20" stroke="url(#vicGold)" stroke-width="2" stroke-linecap="round" opacity="0.85"/>
+            <!-- Imperial Crown -->
+            <path d="M23 44 H49 L52 28 L43 34 L36 22 L29 34 L20 28 L23 44 Z" fill="url(#vicGold)" stroke="#78350f" stroke-width="1.2" stroke-linejoin="round"/>
+            <rect x="23" y="46" width="26" height="4" rx="2" fill="url(#vicGold)"/>
+            <circle cx="36" cy="19.5" r="2.3" fill="#fef08a"/>
+            <circle cx="20" cy="26" r="1.7" fill="#fef08a"/>
+            <circle cx="52" cy="26" r="1.7" fill="#fef08a"/>
+          </svg>
         </div>
         <h2 id="vic-title" class="font-display text-xl font-extrabold">Summit Conquered! Band 9 Citadel Reached!</h2>
         <p id="vic-subtitle" class="text-xs text-[var(--muted-foreground)]"></p>
@@ -2600,9 +3204,10 @@
     <!-- Creator Attribution Colophon -->
     <footer class="site-colophon">
       <div class="flex flex-wrap items-center gap-2">
+        <svg class="ui-ico" style="color:var(--gold)" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" fill="currentColor" stroke="none"/></svg>
         <span class="font-display font-bold text-[var(--foreground)]">Tower of Cohesion</span>
         <span aria-hidden="true">•</span>
-        <span>Created by <strong class="creator-name">Burçkan Dereli</strong></span>
+        <span>Designed &amp; Created by <strong class="creator-name">Burçkan Dereli</strong></span>
       </div>
       <div class="text-xs font-mono">IELTS Academic Cohesion • Solo Ladder, Ladder Race &amp; Team Battle</div>
     </footer>
@@ -3375,10 +3980,25 @@
       }
       if (welEl) {
         welEl.textContent = total === 0
-          ? 'Master Band 6 → Band 9 cohesion & track your lifetime progress on this device.'
+          ? 'Master Band 6 → Band 9 academic linking devices with spoken British coaching, visual towers, and classroom battles.'
           : c.summits > 0
             ? `Welcome back — ${c.summits} summit${c.summits === 1 ? '' : 's'} conquered and ${state.starred.size} saved linker${state.starred.size === 1 ? '' : 's'} ready.`
             : `${total} question${total === 1 ? '' : 's'} logged so far — climb to your first Band 9 Summit!`;
+      }
+      const progBar = document.getElementById('career-progress-bar');
+      const progPct = document.getElementById('career-progress-pct');
+      const progLbl = document.getElementById('career-progress-label');
+      const masteryScore = Math.min(100, Math.round(c.summits * 18 + Math.min(35, c.bestCombo * 3.5) + Math.min(25, total * 0.6)));
+      if (progBar) progBar.style.width = `${Math.max(4, masteryScore)}%`;
+      if (progPct) progPct.textContent = `${masteryScore}%`;
+      if (progLbl) {
+        progLbl.textContent = masteryScore >= 100
+          ? 'Band 9.0 Citadel Mastery Achieved'
+          : masteryScore >= 65
+            ? 'Approaching Band 8.5–9.0 Citadel'
+            : masteryScore >= 30
+              ? 'Climbing through Band 7.0–7.5 Spire'
+              : 'Band 6.0 Foundation → Band 9.0 Citadel';
       }
     }
 
@@ -3577,17 +4197,18 @@
 
       if (studioBtn) {
         studioBtn.classList.remove('border-[var(--warning)]', 'border-[var(--success)]', 'border-[var(--border)]');
+        const waveIco = `<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4M6 6v12M10 3v18M14 8v8M18 5v14M22 10v4"/></svg>`;
         if (builtIn) {
-          studioBtn.textContent = '✨ Natural Voice';
+          studioBtn.innerHTML = `${waveIco}<span>Natural Voice</span>`;
           studioBtn.classList.add('border-[var(--success)]');
         } else if (!active) {
-          studioBtn.textContent = '🎙️ Voice Setup';
+          studioBtn.innerHTML = `${waveIco}<span>Voice Setup</span>`;
           studioBtn.classList.add('border-[var(--border)]');
         } else if (active.tier === 'compact') {
-          studioBtn.textContent = '🎙️ Voice Setup';
+          studioBtn.innerHTML = `${waveIco}<span>Voice Setup</span>`;
           studioBtn.classList.add('border-[var(--warning)]');
         } else {
-          studioBtn.textContent = `${active.icon} Natural Voice`;
+          studioBtn.innerHTML = `${waveIco}<span>Natural Voice</span>`;
           studioBtn.classList.add('border-[var(--success)]');
         }
       }
@@ -4521,15 +5142,19 @@
       root.classList.toggle('projector-mode', !!state.config.projector);
 
       const projBtn = document.getElementById('btn-projector');
-      projBtn.textContent = state.config.projector ? '🔍 A+ ON' : '🔍 A+';
+      projBtn.innerHTML = `<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span>${state.config.projector ? 'A+ ON' : 'A+'}</span>`;
       projBtn.classList.toggle('border-[var(--primary)]', !!state.config.projector);
 
       const sfxBtn = document.getElementById('btn-sound');
-      sfxBtn.textContent = state.config.sound ? '🔊 SFX: ON' : '🔇 SFX: OFF';
+      sfxBtn.innerHTML = state.config.sound
+        ? `<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>SFX: ON</span>`
+        : `<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg><span>SFX: OFF</span>`;
       sfxBtn.classList.toggle('border-[var(--primary)]', !!state.config.sound);
 
       const voiceBtn = document.getElementById('btn-voice');
-      voiceBtn.textContent = state.config.voice ? '🗣️ Voice: ON' : '🤫 Voice: OFF';
+      voiceBtn.innerHTML = state.config.voice
+        ? `<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg><span>Voice: ON</span>`
+        : `<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg><span>Voice: OFF</span>`;
       voiceBtn.classList.toggle('border-[var(--primary)]', !!state.config.voice);
 
       document.getElementById('opt-voice').checked = !!state.config.voice;
@@ -4769,9 +5394,13 @@
       const isLight = theme === 'light';
       document.documentElement.classList.toggle('light', isLight);
       const btn = document.getElementById('btn-theme');
-      if (btn) btn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+      if (btn) {
+        btn.innerHTML = isLight
+          ? `<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span>Dark</span>`
+          : `<svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span>Light</span>`;
+      }
       const tc = document.querySelector('meta[name="theme-color"]');
-      if (tc) tc.setAttribute('content', isLight ? '#f4f1ea' : '#080d18');
+      if (tc) tc.setAttribute('content', isLight ? '#f4efe6' : '#060b16');
       window.dispatchEvent(new Event('themechange'));
     }
 
@@ -4874,17 +5503,25 @@
 
     function buildClimberSvg(accentColor) {
       return `
-        <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true" class="climber-svg">
-          <rect x="13" y="16" width="14" height="10" rx="4" fill="var(--card)" stroke="${accentColor}" stroke-width="1.6" opacity="0.92" />
-          <path class="limb-arm-l" d="M13 19 L7 10.5" stroke="${accentColor}" stroke-width="3.5" stroke-linecap="round" />
-          <path class="limb-arm-r" d="M27 19 L33 12" stroke="${accentColor}" stroke-width="3.5" stroke-linecap="round" />
-          <path class="limb-leg-l" d="M16 28 L12 36" stroke="var(--foreground)" stroke-width="3.3" stroke-linecap="round" />
-          <path class="limb-leg-r" d="M24 28 L28 34.5" stroke="var(--foreground)" stroke-width="3.3" stroke-linecap="round" />
-          <path d="M13 19 C13 15.2, 27 15.2, 27 19.2 L25 28.5 L15 28.5 Z" fill="${accentColor}" stroke="var(--card)" stroke-width="1.6" />
-          <path d="M15 23.5 H25" stroke="var(--card)" stroke-width="1.5" stroke-linecap="round" opacity="0.85" />
-          <circle cx="20" cy="10.2" r="5.3" fill="${accentColor}" stroke="var(--card)" stroke-width="1.8" />
-          <path d="M14.9 9.5 C15.4 5.8, 24.6 5.8, 25.1 9.5 Z" fill="#ffffff" opacity="0.34" />
-          <rect x="17.8" y="6.8" width="4.4" height="2" rx="1" fill="#fbbf24" />
+        <svg viewBox="0 0 44 44" width="42" height="42" aria-hidden="true" class="climber-svg">
+          <!-- Fluttering Alpine Scarf -->
+          <path class="climber-scarf" d="M24.5 15.5 C29.5 14.5, 34 15.8, 37.5 13.8 C35.8 17.5, 31 18.6, 25 18 Z" fill="#f5c542" opacity="0.95" />
+          <!-- Sculpted Expedition Pack -->
+          <rect x="13.5" y="17.5" width="17" height="11" rx="4.2" fill="var(--card)" stroke="${accentColor}" stroke-width="1.6" />
+          <path d="M16 19.5 H28" stroke="#ffffff" stroke-width="1.1" stroke-linecap="round" opacity="0.28" />
+          <!-- Articulated Arms & Legs -->
+          <path class="limb-arm-l" d="M15 20.5 L8.5 11.5" stroke="${accentColor}" stroke-width="3.6" stroke-linecap="round" />
+          <path class="limb-arm-r" d="M29 20.5 L35.5 13" stroke="${accentColor}" stroke-width="3.6" stroke-linecap="round" />
+          <path class="limb-leg-l" d="M18 30 L13.5 38.5" stroke="var(--foreground)" stroke-width="3.4" stroke-linecap="round" />
+          <path class="limb-leg-r" d="M26 30 L30.5 37" stroke="var(--foreground)" stroke-width="3.4" stroke-linecap="round" />
+          <!-- Jacket Torso & Climbing Harness -->
+          <path d="M14.8 20.2 C14.8 16.2, 29.2 16.2, 29.2 20.4 L27.2 30.2 L16.8 30.2 Z" fill="${accentColor}" stroke="var(--card)" stroke-width="1.5" />
+          <path d="M16.5 24.8 H27.5" stroke="var(--card)" stroke-width="1.6" stroke-linecap="round" opacity="0.9" />
+          <circle cx="22" cy="24.8" r="1.4" fill="#fef08a" />
+          <!-- Helmet with Visor Specular & Headlamp Beacon -->
+          <circle cx="22" cy="11.2" r="5.6" fill="${accentColor}" stroke="var(--card)" stroke-width="1.8" />
+          <path d="M16.6 10.5 C17.1 6.6, 26.9 6.6, 27.4 10.5 Z" fill="#ffffff" opacity="0.38" />
+          <rect x="19.6" y="7.5" width="4.8" height="2.2" rx="1.1" fill="#fef08a" />
         </svg>`;
     }
 
@@ -4901,8 +5538,9 @@
       // Summit Crown Platform at y = 0
       html += `
         <div id="ladder-summit-cap" style="height:${SUMMIT_H}px" class="flex items-center justify-center px-3 border-b border-[var(--border)] ladder-zone-5">
-          <div class="px-4 py-1.5 rounded-full border-2 border-[var(--warning)] bg-[var(--card)] text-xs font-extrabold flex items-center gap-2" style="box-shadow: 0 0 18px color-mix(in srgb, var(--warning) 35%, transparent);">
-            <span>👑</span><span class="tracking-wide">SUMMIT • RUNG ${total} (BAND 9 CITADEL)</span>
+          <div class="px-4 py-1.5 rounded-full border-2 border-[var(--warning)] bg-[var(--card)] text-xs font-extrabold flex items-center gap-2" style="box-shadow: 0 0 22px color-mix(in srgb, var(--gold) 42%, transparent), inset 0 1px 0 rgba(255,255,255,0.2);">
+            <svg class="ui-ico" style="color:var(--gold)" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 18h20L19 7l-4.5 4.5L12 5l-2.5 6.5L5 7l-3 11Z" fill="currentColor" fill-opacity="0.25"/><path d="M4 21h16"/></svg>
+            <span class="tracking-wide text-[var(--warning)]">SUMMIT • RUNG ${total} (BAND 9 CITADEL)</span>
           </div>
         </div>`;
       y += SUMMIT_H;
@@ -5812,19 +6450,19 @@
       const bestCombo = Math.max(...state.teams.map(t => t.maxCombo));
 
       document.getElementById('vic-stats').innerHTML = `
-        <div class="vic-stat-card p-4 rounded-xl text-center" style="--i:0">
+        <div class="vic-stat-card p-4 rounded-xl text-center" style="--i:0; --stat-accent: var(--primary)">
           <div class="text-[10px] text-[var(--muted-foreground)] uppercase font-bold tracking-wider">Winning Score</div>
           <div class="text-xl font-extrabold font-mono mt-1 tabular-nums text-[var(--primary)]">${winner.score.toLocaleString()}</div>
         </div>
-        <div class="vic-stat-card p-4 rounded-xl text-center" style="--i:1">
+        <div class="vic-stat-card p-4 rounded-xl text-center" style="--i:1; --stat-accent: var(--gold)">
           <div class="text-[10px] text-[var(--muted-foreground)] uppercase font-bold tracking-wider">Peak Combo</div>
           <div class="text-xl font-extrabold font-mono mt-1 tabular-nums text-[var(--warning)]">${bestCombo}× <span class="streak-flame">🔥</span></div>
         </div>
-        <div class="vic-stat-card p-4 rounded-xl text-center" style="--i:2">
+        <div class="vic-stat-card p-4 rounded-xl text-center" style="--i:2; --stat-accent: var(--success)">
           <div class="text-[10px] text-[var(--muted-foreground)] uppercase font-bold tracking-wider">Accuracy</div>
           <div class="text-xl font-extrabold font-mono mt-1 tabular-nums text-[var(--success)]">${acc}%</div>
         </div>
-        <div class="vic-stat-card p-4 rounded-xl text-center" style="--i:3">
+        <div class="vic-stat-card p-4 rounded-xl text-center" style="--i:3; --stat-accent: var(--primary-2)">
           <div class="text-[10px] text-[var(--muted-foreground)] uppercase font-bold tracking-wider">${isBattle() ? 'Questions' : 'Total Turns'}</div>
           <div class="text-xl font-extrabold font-mono mt-1 tabular-nums">${state.totalTurns}</div>
         </div>
@@ -6325,6 +6963,7 @@
         const [stCls, stText] = battleStatusFor(t);
         const isActive = turns && t.idx === state.activeTeamIdx && state.battle.phase === 'answer';
         const anyScore = state.teams.some(x => x.score > 0 || x.step > 0);
+        const pct = Math.min(100, Math.round((t.step / Math.max(1, state.config.totalSteps)) * 100));
         return `
           <div id="bsc-${t.idx}" class="battle-score-card${leader === t.idx ? ' is-leader' : ''}${isActive ? ' is-active' : ''}" style="--tc:${t.accent}">
             <div class="flex items-center justify-between gap-2">
@@ -6339,6 +6978,7 @@
               </div>
             </div>
             <div class="mt-1"><span id="bsc-status-${t.idx}" class="battle-status ${stCls}">${stText}</span></div>
+            <div class="battle-score-prog" aria-hidden="true"><i style="width:${pct}%"></i></div>
           </div>`;
       }).join('');
       state.teams.forEach(t => {
@@ -7111,7 +7751,7 @@
     // ==================== INSTALLABLE APP ====================
     // Offline support (service worker), an "Install app" button, the offline-download progress and the update notice.
     (function installableApp() {
-      const APP_BUILD = 'f2b9e4d701';
+      const APP_BUILD = 'c8a4e9b215';
       const ua = navigator.userAgent || '';
       const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       const isMacSafari = !isIOS && /Macintosh/.test(ua) && /Version\/\d+.*Safari\//.test(ua) && !/Chrome|Chromium|Edg\/|Firefox|OPR\//.test(ua);
