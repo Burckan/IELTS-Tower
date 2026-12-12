@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="IELTS Academic linking-words game: build towers with cohesive devices. Solo, Ladder Race and Team Battle, with a natural British voice. Works offline." />
   <meta name="author" content="Burçkan Dereli" />
   <meta name="theme-color" content="#080d18" />
@@ -11,6 +11,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="IELTS Tower" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png" />
@@ -45,9 +48,9 @@
       --shadow-soft: 0 6px 18px -8px rgba(2, 6, 23, 0.55);
       --glass-bg: rgba(14, 22, 38, 0.84);
       --grid-dot: rgba(148, 163, 184, 0.09);
-      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, Cambria, serif;
-      --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-display: "Fraunces", "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, Cambria, serif;
+      --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
     html.light {
@@ -153,7 +156,32 @@
     html.light .ambient-orb-2 { opacity: 0.65; }
     html.light .ambient-orb-3 { opacity: 0.5; }
 
-    #app-root { position: relative; z-index: 1; }
+    #app-root {
+      position: relative;
+      z-index: 1;
+      padding-top: max(0.75rem, env(safe-area-inset-top));
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+      padding-left: max(0.75rem, env(safe-area-inset-left));
+      padding-right: max(0.75rem, env(safe-area-inset-right));
+    }
+    @media (min-width: 640px) {
+      #app-root {
+        padding-top: max(1.25rem, env(safe-area-inset-top));
+        padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+        padding-left: max(1.25rem, env(safe-area-inset-left));
+        padding-right: max(1.25rem, env(safe-area-inset-right));
+      }
+    }
+
+    /* Subtle Observatory Orbital Ring Accent in Backdrop */
+    .ambient-ring {
+      position: absolute;
+      border-radius: 9999px;
+      border: 1px solid color-mix(in srgb, var(--foreground) 5%, transparent);
+      pointer-events: none;
+    }
+    .ambient-ring-1 { width: 82vmax; height: 82vmax; top: -44vmax; right: -22vmax; }
+    .ambient-ring-2 { width: 58vmax; height: 58vmax; top: -32vmax; right: -10vmax; border-style: dashed; opacity: 0.65; }
 
     @keyframes auroraDriftA {
       0% { transform: translate3d(0, 0, 0) scale(1); }
@@ -1723,6 +1751,171 @@
       animation-delay: calc(var(--i, 0) * 70ms);
     }
 
+    /* ==================== PREMIUM PLAYER STUDIO DETAILS ==================== */
+    /* Career Mastery Strip (Persisted Personal Progression) */
+    .career-strip {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 8%, var(--card)) 0%, var(--card) 52%, color-mix(in srgb, var(--warning) 8%, var(--card)) 100%);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-card);
+    }
+    .career-stat {
+      padding: 0.48rem 0.78rem;
+      border-radius: 0.78rem;
+      border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--content) 82%, transparent);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .career-stat-val {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      font-weight: 800;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+    .career-stat-lbl {
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 700;
+      color: var(--muted-foreground);
+      line-height: 1.15;
+    }
+
+    /* Editorial Quotation Watermark & Question Card Feedback Glow */
+    .excerpt-box::before {
+      content: "“";
+      position: absolute;
+      top: -0.35rem;
+      right: 0.75rem;
+      font-family: var(--font-display);
+      font-size: 3.4rem;
+      line-height: 1;
+      color: color-mix(in srgb, var(--primary) 13%, transparent);
+      pointer-events: none;
+      user-select: none;
+    }
+    .card-flash-good { animation: cardFlashGood 0.65s ease-out; }
+    .card-flash-bad { animation: cardFlashBad 0.58s ease-out; }
+    @keyframes cardFlashGood {
+      0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 60%, transparent), var(--shadow-card); }
+      40% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 32%, transparent), 0 18px 40px -12px color-mix(in srgb, var(--success) 40%, transparent); }
+      100% { box-shadow: var(--shadow-card); }
+    }
+    @keyframes cardFlashBad {
+      0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--error) 55%, transparent), var(--shadow-card); }
+      40% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--error) 30%, transparent), 0 18px 40px -12px color-mix(in srgb, var(--error) 36%, transparent); }
+      100% { box-shadow: var(--shadow-card); }
+    }
+
+    /* Option Keycap Result States (Crystal Clear for Back-of-Classroom Projectors) */
+    .opt-keycap.is-correct {
+      background: var(--success) !important;
+      border-color: var(--success) !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 12px color-mix(in srgb, var(--success) 55%, transparent);
+    }
+    .opt-keycap.is-wrong {
+      background: var(--error) !important;
+      border-color: var(--error) !important;
+      color: #ffffff !important;
+    }
+
+    /* Styled Keyboard Shortcut Chips */
+    kbd.key-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.05rem 0.36rem;
+      border-radius: 0.34rem;
+      border: 1px solid var(--border-strong);
+      border-bottom-width: 2px;
+      background: var(--content);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--foreground);
+      line-height: 1.25;
+      vertical-align: baseline;
+    }
+
+    /* Cinematic Non-Blocking Milestone Overlay (Streaks, Chapter Clears, Battle Lead) */
+    #milestone-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .milestone-card {
+      padding: 0.9rem 1.6rem;
+      border-radius: 1.25rem;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1.5px solid var(--ms-color, var(--gold));
+      box-shadow:
+        0 20px 50px -12px rgba(2, 6, 23, 0.7),
+        0 0 32px -4px color-mix(in srgb, var(--ms-color, var(--gold)) 45%, transparent);
+      text-align: center;
+      max-width: min(90vw, 24rem);
+      animation: milestoneBurst 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .milestone-icon { font-size: 1.9rem; line-height: 1; margin-bottom: 0.25rem; }
+    .milestone-title {
+      font-family: var(--font-display);
+      font-size: 1.12rem;
+      font-weight: 800;
+      color: var(--ms-color, var(--gold));
+      letter-spacing: -0.015em;
+    }
+    .milestone-sub { font-size: 0.76rem; color: var(--foreground); font-weight: 600; margin-top: 0.15rem; opacity: 0.9; }
+    @keyframes milestoneBurst {
+      0% { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.84); }
+      18% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.03); }
+      28% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+      78% { opacity: 1; transform: translate3d(0, -4px, 0) scale(1); }
+      100% { opacity: 0; transform: translate3d(0, -18px, 0) scale(0.96); }
+    }
+
+    /* Subtle Summit Spotlight Beam & Twinkling Sky Stars inside Ladder & Battle Towers */
+    #ladder-stage-frame::before,
+    .battle-tower::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: 120%;
+      height: 110px;
+      transform: translateX(-50%);
+      background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--gold) 15%, transparent) 0%, transparent 72%);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .tower-stars {
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 44%;
+      pointer-events: none;
+      background-image:
+        radial-gradient(1.3px 1.3px at 18% 22%, rgba(255, 255, 255, 0.52), transparent),
+        radial-gradient(1px 1px at 78% 16%, rgba(255, 255, 255, 0.45), transparent),
+        radial-gradient(1.4px 1.4px at 42% 38%, rgba(251, 191, 36, 0.55), transparent),
+        radial-gradient(1px 1px at 66% 52%, rgba(56, 189, 248, 0.5), transparent),
+        radial-gradient(1.2px 1.2px at 28% 68%, rgba(255, 255, 255, 0.35), transparent);
+      animation: starTwinkle 4.5s ease-in-out infinite alternate;
+      z-index: 0;
+    }
+    html.light .tower-stars { opacity: 0.15; }
+    @keyframes starTwinkle {
+      0% { opacity: 0.45; }
+      100% { opacity: 0.95; }
+    }
+
     .projector-mode .battle-score-val { font-size: 2.35rem; line-height: 2.65rem; }
     .projector-mode .battle-status { font-size: 0.86rem; line-height: 1.32rem; }
     .projector-mode .battle-tower-label { font-size: 0.92rem; }
@@ -1736,6 +1929,7 @@
       .climber-pin.climber-active-z .climber-svg, .rung-ripple, .opt-stagger,
       .blank-slot, .blank-filled, .is-speaking, .score-bump, .battle-block.block-drop::after,
       .battle-score-card.is-leader::after, .streak-flame, .lock-pop, .victory-crest-halo, .vic-stat-card,
+      .card-flash-good, .card-flash-bad, .milestone-card, .tower-stars,
       .battle-block.block-drop, .battle-block.block-fall, .battle-block.block-flash,
       .battle-tower.tower-wobble .battle-stack, .battle-turn-tag, .battle-crown, .reveal-ready, .battle-pop,
       .anim-camera-shake, .anim-shake-x, .anim-combo, .anim-crown-float, .anim-urgent-pulse, .rung-beacon, .climber-aura {
@@ -1798,10 +1992,15 @@
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-0 m-0">
   <!-- GPU-Composited Ambient Aurora & Blueprint Backdrop (60fps across iOS, Android, Desktop & Projectors) -->
   <div id="ambient-backdrop" aria-hidden="true">
+    <div class="ambient-ring ambient-ring-1"></div>
+    <div class="ambient-ring ambient-ring-2"></div>
     <div class="ambient-orb ambient-orb-1"></div>
     <div class="ambient-orb ambient-orb-2"></div>
     <div class="ambient-orb ambient-orb-3"></div>
   </div>
+
+  <!-- Non-Blocking Cinematic Milestone Overlay (Streaks, Chapter Clears, Battle Lead) -->
+  <div id="milestone-overlay" class="hidden" aria-live="polite"></div>
 
   <!-- Full-Viewport Theme-Aware Visual Effects Canvas (Climb Sparks, Combo Shards, Fireworks & Confetti) -->
   <canvas id="fx-canvas" class="fixed inset-0 pointer-events-none z-50 hidden"></canvas>
@@ -1862,6 +2061,46 @@
 
     <!-- ==================== VIEW 1: SETUP LOBBY ==================== -->
     <section id="view-setup" class="space-y-4">
+      <!-- Personal Career Mastery Strip -->
+      <div id="career-strip" class="career-strip rounded-2xl p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-3 anim-card-in">
+        <div class="space-y-0.5 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="career-rank-pill" class="brand-pill">🧭 Base Camp Aspirant</span>
+            <span id="career-welcome" class="text-xs font-semibold text-[var(--muted-foreground)]">Master Band 6 → Band 9 cohesion &amp; track your lifetime progress on this device.</span>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="career-stat">
+            <span class="text-base leading-none">👑</span>
+            <div>
+              <div id="career-summits" class="career-stat-val text-[var(--warning)]">0</div>
+              <div class="career-stat-lbl">Summits</div>
+            </div>
+          </div>
+          <div class="career-stat">
+            <span class="text-base leading-none">🔥</span>
+            <div>
+              <div id="career-best-combo" class="career-stat-val text-[var(--primary)]">0×</div>
+              <div class="career-stat-lbl">Best Streak</div>
+            </div>
+          </div>
+          <div class="career-stat">
+            <span class="text-base leading-none">🎯</span>
+            <div>
+              <div id="career-accuracy" class="career-stat-val text-[var(--success)]">—</div>
+              <div class="career-stat-lbl">Accuracy</div>
+            </div>
+          </div>
+          <div class="career-stat">
+            <span class="text-base leading-none">✨</span>
+            <div>
+              <div id="career-answered" class="career-stat-val">0</div>
+              <div class="career-stat-lbl">Answered</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Auto-Saved Climb Resume Banner -->
       <div id="resume-banner" class="hidden surface-card border-2 border-[var(--primary)] rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 anim-card-in">
         <div class="space-y-0.5">
@@ -2165,6 +2404,7 @@
 
         <!-- THE LIVING VERTICAL LADDER VIEWPORT -->
         <div id="ladder-stage-frame" class="relative rounded-2xl overflow-hidden">
+          <div class="tower-stars" aria-hidden="true"></div>
           <!-- Ambient Atmospheric Horizon Layer -->
           <div id="ladder-viewport" class="ladder-viewport overflow-y-auto relative">
             <div id="ladder-track" class="relative w-full select-none">
@@ -2273,7 +2513,7 @@
           <!-- Answer Options with Process-of-Elimination -->
           <div class="space-y-2">
             <div id="q-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
-            <p id="q-keys-help" class="text-xs text-[var(--muted-foreground)]">Click <strong>✕</strong> (or right-click) to cross out distractors • Keys <strong>1–4</strong> / <strong>A–D</strong> answer • <strong>L</strong> listen • <strong>Enter</strong> next rung.</p>
+            <p id="q-keys-help" class="text-xs text-[var(--muted-foreground)]">Click <kbd class="key-chip">✕</kbd> (or right-click) to cross out distractors • Keys <kbd class="key-chip">1–4</kbd> / <kbd class="key-chip">A–D</kbd> answer • <kbd class="key-chip">L</kbd> listen • <kbd class="key-chip">Enter</kbd> next rung.</p>
           </div>
 
           <!-- Team Battle: lock in each team's answer, then reveal -->
@@ -2341,6 +2581,9 @@
       <div class="flex flex-wrap justify-center gap-3 pt-2">
         <button id="btn-play-again" type="button" class="cta-primary px-6 py-2.5 rounded-xl text-xs font-bold">
           🪜 Configure New Ladder Climb
+        </button>
+        <button id="btn-share-result" type="button" class="nav-btn px-5 py-2.5 rounded-xl border-[var(--success)] text-xs font-bold">
+          📋 Copy Scorecard
         </button>
         <button id="btn-battle-rematch" type="button" class="hidden nav-btn px-5 py-2.5 rounded-xl border-2 border-[var(--warning)] text-xs font-bold">
           🔁 Rematch (same teams)
@@ -3004,6 +3247,7 @@
     const SAVE_KEY = 'ielts_ladder_save_v3';
     const STAR_KEY = 'ielts_tower_stars_v2';
     const PREF_KEY = 'ielts_ladder_prefs_v3';
+    const CAREER_KEY = 'ielts_tower_career_v1';
 
     function storageGet(key) {
       try { return window.localStorage ? window.localStorage.getItem(key) : null; } catch (_) { return null; }
@@ -3037,8 +3281,11 @@
         voiceRate: 0.95,
         voiceCoachMode: 'full',
         projector: false,
-        focusArena: false
+        focusArena: false,
+        theme: 'dark'
       },
+      career: { summits: 0, correct: 0, wrong: 0, bestCombo: 0 },
+      lastVictorySummary: '',
       teams: [],
       activeTeamIdx: 0,
       usedIds: new Set(),
@@ -3076,9 +3323,64 @@
           if (typeof p.voiceRate === 'number' && p.voiceRate >= 0.75 && p.voiceRate <= 1.25) state.config.voiceRate = p.voiceRate;
           if (p.voiceCoachMode === 'full' || p.voiceCoachMode === 'reading') state.config.voiceCoachMode = p.voiceCoachMode;
           if (typeof p.projector === 'boolean') state.config.projector = p.projector;
+          if (p.theme === 'light' || p.theme === 'dark') state.config.theme = p.theme;
+        } catch (_) {}
+      }
+      const rawCareer = storageGet(CAREER_KEY);
+      if (rawCareer) {
+        try {
+          const c = JSON.parse(rawCareer);
+          if (c && typeof c === 'object') {
+            state.career.summits = Number(c.summits) || 0;
+            state.career.correct = Number(c.correct) || 0;
+            state.career.wrong = Number(c.wrong) || 0;
+            state.career.bestCombo = Number(c.bestCombo) || 0;
+          }
         } catch (_) {}
       }
     })();
+
+    function saveCareer() {
+      storageSet(CAREER_KEY, JSON.stringify(state.career));
+      renderCareerStrip();
+    }
+
+    function recordCareerTurn(isCorrect, combo = 0) {
+      if (isCorrect) state.career.correct += 1;
+      else state.career.wrong += 1;
+      if (combo > state.career.bestCombo) state.career.bestCombo = combo;
+      saveCareer();
+    }
+
+    function renderCareerStrip() {
+      const c = state.career;
+      const total = c.correct + c.wrong;
+      const acc = total > 0 ? Math.round((c.correct / total) * 100) : null;
+      const sumEl = document.getElementById('career-summits');
+      const bestEl = document.getElementById('career-best-combo');
+      const accEl = document.getElementById('career-accuracy');
+      const ansEl = document.getElementById('career-answered');
+      const rankEl = document.getElementById('career-rank-pill');
+      const welEl = document.getElementById('career-welcome');
+      if (sumEl) sumEl.textContent = c.summits.toLocaleString();
+      if (bestEl) bestEl.textContent = `${c.bestCombo}×`;
+      if (accEl) accEl.textContent = acc !== null ? `${acc}%` : '—';
+      if (ansEl) ansEl.textContent = total.toLocaleString();
+      if (rankEl) {
+        let rank = '🧭 Base Camp Aspirant';
+        if (c.summits >= 5 || c.bestCombo >= 10) rank = '👑 Band 9 Citadel Master';
+        else if (c.summits >= 2 || c.bestCombo >= 6) rank = '🔭 Rhetoric Navigator';
+        else if (c.summits >= 1 || total >= 15) rank = '🏛️ Cohesion Scholar';
+        rankEl.textContent = rank;
+      }
+      if (welEl) {
+        welEl.textContent = total === 0
+          ? 'Master Band 6 → Band 9 cohesion & track your lifetime progress on this device.'
+          : c.summits > 0
+            ? `Welcome back — ${c.summits} summit${c.summits === 1 ? '' : 's'} conquered and ${state.starred.size} saved linker${state.starred.size === 1 ? '' : 's'} ready.`
+            : `${total} question${total === 1 ? '' : 's'} logged so far — climb to your first Band 9 Summit!`;
+      }
+    }
 
     function savePrefs() {
       storageSet(PREF_KEY, JSON.stringify({
@@ -3088,7 +3390,8 @@
         voiceName: state.config.voiceName,
         voiceRate: state.config.voiceRate,
         voiceCoachMode: state.config.voiceCoachMode,
-        projector: state.config.projector
+        projector: state.config.projector,
+        theme: state.config.theme
       }));
     }
 
@@ -3096,6 +3399,7 @@
     function persistStars() {
       storageSet(STAR_KEY, JSON.stringify(Array.from(state.starred)));
       updateStarBadges();
+      renderCareerStrip();
     }
 
     function normalizeLinkerKey(str) {
@@ -3791,103 +4095,123 @@
       } catch (_) {}
     }
 
+    function triggerHaptic(kind) {
+      try {
+        if (!navigator || typeof navigator.vibrate !== 'function') return;
+        if (kind === 'tick') navigator.vibrate(8);
+        else if (kind === 'correct') navigator.vibrate([12, 28, 16]);
+        else if (kind === 'wrong') navigator.vibrate(34);
+        else if (kind === 'chapter' || kind === 'victory') navigator.vibrate([16, 30, 18, 30, 26]);
+      } catch (_) {}
+    }
+
+    function playStudioChime(ctx, freq, startTime, duration, volume = 0.09) {
+      // Soft celesta/marimba harmonic pair (fundamental sine + warm octave overtone) with click-free envelope
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.0001, startTime);
+      master.gain.linearRampToValueAtTime(volume, startTime + 0.012);
+      master.gain.exponentialRampToValueAtTime(0.0008, startTime + duration);
+      master.connect(ctx.destination);
+
+      const osc1 = ctx.createOscillator();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, startTime);
+      osc1.connect(master);
+      osc1.start(startTime);
+      osc1.stop(startTime + duration + 0.02);
+
+      const osc2 = ctx.createOscillator();
+      const harmGain = ctx.createGain();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(freq * 2, startTime);
+      harmGain.gain.setValueAtTime(0.22, startTime);
+      harmGain.gain.exponentialRampToValueAtTime(0.001, startTime + duration * 0.55);
+      osc2.connect(harmGain);
+      harmGain.connect(master);
+      osc2.start(startTime);
+      osc2.stop(startTime + duration * 0.6);
+    }
+
     function playTone(type, comboLevel = 1) {
+      triggerHaptic(type);
       if (!state.config.sound) return;
       const ctx = getAudioCtx();
       if (!ctx) return;
       try {
         const now = ctx.currentTime;
         if (type === 'tick') {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(640, now);
-          osc.frequency.exponentialRampToValueAtTime(380, now + 0.04);
-          gain.gain.setValueAtTime(0.045, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.05);
+          playStudioChime(ctx, 720, now, 0.055, 0.042);
         } else if (type === 'urgent') {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(880, now);
-          gain.gain.setValueAtTime(0.06, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.09);
+          playStudioChime(ctx, 880, now, 0.085, 0.055);
         } else if (type === 'correct') {
-          // 1) Crisp wooden/metallic ladder rung step click
-          playNoiseBurst(ctx, now, 0.045, 1100, 0.08, 3);
-          // 2) Rising pentatonic climb arpeggio scaled by combo streak
+          // 1) Crisp acoustic wooden/metallic rung step click
+          playNoiseBurst(ctx, now, 0.038, 1250, 0.06, 3.2);
+          // 2) Warm rising pentatonic celesta arpeggio scaled by combo streak
           const pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
           const root = pentatonic[Math.min(Math.max(0, comboLevel - 1), pentatonic.length - 1)];
-          const notes = comboLevel >= 3 ? [root, root * 1.25, root * 1.5] : [root, root * 1.25];
+          const notes = comboLevel >= 5 ? [root, root * 1.25, root * 1.5, root * 2] : comboLevel >= 3 ? [root, root * 1.25, root * 1.5] : [root, root * 1.25];
           notes.forEach((freq, i) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = i === notes.length - 1 ? 'sine' : 'triangle';
-            osc.frequency.setValueAtTime(freq, now + 0.03 + i * 0.065);
-            gain.gain.setValueAtTime(0.11, now + 0.03 + i * 0.065);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03 + i * 0.065 + 0.24);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now + 0.03 + i * 0.065);
-            osc.stop(now + 0.03 + i * 0.065 + 0.25);
+            playStudioChime(ctx, freq, now + 0.025 + i * 0.06, 0.28 + i * 0.04, 0.095);
           });
         } else if (type === 'chapter') {
-          [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(freq, now + i * 0.085);
-            gain.gain.setValueAtTime(0.13, now + i * 0.085);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.085 + 0.34);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now + i * 0.085);
-            osc.stop(now + i * 0.085 + 0.36);
+          [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((freq, i) => {
+            playStudioChime(ctx, freq, now + i * 0.075, 0.42, 0.105);
           });
         } else if (type === 'wrong') {
-          // Warm acoustic downward pitch glide + soft thud + combo glass shatter if comboLevel >= 2
+          // Warm acoustic downward pitch glide + soft thud + combo shimmer shatter if comboLevel >= 2
           const osc = ctx.createOscillator();
           const lpf = ctx.createBiquadFilter();
           const gain = ctx.createGain();
           osc.type = 'triangle';
-          osc.frequency.setValueAtTime(260, now);
-          osc.frequency.exponentialRampToValueAtTime(125, now + 0.28);
+          osc.frequency.setValueAtTime(255, now);
+          osc.frequency.exponentialRampToValueAtTime(128, now + 0.27);
           lpf.type = 'lowpass';
-          lpf.frequency.setValueAtTime(680, now);
-          gain.gain.setValueAtTime(0.11, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.31);
+          lpf.frequency.setValueAtTime(640, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.10, now + 0.014);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
           osc.connect(lpf);
           lpf.connect(gain);
           gain.connect(ctx.destination);
           osc.start(now);
-          osc.stop(now + 0.33);
-          playNoiseBurst(ctx, now + 0.22, 0.09, 260, 0.14, 1.2);
+          osc.stop(now + 0.32);
+          playNoiseBurst(ctx, now + 0.20, 0.08, 250, 0.12, 1.3);
           if (comboLevel >= 2) {
-            playNoiseBurst(ctx, now + 0.04, 0.16, 3600, 0.09, 4.5);
+            playNoiseBurst(ctx, now + 0.04, 0.15, 3400, 0.075, 4.2);
           }
         } else if (type === 'victory') {
-          [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51].forEach((freq, i) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = i % 2 === 0 ? 'triangle' : 'sine';
-            osc.frequency.setValueAtTime(freq, now + i * 0.09);
-            gain.gain.setValueAtTime(0.13, now + i * 0.09);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.45);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now + i * 0.09);
-            osc.stop(now + i * 0.09 + 0.48);
+          [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51, 1567.98].forEach((freq, i) => {
+            playStudioChime(ctx, freq, now + i * 0.085, 0.54, 0.11);
           });
         }
       } catch (_) {}
+    }
+
+    let milestoneTimer = null;
+    function showMilestoneOverlay(icon, title, sub, colorVar = 'var(--gold)') {
+      if (prefersReducedMotion()) return;
+      const overlay = document.getElementById('milestone-overlay');
+      if (!overlay) return;
+      clearTimeout(milestoneTimer);
+      overlay.innerHTML = `
+        <div class="milestone-card" style="--ms-color:${colorVar}">
+          <div class="milestone-icon">${icon}</div>
+          <div class="milestone-title">${escapeHtml(title)}</div>
+          ${sub ? `<div class="milestone-sub">${escapeHtml(sub)}</div>` : ''}
+        </div>`;
+      overlay.classList.remove('hidden');
+      milestoneTimer = setTimeout(() => {
+        overlay.classList.add('hidden');
+        overlay.innerHTML = '';
+      }, 1480);
+    }
+
+    function flashQuestionCard(isGood) {
+      const qCard = document.getElementById('question-card');
+      if (!qCard) return;
+      qCard.classList.remove('card-flash-good', 'card-flash-bad');
+      void qCard.offsetWidth;
+      qCard.classList.add(isGood ? 'card-flash-good' : 'card-flash-bad');
     }
 
     // ==================== THEME-AWARE PARTICLE & FX CANVAS ENGINE ====================
@@ -4424,6 +4748,7 @@
       document.getElementById('btn-restart-top').classList.add('hidden');
       document.getElementById('view-setup').classList.remove('hidden');
       updateStarBadges();
+      renderCareerStrip();
       checkResumeBanner();
     });
 
@@ -4440,12 +4765,20 @@
       document.getElementById('btn-start-game').click();
     });
 
-    document.getElementById('btn-theme').addEventListener('click', () => {
-      const isLight = document.documentElement.classList.toggle('light');
-      document.getElementById('btn-theme').textContent = isLight ? '🌙 Dark' : '☀️ Light';
+    function applyTheme(theme) {
+      const isLight = theme === 'light';
+      document.documentElement.classList.toggle('light', isLight);
+      const btn = document.getElementById('btn-theme');
+      if (btn) btn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
       const tc = document.querySelector('meta[name="theme-color"]');
       if (tc) tc.setAttribute('content', isLight ? '#f4f1ea' : '#080d18');
       window.dispatchEvent(new Event('themechange'));
+    }
+
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      state.config.theme = document.documentElement.classList.contains('light') ? 'dark' : 'light';
+      applyTheme(state.config.theme);
+      savePrefs();
       playTone('tick');
     });
 
@@ -4474,7 +4807,7 @@
       } else {
         document.getElementById('q-turn-badge').classList.add('hidden');
         document.getElementById('battle-lock-panel').classList.add('hidden');
-        document.getElementById('q-keys-help').innerHTML = 'Click <strong>✕</strong> (or right-click) to cross out distractors • Keys <strong>1–4</strong> / <strong>A–D</strong> answer • <strong>L</strong> listen • <strong>Enter</strong> next rung.';
+        document.getElementById('q-keys-help').innerHTML = 'Click <kbd class="key-chip">✕</kbd> (or right-click) to cross out distractors • Keys <kbd class="key-chip">1–4</kbd> / <kbd class="key-chip">A–D</kbd> answer • <kbd class="key-chip">L</kbd> listen • <kbd class="key-chip">Enter</kbd> next rung.';
       }
       buildLadderGeometry();
       buildClimberPins();
@@ -5207,17 +5540,22 @@
         if (elimBtn) elimBtn.classList.add('hidden');
         const txtSpan = row.querySelector('.proj-opt');
         if (txtSpan) txtSpan.classList.remove('line-through');
+        const keycap = row.querySelector('.opt-keycap');
 
         if (optVal === correctAns) {
           row.classList.remove('border-[var(--border)]');
           row.classList.add('border-2', 'border-[var(--success)]', 'anim-correct-pop');
+          if (keycap) { keycap.textContent = '✓'; keycap.classList.add('is-correct'); }
         } else if (idx === chosenIdx && !isCorrect) {
           row.classList.remove('border-[var(--border)]');
           row.classList.add('border-2', 'border-[var(--error)]', 'anim-shake-x', 'opacity-80');
+          if (keycap) { keycap.textContent = '✗'; keycap.classList.add('is-wrong'); }
         } else {
           row.classList.add('opacity-55');
         }
       });
+
+      flashQuestionCard(isCorrect);
 
       if (q.k === 'context') {
         document.getElementById('q-sentence').innerHTML = formatQuestionSentence(q, correctAns);
@@ -5241,6 +5579,7 @@
         team.step = Math.min(state.config.totalSteps, team.step + 1);
         const gained = 100 * team.combo;
         team.score += gained;
+        recordCareerTurn(true, team.combo);
 
         const isSummit = team.step >= state.config.totalSteps;
         let clearedChapObj = null;
@@ -5256,13 +5595,19 @@
           banner.classList.remove('hidden');
           playTone('chapter');
           fireCelebrationBurst(65);
+          showMilestoneOverlay(nextChap.icon, `Chapter ${prevChap.numeral} Cleared!`, `Entering ${nextChap.name}`, 'var(--primary)');
         } else if (isSummit) {
           document.getElementById('chapter-banner').classList.add('hidden');
           playTone('victory');
           fireCelebrationBurst(100);
+          showMilestoneOverlay('👑', 'Band 9 Summit!', 'All Sky Zones Conquered', 'var(--gold)');
         } else {
           document.getElementById('chapter-banner').classList.add('hidden');
           playTone('correct', team.combo);
+          if (team.combo === 3) showMilestoneOverlay('🔥', '3× Streak — Heating Up!', '+300 pts per rung', 'var(--warning)');
+          else if (team.combo === 5) showMilestoneOverlay('⚡', '5× Electric Streak!', 'Band 8 Momentum Unlocked', 'var(--primary)');
+          else if (team.combo === 8) showMilestoneOverlay('👑', '8× Band 9 Mastery!', 'Unstoppable Cohesion Flow', 'var(--gold)');
+          else if (team.combo > 8 && team.combo % 5 === 0) showMilestoneOverlay('💎', `${team.combo}× Grandmaster!`, 'Flawless Academic Flow', 'var(--gold)');
         }
 
         showStepDelta(`▲ +1 RUNG`, true);
@@ -5282,6 +5627,7 @@
         team.combo = 0;
         team.step = Math.max(0, team.step - 1);
         const newChap = getChapterForStep(team.step);
+        recordCareerTurn(false, 0);
 
         state.mistakes.push({
           team: team.name,
@@ -5484,8 +5830,75 @@
         </div>
       `;
 
+      if (!isBattle() || winner.step >= state.config.totalSteps) {
+        state.career.summits += 1;
+        saveCareer();
+      }
+
+      const diffLabel = state.config.difficulty === 'easy' ? 'Band 5.5–6.5' : state.config.difficulty === 'hard' ? 'Band 7.5–9.0' : 'Band 6.5–7.5';
+      if (isBattle()) {
+        state.lastVictorySummary = [
+          `🏰 Tower of Cohesion — Team Battle Results`,
+          `🏆 Winner: ${winner.icon} ${winner.name} (${winner.step}/${state.config.totalSteps} blocks • ${winner.score.toLocaleString()} pts)`,
+          `🎯 Accuracy: ${acc}% | 🔥 Peak Streak: ${bestCombo}× | 📊 Questions: ${state.totalTurns}`,
+          `🔗 https://burckan.github.io/IELTS-Tower/`,
+          `Created by Burçkan Dereli`
+        ].join('\n');
+      } else if (state.teams.length === 1) {
+        state.lastVictorySummary = [
+          `🏔️ Tower of Cohesion — Band 9 Summit Conquered!`,
+          `🪜 Solo Ladder: ${state.config.totalSteps}/${state.config.totalSteps} Rungs (${diffLabel})`,
+          `✨ Score: ${winner.score.toLocaleString()} pts | 🎯 Accuracy: ${acc}% | 🔥 Peak Streak: ${bestCombo}×`,
+          `🔗 https://burckan.github.io/IELTS-Tower/`,
+          `Created by Burçkan Dereli`
+        ].join('\n');
+      } else {
+        state.lastVictorySummary = [
+          `👑 Tower of Cohesion — Ladder Race Winner!`,
+          `🏆 Champion: ${winner.icon} ${winner.name} (${winner.step}/${state.config.totalSteps} rungs • ${winner.score.toLocaleString()} pts)`,
+          `🎯 Accuracy: ${acc}% | 🔥 Peak Streak: ${bestCombo}× | 🪜 Turns: ${state.totalTurns}`,
+          `🔗 https://burckan.github.io/IELTS-Tower/`,
+          `Created by Burçkan Dereli`
+        ].join('\n');
+      }
+
+      const shareBtn = document.getElementById('btn-share-result');
+      if (shareBtn) shareBtn.textContent = '📋 Copy Scorecard';
+
       renderVictoryMistakes();
     }
+
+    let shareResetTimer = null;
+    document.getElementById('btn-share-result').addEventListener('click', async () => {
+      const text = state.lastVictorySummary || '🏔️ Tower of Cohesion — IELTS Academic Linking Game\nhttps://burckan.github.io/IELTS-Tower/\nCreated by Burçkan Dereli';
+      const btn = document.getElementById('btn-share-result');
+      let copied = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        }
+      } catch (_) {}
+      if (!copied) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          copied = document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch (_) {}
+      }
+      playTone('tick');
+      if (btn) {
+        btn.textContent = copied ? '✔ Scorecard Copied!' : '📋 Copy Unavailable';
+        clearTimeout(shareResetTimer);
+        shareResetTimer = setTimeout(() => { btn.textContent = '📋 Copy Scorecard'; }, 2200);
+      }
+    });
 
     // ==================== 180-CARD PRONOUNCEABLE LEXICON & FLASHCARDS ====================
     function renderLexicon() {
@@ -5794,6 +6207,7 @@
         return `
           <div class="battle-tower-col min-w-0" style="--tc:${t.accent}">
             <div id="battle-tower-${i}" class="battle-tower" title="${escapeHtml(t.name)}">
+              <div class="tower-stars" aria-hidden="true"></div>
               ${zones}
               <div id="bgoal-${i}" class="battle-goal"><span>🏁 ${state.config.totalSteps}</span></div>
               <div id="battle-crown-${i}" class="battle-crown hidden">👑</div>
@@ -6041,8 +6455,8 @@
       turnBadge.style.setProperty('--tc', turns ? team.accent : 'var(--primary)');
       turnBadge.textContent = turns ? `▶ Turn: ${team.icon} ${team.name}` : '👥 All teams answer';
       document.getElementById('q-keys-help').innerHTML = turns
-        ? `<strong>${escapeHtml(team.name)}</strong>: click an answer or press <strong>1–4</strong> / <strong>A–D</strong> • <strong>✕</strong> crosses out • <strong>L</strong> listen. A wrong answer opens a steal for the other teams.`
-        : `Teams discuss, then lock in below. Answers stay hidden until you press <strong>Reveal</strong> (<strong>Enter</strong>) • <strong>✕</strong> crosses out • <strong>L</strong> listen.`;
+        ? `<strong>${escapeHtml(team.name)}</strong>: click an answer or press <kbd class="key-chip">1–4</kbd> / <kbd class="key-chip">A–D</kbd> • <kbd class="key-chip">✕</kbd> crosses out • <kbd class="key-chip">L</kbd> listen. A wrong answer opens a steal for the other teams.`
+        : `Teams discuss, then lock in below. Answers stay hidden until you press <strong>Reveal</strong> (<kbd class="key-chip">Enter</kbd>) • <kbd class="key-chip">✕</kbd> crosses out • <kbd class="key-chip">L</kbd> listen.`;
       renderBattleLockPanel();
       renderBattleStage();
     }
@@ -6072,14 +6486,18 @@
         if (elimBtn) elimBtn.classList.add('hidden');
         const txt = row.querySelector('.proj-opt');
         if (txt) txt.classList.remove('line-through');
+        const keycap = row.querySelector('.opt-keycap');
+        if (keycap) keycap.classList.remove('is-correct', 'is-wrong');
         const pickers = state.teams.filter(t => results[t.idx] && results[t.idx].choice === idx);
         const wrongPick = pickers.some(t => !results[t.idx].correct);
         if (final && idx === correctIdx) {
           row.classList.remove('border-[var(--border)]');
           row.classList.add('border-2', 'border-[var(--success)]', 'anim-correct-pop');
+          if (keycap) { keycap.textContent = '✓'; keycap.classList.add('is-correct'); }
         } else if (wrongPick) {
           row.classList.remove('border-[var(--border)]');
           row.classList.add('border-2', 'border-[var(--error)]', 'opacity-80');
+          if (keycap) { keycap.textContent = '✗'; keycap.classList.add('is-wrong'); }
           if (!final) row.classList.add('anim-shake-x');
         } else if (final) {
           row.classList.add('opacity-55');
@@ -6285,9 +6703,12 @@
         if (idx === r.choice) {
           row.classList.remove('border-[var(--border)]', 'opacity-45');
           row.classList.add('border-2', 'border-[var(--error)]', 'anim-shake-x', 'opacity-80');
+          const keycap = row.querySelector('.opt-keycap');
+          if (keycap) { keycap.textContent = '✗'; keycap.classList.add('is-wrong'); }
         }
       });
-      document.getElementById('q-keys-help').innerHTML = `⚡ <strong>Steal:</strong> other teams lock in below, then press <strong>Reveal Steals</strong> (<strong>Enter</strong>). With no locks, <strong>Enter</strong> just shows the answer.`;
+      flashQuestionCard(false);
+      document.getElementById('q-keys-help').innerHTML = `⚡ <strong>Steal:</strong> other teams lock in below, then press <strong>Reveal Steals</strong> (<kbd class="key-chip">Enter</kbd>). With no locks, <kbd class="key-chip">Enter</kbd> just shows the answer.`;
       const turnBadge = document.getElementById('q-turn-badge');
       turnBadge.style.setProperty('--tc', 'var(--warning)');
       turnBadge.textContent = `⚡ Steal chance • ${team.name} ${isTimeout ? 'ran out of time' : 'missed'}`;
@@ -6350,6 +6771,9 @@
       stopTimer();
 
       battleOptionRowsReveal(correctIdx, results, true);
+      flashQuestionCard(good);
+      const bestRoundCombo = Math.max(0, ...state.teams.map(t => t.combo || 0));
+      recordCareerTurn(good, bestRoundCombo);
       if (q.k === 'context') document.getElementById('q-sentence').innerHTML = formatQuestionSentence(q, q.o[0]);
 
       const fb = document.getElementById('q-feedback');
@@ -6362,7 +6786,7 @@
       document.getElementById('q-feedback-exp').textContent = q.x;
       syncFeedbackStarBtn();
 
-      document.getElementById('q-keys-help').innerHTML = `Press <strong>L</strong> to hear the full sentence • <strong>Enter</strong> for the next question.`;
+      document.getElementById('q-keys-help').innerHTML = `Press <kbd class="key-chip">L</kbd> to hear the full sentence • <kbd class="key-chip">Enter</kbd> for the next question.`;
       const turnBadge = document.getElementById('q-turn-badge');
       turnBadge.style.setProperty('--tc', good ? 'var(--success)' : 'var(--error)');
       turnBadge.textContent = good ? '✔ Revealed' : '✘ Revealed';
@@ -6391,6 +6815,7 @@
       const newLeader = battleLeaderIdx();
       const chapNow = battleChapter();
       const nextBtn = document.getElementById('btn-next-turn');
+      const hadSteal = Object.values(results || {}).some(r => r && r.stole);
       if (finishers.length) {
         const w = finishers[0];
         b.winnerIdx = w.idx;
@@ -6398,6 +6823,7 @@
         banner.classList.remove('hidden');
         playTone('victory');
         fireCelebrationBurst(100);
+        showMilestoneOverlay('🏆', `${w.name} Wins!`, `Tower Complete (${total} blocks)`, 'var(--gold)');
         voice = battleWinnerLine(w.name);
         battleSpeak(voice, BATTLE_LINES.winner);
         nextBtn.textContent = '🏆 See the Winner! (Enter)';
@@ -6406,15 +6832,18 @@
           const L = state.teams[newLeader];
           bannerText.textContent = `👑 New leader: ${L.icon} ${L.name}!`;
           banner.classList.remove('hidden');
+          showMilestoneOverlay('👑', 'New Leader!', `${L.icon} ${L.name} takes the lead`, 'var(--gold)');
           battleSpeak(battleLeaderLine(L.name), BATTLE_LINES.newLeader);
         } else if (!battleTurnsMode() && chapNow > b.lastChapter) {
           const ch = CHAPTERS[chapNow - 1];
           bannerText.textContent = `📈 Level up! The next questions come from Chapter ${ch.numeral}: ${ch.name} (${ch.sub})`;
           banner.classList.remove('hidden');
           playTone('chapter');
+          showMilestoneOverlay(ch.icon, `Level Up — Chapter ${ch.numeral}`, ch.name, 'var(--primary)');
           battleSpeak(voice);
         } else {
           banner.classList.add('hidden');
+          if (hadSteal) showMilestoneOverlay('⚡', 'Block Stolen!', 'Clutch steal bonus awarded', 'var(--warning)');
           battleSpeak(voice);
         }
         if (battleTurnsMode()) {
@@ -6668,8 +7097,10 @@
     });
 
     // Startup initialization
+    applyTheme(state.config.theme);
     syncSetupUI();
     applyVisualModes();
+    renderCareerStrip();
     refreshVoiceCatalog(true);
     setTimeout(() => refreshVoiceCatalog(true), 250);
     setTimeout(() => refreshVoiceCatalog(true), 1200);
@@ -6680,7 +7111,7 @@
     // ==================== INSTALLABLE APP ====================
     // Offline support (service worker), an "Install app" button, the offline-download progress and the update notice.
     (function installableApp() {
-      const APP_BUILD = 'a7f3c8e512';
+      const APP_BUILD = 'f2b9e4d701';
       const ua = navigator.userAgent || '';
       const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       const isMacSafari = !isIOS && /Macintosh/.test(ua) && /Version\/\d+.*Safari\//.test(ua) && !/Chrome|Chromium|Edg\/|Firefox|OPR\//.test(ua);
