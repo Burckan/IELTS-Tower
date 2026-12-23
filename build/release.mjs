@@ -24,7 +24,12 @@ let sw = swap(oldSw, /(const VOICE_KEYS = )\[[^\]]*\](;)/, list);
 const ID = /(const APP_BUILD = ')[0-9a-f]+(')/;
 const SW_ID = /(const BUILD = ')[0-9a-f]+(')/;
 const bare = swap(html, ID, '0') + swap(sw, SW_ID, '0') + fs.readFileSync(file('manifest.webmanifest'), 'utf8');
-const id = crypto.createHash('sha256').update(bare).digest('hex').slice(0, 10);
+const hash = crypto.createHash('sha256').update(bare);
+// Contents count too: a recording or icon replaced under the same name must also give a new build id.
+for (const dir of ['voice', 'icons']) {
+  if (fs.existsSync(file(dir))) for (const f of fs.readdirSync(file(dir)).filter(f => !f.startsWith('.')).sort()) hash.update(dir + '/' + f).update(fs.readFileSync(file(dir + '/' + f)));
+}
+const id = hash.digest('hex').slice(0, 10);
 html = swap(html, ID, id);
 sw = swap(sw, SW_ID, id);
 

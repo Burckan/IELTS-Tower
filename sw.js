@@ -1,6 +1,7 @@
 // Service worker for the IELTS Tower of Cohesion app: keeps the game and Emma's recordings on the device so it works offline.
-// Built by build_app.py, which fills in the build id, the list of app files and the list of voice recordings.
-const BUILD = '164ac76360';
+// build/release.mjs fills in the build id and the list of voice recordings.
+// Recordings already saved on a device are kept. To replace one under the same name, raise the number in VOICE_CACHE.
+const BUILD = 'b051baaff1';
 const SHELL_CACHE = 'ielts-tower-shell-' + BUILD;
 const VOICE_CACHE = 'ielts-tower-voice-v1';
 const SHELL = ["index.html", "manifest.webmanifest", "icons/apple-touch-icon.png", "icons/favicon-32.png", "icons/favicon-64.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-192.png", "icons/icon-maskable-512.png", "icons/icon.svg"];
@@ -23,7 +24,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    await Promise.all(names.filter(n => n.startsWith('ielts-tower-shell-') && n !== SHELL_CACHE).map(n => caches.delete(n)));
+    await Promise.all(names.filter(n => /^ielts-tower-(shell|voice)-/.test(n) && n !== SHELL_CACHE && n !== VOICE_CACHE).map(n => caches.delete(n)));
     const keep = new Set(VOICE_KEYS.map(k => new URL(abs(voicePath(k))).pathname));
     const voice = await caches.open(VOICE_CACHE);
     for (const req of await voice.keys()) {

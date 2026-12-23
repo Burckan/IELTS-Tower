@@ -3307,6 +3307,37 @@
     .cp-feedback { display: grid; gap: 0.55rem; justify-items: start; padding: 1rem 1.1rem; border: 1px solid var(--tc, var(--border)); border-radius: 0.95rem; }
     .cp-seg:focus-visible, .cp-opt:focus-visible, .cp-type input:focus-visible, .lobby-fold > summary:focus-visible, [data-lex-card]:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 
+    /* Team battle: the question matters more than the scoreboard */
+    .in-game.is-battle #q-type-badge, .in-game.is-battle #q-diff-badge { display: none; }
+    @media (max-width: 1023px), (max-height: 900px) {
+      .in-game .battle-score-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 0.4rem; padding-block: 0.4rem; }
+      .in-game .battle-score-card > div:nth-child(2) { grid-column: 1 / -1; order: 3; }
+      .in-game .battle-score-card > div:nth-child(3) { margin: 0; }
+      .in-game .battle-score-card .battle-score-val { font-size: 1.35rem; }
+      .in-game .battle-score-card .battle-score-prog, .in-game.is-battle #q-keys-help { display: none; }
+      .in-game .battle-score-card .space-y-1 { display: flex; gap: 0.6rem; }
+      .in-game .battle-score-card .space-y-1 > * + * { margin-top: 0; }
+    }
+    @media (max-width: 1023px) {
+      .in-game #battle-scoreboard-wrap > div:first-child > div:first-child { display: none; }
+      .in-game #battle-scoreboard-wrap > div:first-child > div:last-child { width: 100%; flex-wrap: nowrap; overflow-x: auto; }
+      .in-game #battle-scoreboard-wrap .nav-btn { flex: 1 0 auto; }
+      .in-game .battle-status { font-size: 0.62rem; }
+    }
+    @media (max-width: 639px) {
+      .in-game .battle-score-card { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; padding-block: 0.35rem; }
+      .in-game .battle-score-card > div:nth-child(3) { order: 4; line-height: 1; }
+      .in-game .battle-score-card .space-y-1 > div:nth-child(2) { display: none; }
+      .in-game .battle-score-card .battle-score-val { font-size: 1.15rem; }
+    }
+    @media (min-width: 1024px) and (max-height: 900px) {
+      /* While teams choose, name and letters share one line; "Locked in" is also on the scoreboard */
+      .in-game .team-lock-row:has([data-lock-team]) { display: flex; align-items: center; gap: 0.6rem; }
+      .in-game .team-lock-row:has([data-lock-team]) > div:first-child { flex: 1 1 0; min-width: 0; }
+      .in-game .team-lock-row:has([data-lock-team]) > div:last-child { flex: 0 0 60%; margin-top: 0; }
+      .in-game .team-lock-row:has([data-lock-team]) .lock-status { display: none; }
+    }
+
     /* While playing: one-row header, and no install or download notices over the question */
     .in-game .creator-badge, .in-game .atelier-brand-divider, .in-game #btn-open-mastery, .in-game #btn-install-app, .in-game #btn-voice-studio { display: none; }
     .in-game .app-toast:not([data-app-toast="save"]) { display: none; }
@@ -3361,6 +3392,7 @@
       body:not(.in-game) .nav-dock { flex-wrap: nowrap; padding: 0; border: 0; background: none; gap: 0.2rem; }
       body:not(.in-game) .nav-dock .nav-btn { min-height: 42px; min-width: 40px; justify-content: center; padding-inline: 0.5rem; }
       body:not(.in-game) #btn-voice span, body:not(.in-game) #btn-sound span, body:not(.in-game) #btn-theme span, body:not(.in-game) #btn-projector, body:not(.in-game) #btn-voice-studio, #badge-count-pill { display: none; }
+      .nav-dock:has(#btn-restart-top:not(.hidden)) #btn-theme { display: none; }
       .atelier-telemetry { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
       .telemetry-cell { padding-left: 0 !important; border-left: 0 !important; }
       .atelier-telemetry + div { display: none; }
@@ -5376,7 +5408,7 @@
           [copy[i], copy[j]] = [copy[j], copy[i]];
         }
         picked.push(...copy.slice(0, 2));
-        copy.slice(2, 8).forEach((q, i) => { (extra[i] = extra[i] || []).push(q); });
+        copy.slice(2).forEach((q, i) => { (extra[i] = extra[i] || []).push(q); });
       }
       // After ten questions everyone who still needs rungs gets the same extra questions, too.
       return picked.concat(...extra);
@@ -5405,7 +5437,7 @@
         if (it.b >= REVIEW_DAYS.length - 1) delete state.reviews[q.id];
         else state.reviews[q.id] = { b: it.b + 1, due: dateKeyAfter(REVIEW_DAYS[it.b + 1]) };
       } else return;
-      storageSet(REVIEW_KEY, JSON.stringify(state.reviews));
+      if (!storageSet(REVIEW_KEY, JSON.stringify(state.reviews))) warnNotSaved();
     }
     function renderReviewButton() {
       const btn = document.getElementById('btn-review-due');
@@ -5418,6 +5450,8 @@
       document.getElementById('review-due-pill').textContent = n > 0 ? `${n} due` : `${waiting} waiting`;
     }
     function resetRunExtras() {
+      state.checkpoint = null;
+      state.resumeCp = null;
       state.reviewRun = false;
       state.retryQueue = [];
       state.retriedIds = new Set();
@@ -5440,7 +5474,7 @@
       if (!choiceIndex) {
         choiceIndex = new Map();
         QUESTIONS.forEach(q => { const k = choiceKey(q.o[0]); if (!choiceIndex.has(k)) choiceIndex.set(k, { c: q.funcCat, p: '' }); });
-        LEXICON.forEach(e => e.w.split(/\s*\/\s*/).forEach(w => choiceIndex.set(choiceKey(w), { c: e.c, p: e.p })));
+        LEXICON.forEach(e => e.w.split(/\s*\/\s*/).forEach(w => choiceIndex.set(choiceKey(w), { c: e.c, p: e.p, s: e.s })));
       }
       return choiceIndex.get(choiceKey(text)) || null;
     }
@@ -5450,7 +5484,8 @@
       const picked = choiceInfo(chosenText);
       if (!picked || !q.funcCat) return '';
       if (picked.c !== q.funcCat) return `“${chosenText}” usually ${CHOICE_SIGNAL[picked.c]}. This sentence needs ${NEED_SIGNAL[q.funcCat]}.`;
-      return picked.p ? `“${chosenText}” belongs to the same group, so compare the pattern: ${picked.p}` : '';
+      const near = String(picked.s || '').replace(/\s*\(.*?\)/g, '').split(/,\s*/).filter(Boolean).slice(0, 2).join('” or “');
+      return picked.p && near ? `“${chosenText}” is closer to “${near}”. Its pattern: ${picked.p}` : '';
     }
 
     function startDailyChallenge(reviewItems = null) {
@@ -6676,11 +6711,15 @@
         focusCategory: state.focusCategory,
         retryQueue: state.retryQueue,
         retriedIds: Array.from(state.retriedIds),
-        checkpointsDone: state.checkpointsDone
+        checkpointsDone: state.checkpointsDone,
+        cp: state.checkpoint && !state.checkpoint.done ? { id: state.checkpoint.task.id, gate: state.checkpoint.gate, pass: state.checkpoint.pass, right: state.checkpoint.right, tries: state.checkpoint.tries, lines: state.checkpoint.lines } : null
       };
-      if (!storageSet(SAVE_KEY, JSON.stringify(payload)) && !saveWarned) {
+      if (!storageSet(SAVE_KEY, JSON.stringify(payload))) warnNotSaved();
+    }
+    function warnNotSaved() {
+      if (!saveWarned) {
         saveWarned = true;
-        if (window.__app && window.__app.toast) window.__app.toast('save', { text: 'This browser window cannot save your climb. If you close it, you start again.', timeout: 8000 });
+        if (window.__app && window.__app.toast) window.__app.toast('save', { text: 'This browser window cannot save your progress. If you close it, your climb and your review list are lost.', timeout: 8000 });
       }
     }
     let saveWarned = false;
@@ -6722,6 +6761,8 @@
         Object.assign(state.config, saved.config);
         state.teams = saved.teams;
         state.activeTeamIdx = saved.activeTeamIdx || 0;
+        // Race saves from before 23.12.2026 do not say whether the current climber had already answered.
+        if (saved.answered === undefined && saved.config.gameMode !== 'battle' && saved.teams.length > 1) state.activeTeamIdx = (saved.totalTurns || 0) % saved.teams.length;
         state.usedIds = new Set(saved.usedIds || []);
         state.mistakes = saved.mistakes || [];
         state.totalTurns = saved.totalTurns || 0;
@@ -6743,6 +6784,7 @@
         }
         state.teams.forEach(t => { battleShownScores[t.idx] = t.score; });
         state.dailyDate = saved.dailyDate || '';
+        state.resumeCp = saved.cp || null;
         state.resumeLive = saved.live && QUESTION_BY_ID.has(saved.live.id) ? saved.live : null;
         applyVisualModes();
         const finishers = state.teams.filter(t => t.step >= state.config.totalSteps).sort((a, b) => b.score - a.score);
@@ -7054,10 +7096,11 @@
     function launchActiveGameView(afterAnswer = false) {
       document.body.classList.add('in-game');
       document.body.classList.toggle('is-solo', state.teams.length === 1);
+      document.body.classList.toggle('is-battle', isBattle());
       const diffLabel = state.config.difficulty === 'easy' ? 'Easy (Band 5.5–6.5)' : state.config.difficulty === 'hard' ? 'Hard (Band 7.5–9.0)' : 'Default (Band 6.5–7.5)';
       document.getElementById('tower-subtitle').textContent = state.reviewRun
         ? `🔁 Review • ${state.dailyQueue.length} question${state.dailyQueue.length === 1 ? '' : 's'} due`
-        : state.dailyRun ? `📅 Daily Challenge (${todayDateKey()}) • 10 Rungs`
+        : state.dailyRun ? `📅 Daily Challenge (${state.dailyDate || todayDateKey()}) • 10 Rungs`
         : state.focusCategory ? `🎯 Focus Drill: ${FUNC_LABELS[state.focusCategory]} • 10 Rungs`
         : `${state.config.totalSteps} Rungs • ${diffLabel}`;
       document.getElementById('step-delta-pill').classList.add('hidden');
@@ -7774,7 +7817,8 @@
       const q = (live && QUESTION_BY_ID.get(live.id)) || pickQuestion(chap);
       if (live) state.isRetry = !!live.retry;
       state.currentQ = q;
-      state.questionShownAt = Date.now();
+      // A question restored after a reload has been read before, so it earns no speed bonus.
+      state.questionShownAt = live ? Date.now() - 60000 : Date.now();
       state.answered = false;
       state.eliminatedIdxs.clear();
 
@@ -8222,7 +8266,7 @@
       for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
       return a;
     };
-    const typedKey = t => String(t || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' -]/g, ' ').replace(/\s+/g, ' ').trim();
+    const typedKey = t => String(t || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[.,;:!?"“”]/g, ' ').replace(/\s+/g, ' ').trim();
 
     function dueCheckpoint(team) {
       if (!state.config.checkpoints || !secondChancesOn() || state.focusCategory) return null;
@@ -8230,6 +8274,10 @@
       const gate = team.step / spc;
       const chapters = (CHECKPOINT_PLAN[state.config.totalSteps] || {})[gate];
       if (!chapters || state.checkpointsDone.includes(gate)) return null;
+      const left = state.resumeCp;
+      state.resumeCp = null;
+      const same = left && left.gate === gate && CHECKPOINTS.find(c => c.id === left.id);
+      if (same) return { task: same, gate, left };
       const seen = state.career.cpSeen || [];
       const pool = CHECKPOINTS.filter(c => chapters.includes(c.c));
       const lastSeen = c => seen.lastIndexOf(c.id);
@@ -8237,8 +8285,10 @@
       return { task: shuffled(pool.filter(c => lastSeen(c) === oldest))[0], gate };
     }
 
-    function openCheckpoint({ task, gate }) {
+    function openCheckpoint({ task, gate, left }) {
       state.checkpoint = { task, gate, pass: 0, right: 0, tries: 0, done: false, lines: [] };
+      // Reloading the page does not give extra tries or a different task.
+      if (left) ['pass', 'right', 'tries', 'lines'].forEach(k => { state.checkpoint[k] = left[k]; });
       cpEl('question-card').classList.add('hidden');
       cpEl('chapter-banner').classList.add('hidden');
       cpEl('checkpoint-card').classList.remove('hidden');
@@ -8257,6 +8307,7 @@
           <div class="cp-type"><input id="cp-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button type="button" class="cta-primary" data-cp-check>Check</button></div>`;
         if (window.matchMedia('(pointer: fine)').matches) cpEl('cp-input').focus({ preventScroll: true });
       } else renderRepairStep();
+      saveProgress();
       if (window.innerWidth < 1024) window.scrollTo({ top: 0 });
     }
 
@@ -8311,18 +8362,20 @@
       const input = cpEl('cp-input');
       const typed = typedKey(input.value);
       if (!typed) { input.focus(); return; }
-      const ok = cp.task.accepted.some(a => typedKey(a) === typed);
+      const match = cp.task.accepted.find(a => typedKey(a) === typed);
+      const ok = match !== undefined;
       if (!ok && cp.tries === 0) {
         cp.tries = 1;
+        saveProgress();
         cpMessage('Not yet. Read both sides of the gap and try once more.', false);
         playTone('tick');
         input.select();
         return;
       }
       cpMessage('', true);
-      cpEl('cp-stage').innerHTML = formatQuestionSentence({ k: 'context', q: cp.task.q }, ok ? input.value.trim() : cp.task.accepted[0]);
+      cpEl('cp-stage').innerHTML = formatQuestionSentence({ k: 'context', q: cp.task.q }, match || cp.task.accepted[0]);
       cpEl('cp-work').innerHTML = '';
-      finishCheckpoint(ok, ok ? `Correct: “${input.value.trim()}”` : `The answer is “${cp.task.accepted[0]}”`);
+      finishCheckpoint(ok, ok ? `Correct: “${match}”` : `The answer is “${cp.task.accepted[0]}”`);
     }
 
     cpEl('checkpoint-card').addEventListener('click', e => {
@@ -8377,12 +8430,15 @@
       cp.pass += 1;
       cpMessage(`${pick.correct ? 'Good choice.' : 'The stronger version is now in the paragraph.'} ${step.exp}`, pick.correct);
       renderRepairStep();
+      saveProgress();
       if (cp.pass >= cp.task.passes.length) finishCheckpoint(cp.right >= 3, `Paragraph repaired: ${cp.right} of ${cp.task.passes.length} on the first try`);
     });
     cpEl('checkpoint-card').addEventListener('keydown', e => {
       if (e.key === 'Enter' && e.target.id === 'cp-input') {
+        if (e.isComposing) return;
         e.preventDefault();
         e.stopPropagation();
+        if (e.repeat) return;
         checkTyped();
       }
     });
@@ -8697,7 +8753,7 @@
         const hiddenBack = state.lexFlashcard && !state.revealedLexIdxs.has(idx);
         const cCol = catColors[item.c] || 'var(--primary)';
         return `
-          <div data-lex-card="${idx}"${state.lexFlashcard ? ` role="button" tabindex="0" aria-label="${hiddenBack ? 'Show' : 'Hide'} the meaning of ${escapeHtml(item.w)}"` : ''} style="--lex-c:${cCol}" class="lex-card${mastered ? ' is-mastered' : ''} p-3.5 rounded-xl border ${starred ? 'border-[var(--primary)]' : 'border-[var(--border)]'} bg-[var(--content)] space-y-1.5 ${state.lexFlashcard ? 'cursor-pointer hover:border-[var(--primary)]' : ''} transition">
+          <div data-lex-card="${idx}"${state.lexFlashcard ? ` role="button" tabindex="0"${hiddenBack ? ` aria-label="Show the meaning of ${escapeHtml(item.w)}"` : ''}` : ''} style="--lex-c:${cCol}" class="lex-card${mastered ? ' is-mastered' : ''} p-3.5 rounded-xl border ${starred ? 'border-[var(--primary)]' : 'border-[var(--border)]'} bg-[var(--content)] space-y-1.5 ${state.lexFlashcard ? 'cursor-pointer hover:border-[var(--primary)]' : ''} transition">
             <div class="flex items-center justify-between gap-2">
               <span class="text-sm font-bold" style="color:${cCol}">${escapeHtml(item.w)}${mastered ? ' <span class="text-[var(--success)] text-xs">✓</span>' : ''}</span>
               <div class="flex items-center gap-1.5 shrink-0">
@@ -10069,7 +10125,7 @@
     // ==================== INSTALLABLE APP ====================
     // Offline support (service worker), an "Install app" button, the offline-download progress and the update notice.
     (function installableApp() {
-      const APP_BUILD = '164ac76360';
+      const APP_BUILD = 'b051baaff1';
       const ua = navigator.userAgent || '';
       const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       const isMacSafari = !isIOS && /Macintosh/.test(ua) && /Version\/\d+.*Safari\//.test(ua) && !/Chrome|Chromium|Edg\/|Firefox|OPR\//.test(ua);
