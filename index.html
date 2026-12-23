@@ -8287,6 +8287,7 @@
 
     function openCheckpoint({ task, gate, left }) {
       state.checkpoint = { task, gate, pass: 0, right: 0, tries: 0, done: false, lines: [] };
+      state.answered = true; // the question before the gate is settled, also right after a reload
       // Reloading the page does not give extra tries or a different task.
       if (left) ['pass', 'right', 'tries', 'lines'].forEach(k => { state.checkpoint[k] = left[k]; });
       cpEl('question-card').classList.add('hidden');
@@ -10125,7 +10126,7 @@
     // ==================== INSTALLABLE APP ====================
     // Offline support (service worker), an "Install app" button, the offline-download progress and the update notice.
     (function installableApp() {
-      const APP_BUILD = 'b051baaff1';
+      const APP_BUILD = '616739e801';
       const ua = navigator.userAgent || '';
       const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       const isMacSafari = !isIOS && /Macintosh/.test(ua) && /Version\/\d+.*Safari\//.test(ua) && !/Chrome|Chromium|Edg\/|Firefox|OPR\//.test(ua);

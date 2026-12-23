@@ -1,7 +1,7 @@
 // Service worker for the IELTS Tower of Cohesion app: keeps the game and Emma's recordings on the device so it works offline.
 // build/release.mjs fills in the build id and the list of voice recordings.
 // Recordings already saved on a device are kept. To replace one under the same name, raise the number in VOICE_CACHE.
-const BUILD = 'b051baaff1';
+const BUILD = '616739e801';
 const SHELL_CACHE = 'ielts-tower-shell-' + BUILD;
 const VOICE_CACHE = 'ielts-tower-voice-v1';
 const SHELL = ["index.html", "manifest.webmanifest", "icons/apple-touch-icon.png", "icons/favicon-32.png", "icons/favicon-64.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-192.png", "icons/icon-maskable-512.png", "icons/icon.svg"];
