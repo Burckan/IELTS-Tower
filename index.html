@@ -4829,13 +4829,132 @@
         });
       });
     });
+    // Ids are positions in this list and are stored on players' devices (used questions, reviews): never delete or reorder items, only edit them.
     QUESTIONS.forEach((q, idx) => { q.id = idx + 1; });
+
+    // "Beyond Linkers": reference, information flow, register and deleting unnecessary linkers (recorded by Emma like the core items).
+    const PACK_LABELS = {"reference-substitution": "Reference & Summary Nouns", "delete-the-linker": "When No Linker Is Needed", "old-before-new": "Information Flow", "register-and-l1": "Register & Turkish Speakers’ Traps"};
+    const BEYOND = [
+      {"c": 1, "d": "easy", "k": "context", "t": "Task 2", "pack": "reference-substitution", "reg": "Academic Task 2", "l": "this trend", "q": "More young professionals are delaying home ownership due to rising interest rates. ________ is expected to reshape urban rental markets over the next decade.", "o": ["This trend", "This", "These", "It"], "g": "This + summary noun (trend/shift/pattern) — passes the Finger Test", "x": "A bare 'This' is vague in academic writing. Pairing 'This' with the summary noun 'trend' encapsulates the entire previous sentence cleanly."},
+      {"c": 1, "d": "easy", "k": "context", "t": "Task 1", "pack": "reference-substitution", "reg": "Academic Task 1", "l": "this figure", "q": "In 1995, solar power accounted for just 2% of national electricity output. By 2020, ________ had climbed to 19%.", "o": ["this figure", "these figures", "such number", "the former"], "g": "this figure — singular anaphoric reference to a previously stated percentage", "x": "'This figure' refers back cleanly to the single statistic (2%) without repeating 'the percentage of national electricity output'."},
+      {"c": 1, "d": "default", "k": "context", "t": "Task 2", "pack": "reference-substitution", "reg": "Academic Task 2", "l": "these measures", "q": "Several European capitals have introduced congestion charges and expanded cycle lanes. Supporters argue that ________ significantly reduce inner-city emissions.", "o": ["these measures", "this measure", "such measure", "those one"], "g": "these + plural summary noun (measures/policies/initiatives)", "x": "Two distinct actions were listed (congestion charges + cycle lanes), so the plural shell noun 'these measures' accurately groups both."},
+      {"c": 1, "d": "easy", "k": "context", "t": "Task 2", "pack": "reference-substitution", "reg": "Academic Task 2", "l": "the policy", "q": "The municipality introduced a four-day working week for public servants in 2022. Within six months, ________ had lowered staff turnover by 14%.", "o": ["the policy", "a policy", "policy", "that ones"], "g": "a/an (first mention) → the + noun (second mention)", "x": "Once a concept is introduced with 'a/an', second mention requires the definite article 'the' to signal that the reader already knows which policy is meant."},
+      {"c": 2, "d": "default", "k": "context", "t": "Task 2", "pack": "reference-substitution", "reg": "Academic Task 2", "l": "this drawback", "q": "Remote learning lowers tuition costs, yet it often leaves students feeling isolated. Universities can offset ________ by scheduling weekly small-group seminars.", "o": ["this drawback", "this benefit", "these drawback", "such advantage"], "g": "this + evaluative summary noun (drawback/limitation/shortcoming)", "x": "'This drawback' both points back to 'feeling isolated' and evaluates it as a negative aspect, creating Band 8 lexical cohesion."},
+      {"c": 2, "d": "default", "k": "context", "t": "Task 2", "pack": "reference-substitution", "reg": "Academic Task 2", "l": "do so", "q": "Governments frequently pledge to phase out coal subsidies, yet few manage to ________ before their electoral term ends.", "o": ["do so", "make so", "do it so", "be so"], "g": "do so — formal verb-phrase substitution replacing a repeated action", "x": "'Do so' is the standard Band 7–9 academic substitute for repeating 'phase out coal subsidies'."},
+      {"c": 2, "d": "default", "k": "context", "t": "Task 1", "pack": "reference-substitution", "reg": "Academic Task 1", "l": "that of", "q": "Average water consumption in Region A was almost double ________ Region B throughout the ten-year period.", "o": ["that of", "those of", "it of", "the one"], "g": "that of + NP (singular uncountable/singular noun comparison)", "x": "'Average water consumption' is singular/uncountable, so 'that of' cleanly replaces the repeated noun phrase without awkwardness."},
+      {"c": 2, "d": "default", "k": "context", "t": "Task 1", "pack": "reference-substitution", "reg": "Academic Task 1", "l": "those of", "q": "The literacy rates in urban districts consistently exceeded ________ rural provinces between 2000 and 2015.", "o": ["those of", "that of", "them of", "which of"], "g": "those of + NP (plural noun comparison)", "x": "Because 'literacy rates' is plural, 'those of' is required instead of singular 'that of'."},
+      {"c": 3, "d": "default", "k": "context", "t": "Task 2", "pack": "reference-substitution", "reg": "Academic Task 2", "l": "such an approach", "q": "Some educators advocate replacing standardised exams with continuous project assessment. Critics warn that ________ could increase teacher workload.", "o": ["such an approach", "such approach", "so an approach", "a such approach"], "g": "such + a/an + singular countable noun", "x": "With a singular countable noun ('approach'), 'such' requires the indefinite article: 'such an approach'."},
+      {"c": 3, "d": "default", "k": "context", "t": "Task 2", "pack": "reference-substitution", "reg": "Academic Task 2", "l": "such policies", "q": "Strict rent controls can protect low-income tenants in the short term; however, economists caution that ________ may discourage new housing construction.", "o": ["such policies", "such a policies", "so policies", "these such policies"], "g": "such + plural/uncountable noun (no article)", "x": "Before a plural noun ('policies'), 'such' takes no article and refers back to the category just described."},
+      {"c": 3, "d": "hard", "k": "context", "t": "Task 2", "pack": "reference-substitution", "reg": "Academic Task 2", "l": "the former / the latter", "q": "Public transit and private cars serve different commuter needs: ________ reduces per-capita emissions, whereas ________ offers door-to-door flexibility.", "o": ["the former ... the latter", "the first ... the later", "former ... latter", "the latter ... the former"], "g": "the former (1st item) ... the latter (2nd item)", "x": "'The former' refers to public transit (low emissions) and 'the latter' refers to private cars (door-to-door flexibility). Always include 'the'."},
+      {"c": 3, "d": "default", "k": "context", "t": "Task 2", "pack": "reference-substitution", "reg": "Academic Task 2", "l": "this gap", "q": "While metropolitan hospitals enjoy modern imaging equipment, rural clinics still rely on outdated machines. Targeted state funding is vital to narrow ________.", "o": ["this gap", "this rise", "these gap", "such equality"], "g": "this gap / this disparity — encapsulates a contrast between two groups", "x": "The first sentence establishes an urban–rural contrast; 'this gap' summarises that disparity in two words."},
+      {"c": 3, "d": "default", "k": "context", "t": "Task 2", "pack": "reference-substitution", "reg": "Academic Task 2", "l": "ones", "q": "Older diesel buses are gradually being retired and replaced with electric ________ across the metropolitan network.", "o": ["ones", "one", "them", "those"], "g": "adjective + ones (replaces a plural countable noun)", "x": "'Ones' substitutes for the plural countable noun 'buses' after the adjective 'electric', avoiding clumsy repetition."},
+      {"c": 4, "d": "hard", "k": "context", "t": "Task 1", "pack": "reference-substitution", "reg": "Academic Task 1", "l": "respectively", "q": "Coal and natural gas generated 42% and 28% of electricity in 2010, ________, before both declined.", "o": ["respectively", "similarly", "consequently", "conversely"], "g": "A and B ... X and Y, respectively — maps two items in exact order", "x": "'Respectively' links Coal→42% and natural gas→28% unambiguously in a single compact Task 1 clause."},
+      {"c": 4, "d": "hard", "k": "context", "t": "Task 2", "pack": "reference-substitution", "reg": "Academic Task 2", "l": "this outcome", "q": "When vocational courses are underfunded, industries face chronic shortages of skilled technicians. Preventing ________ requires stronger partnerships between colleges and employers.", "o": ["this outcome", "this cause", "these outcome", "it"], "g": "this outcome / this consequence — summarizes a resulting state", "x": "'This outcome' points precisely to 'chronic shortages of skilled technicians' rather than leaving a vague 'it'."},
+      {"c": 4, "d": "hard", "k": "synonym", "t": "Task 2", "pack": "reference-substitution", "reg": "Academic Task 2", "l": "doing so", "q": "Encouraging citizens to sort household waste is effective, but [[encouraging citizens to sort household waste]] demands clear labelling and reliable collection.", "o": ["doing so", "making so", "being so", "such doing"], "g": "Doing so + singular verb — replaces a full gerund subject phrase", "x": "'Doing so' eliminates a 7-word verbatim repetition while preserving exact grammatical control."},
+      {"c": 4, "d": "default", "k": "synonym", "t": "Task 2", "pack": "reference-substitution", "reg": "Academic Task 2", "l": "this phenomenon", "q": "Algorithmic feeds keep users scrolling for hours, and [[this]] has been linked to shorter attention spans among teenagers.", "o": ["this phenomenon", "this things", "these issue", "that ones"], "g": "Replace bare 'this' with 'this + summary noun' to pass the Finger Test", "x": "When an examiner puts a finger on bare 'this', it is unclear whether it means 'feeds', 'users', or 'scrolling for hours'. 'This phenomenon' removes all ambiguity."},
+      {"c": 5, "d": "hard", "k": "context", "t": "Task 2", "pack": "reference-substitution", "reg": "Academic Task 2", "l": "the latter", "q": "Critics debate whether urban congestion stems from population growth or inadequate public transport. Evidence from Tokyo suggests that ________ plays the far more decisive role.", "o": ["the latter", "the later", "latter", "the last"], "g": "the latter — refers specifically to the second of exactly two named options", "x": "Note the spelling ('latter' with double 't', not 'later') and mandatory definite article 'the'."},
+      {"c": 5, "d": "hard", "k": "context", "t": "Task 2", "pack": "reference-substitution", "reg": "Academic Task 2", "l": "such a dilemma", "q": "Policymakers must balance rapid industrial growth against binding carbon targets. Resolving ________ calls for green technology subsidies rather than blunt restrictions.", "o": ["such a dilemma", "such dilemma", "these dilemma", "so dilemma"], "g": "such a/an + evaluative noun (dilemma/paradox/tension)", "x": "'Such a dilemma' captures the two-sided tension cleanly and demonstrates Band 8–9 lexical precision."},
+      {"c": 5, "d": "hard", "k": "synonym", "t": "Task 1", "pack": "reference-substitution", "reg": "Academic Task 1", "l": "a similar pattern", "q": "Wind capacity tripled in Germany between 2010 and 2020, and [[the same kind of rise happened]] in Denmark over the same period.", "o": ["a similar pattern emerged", "a same pattern appeared", "such pattern did", "this patterns occurred"], "g": "a similar pattern emerged / was observed — natural Task 1 cohesion", "x": "'A similar pattern emerged' creates seamless Task 1 cohesion without mechanical 'Similarly, in Denmark...' openers."},
+      {"c": 1, "d": "easy", "k": "context", "t": "Task 2", "pack": "delete-the-linker", "reg": "Academic Task 2", "l": "[Delete Linker]", "q": "Public libraries provide free internet access to low-income families. ________ They also host adult literacy workshops every weekend.", "o": ["[No linker needed — keep 'They also']", "Furthermore, moreover,", "Firstly,", "Consequently,"], "g": "Delete Test: if the logic is already clear via 'also', delete the front-loaded linker", "x": "'They also' already carries the additive link smoothly. Adding a heavy front-loaded linker feels mechanical and caps C&C at Band 6."},
+      {"c": 2, "d": "default", "k": "synonym", "t": "Task 2", "pack": "delete-the-linker", "reg": "Academic Task 2", "l": "Mid-sentence 'however'", "q": "The subsidy lowered solar installation costs. [[However, the grid remained unable to store surplus power.]]", "o": ["The grid, however, remained unable to store surplus power.", "However, the grid, remained unable to store surplus power.", "The grid remained, however unable to store surplus power.", "The grid however remained unable to store surplus power."], "g": "Subject, however, + Verb (paired commas around mid-sentence linker)", "x": "Moving 'however' after the subject places the topic ('The grid') first and sounds genuinely Band 8–9 rather than formulaic."},
+      {"c": 2, "d": "default", "k": "synonym", "t": "Task 2", "pack": "delete-the-linker", "reg": "Academic Task 2", "l": "Structural link (which-clause)", "q": "Commuters spend over two hours daily in traffic. [[As a result, this]] lowers both productivity and mental well-being.", "o": [", which", "As a result, which", "Therefore, it", "Consequently, that"], "g": "Clause, which + Verb — structural subordination replaces clunky sentence-initial linkers", "x": "A sentential ', which' clause fuses cause and effect smoothly without starting yet another sentence with 'As a result,'."},
+      {"c": 2, "d": "easy", "k": "context", "t": "Task 1", "pack": "delete-the-linker", "reg": "Academic Task 1", "l": "[Delete 'Firstly']", "q": "________ Between 2005 and 2015, rail passenger numbers rose steadily from 1.2 million to 2.1 million.", "o": ["[No linker — start directly with 'Between 2005...']", "Firstly,", "To begin with,", "In the first place,"], "g": "Avoid essay-style 'Firstly/Secondly' in Task 1 data reports", "x": "Data reports are not opinion essays. Starting directly with the time frame or subject is far more natural for Band 7–9 Task 1."},
+      {"c": 3, "d": "default", "k": "synonym", "t": "Task 2", "pack": "delete-the-linker", "reg": "Academic Task 2", "l": "Mid-sentence 'by contrast'", "q": "Urban schools attract abundant specialist teachers. [[On the other hand, rural academies struggle to fill science vacancies.]]", "o": ["Rural academies, by contrast, struggle to fill science vacancies.", "Rural academies by contrast, struggle to fill science vacancies.", "On the other hand, rural academies, struggle to fill science vacancies.", "By contrast rural academies struggle to fill science vacancies."], "g": "Subject, by contrast, + Verb — highlights the contrasting subject immediately", "x": "Putting 'Rural academies' first creates a crisp parallel contrast with 'Urban schools', while ', by contrast,' sits naturally mid-sentence."},
+      {"c": 3, "d": "hard", "k": "synonym", "t": "Task 2", "pack": "delete-the-linker", "reg": "Academic Task 2", "l": "Colon structural link", "q": "The reform failed for one clear reason. [[For example,]] local councils lacked the budget to enforce it.", "o": [": local councils lacked the budget to enforce it.", "For instance, local councils lacked the budget to enforce it.", "Moreover, local councils lacked the budget to enforce it.", "Therefore, local councils lacked the budget to enforce it."], "g": "Claim: explanation — a colon replaces an unnecessary 'For example,'", "x": "When the first clause explicitly announces 'one clear reason', a colon delivers the explanation with zero filler."},
+      {"c": 3, "d": "default", "k": "context", "t": "Task 2", "pack": "delete-the-linker", "reg": "Academic Task 2", "l": "Infinitive of purpose", "q": "The central bank raised interest rates ________ runaway inflation without triggering a recession.", "o": ["to curb", "for curbing", "in order that curb", "so as curbing"], "g": "Verb + to-infinitive — cleaner than 'in order to' when purpose is already obvious", "x": "Simple 'to + base verb' expresses purpose concisely without heavy multi-word linkers."},
+      {"c": 4, "d": "hard", "k": "synonym", "t": "Task 2", "pack": "delete-the-linker", "reg": "Academic Task 2", "l": "Participle result link", "q": "Factories discharged untreated waste into the river. [[Consequently, they contaminated]] downstream drinking supplies.", "o": [", contaminating", ", contaminated", "; contaminating", "and consequently contaminating"], "g": "Clause, V-ing — participle clause of result replaces 'Consequently, they...'", "x": "A trailing '-ing' participle clause conveys direct consequence with Band 8–9 economy and grammatical range."},
+      {"c": 4, "d": "hard", "k": "context", "t": "Task 2", "pack": "delete-the-linker", "reg": "Academic Task 2", "l": "[Delete 'In conclusion']", "q": "Every sentence in a student's paragraph starts with 'Firstly,', 'Secondly,', 'Furthermore,', and 'Moreover,'. Which edit most improves Coherence & Cohesion?", "o": ["Delete at least half of the openers and rely on reference nouns and mid-sentence links", "Replace them with longer linkers like 'In addition to the aforementioned'", "Add 'In fact,' before every second sentence", "Move all four linkers to the end of each sentence"], "g": "Band 7+ C&C: cohesive devices must NOT feel mechanical or overused", "x": "IELTS examiners explicitly penalize 'mechanical' front-loaded linkers at Band 6. Deleting redundant linkers and using reference/structural links unlocks Band 7–9."},
+      {"c": 5, "d": "hard", "k": "synonym", "t": "Task 2", "pack": "delete-the-linker", "reg": "Academic Task 2", "l": "Mid-sentence 'therefore'", "q": "Antibiotic resistance is accelerating worldwide. [[Therefore, hospitals must restrict non-essential prescriptions.]]", "o": ["Hospitals must therefore restrict non-essential prescriptions.", "Hospitals must, therefore restrict non-essential prescriptions.", "Hospitals therefore, must restrict non-essential prescriptions.", "Therefore hospitals must therefore restrict non-essential prescriptions."], "g": "Subject + modal + therefore + main verb (seamless mid-clause flow)", "x": "Tucking 'therefore' between the modal ('must') and main verb ('restrict') eliminates repetitive sentence-initial signposting."},
+      {"c": 5, "d": "hard", "k": "synonym", "t": "Task 2", "pack": "delete-the-linker", "reg": "Academic Task 2", "l": "Structural contrast (while)", "q": "Automation eliminates repetitive factory jobs. [[However, it]] simultaneously creates demand for robotics technicians.", "o": ["While automation eliminates repetitive factory jobs, it", "Despite automation eliminates repetitive factory jobs, it", "However automation eliminates repetitive factory jobs, it", "Although automation eliminates repetitive factory jobs, but it"], "g": "While + Clause 1, Clause 2 — integrates concession into one complex sentence", "x": "Combining two short choppy sentences with 'While' creates tighter structural cohesion than a standalone 'However,'."},
+      {"c": 4, "d": "default", "k": "context", "t": "Task 2", "pack": "delete-the-linker", "reg": "Academic Task 2", "l": "Job Test (Contrast vs. Addition)", "q": "The new rail line cut travel times in half. ________ ticket prices rose by 35%, pricing out lower-income commuters.", "o": ["Yet", "Moreover,", "Similarly,", "Therefore,"], "g": "Job Test: match the exact logical relationship (benefit vs. drawback = contrast)", "x": "Cutting travel time is positive while rising prices is negative — the job is contrast ('Yet'), never addition ('Moreover') or result ('Therefore')."},
+      {"c": 1, "d": "easy", "k": "context", "t": "Task 2", "pack": "old-before-new", "reg": "Academic Task 2", "l": "a rise in", "q": "Private car ownership has risen sharply over the past decade. ________ vehicle numbers has worsened urban air quality.", "o": ["This rise in", "This rise of", "This rising to", "These rise in"], "g": "rise (verb) → this rise in + NP (old-before-new link)", "x": "Turning the verb 'has risen' into the noun phrase 'This rise in' puts the known information first and takes the exact preposition 'in'."},
+      {"c": 2, "d": "default", "k": "context", "t": "Task 2", "pack": "old-before-new", "reg": "Academic Task 2", "l": "a reduction in", "q": "Municipalities reduced landfill waste by subsidising home composting. ________ waste saved taxpayers millions of pounds.", "o": ["This reduction in", "This reduction to", "This reduce of", "These reduction in"], "g": "reduce (verb) → a/this reduction in + NP", "x": "Nominalising 'reduced' into 'This reduction in' bridges the two sentences seamlessly using the Old-Before-New principle."},
+      {"c": 2, "d": "default", "k": "context", "t": "Task 2", "pack": "old-before-new", "reg": "Academic Task 2", "l": "dependence on", "q": "Many coastal economies still depend heavily on imported fossil fuels. ________ external energy leaves them vulnerable to price shocks.", "o": ["Such dependence on", "Such dependence of", "Such depend on", "Such dependence in"], "g": "depend on → dependence on + NP", "x": "The noun 'dependence' preserves the preposition 'on', keeping the old idea ('depend on fossil fuels') right at the start of Sentence 2."},
+      {"c": 3, "d": "default", "k": "synonym", "t": "Task 2", "pack": "old-before-new", "reg": "Academic Task 2", "l": "Passive Fronting (Old→New)", "q": "Governments have rolled out nationwide smart-meter programmes. [[Energy suppliers install these devices in every home free of charge.]] Which revision best preserves Old-Before-New flow?", "o": ["These devices are installed free of charge by energy suppliers.", "Free of charge, energy suppliers are installing these devices.", "Energy suppliers, free of charge, install these devices.", "Installing these devices free of charge is done by suppliers."], "g": "Use the passive voice to keep the known topic ('These devices') in subject position", "x": "Using the passive puts 'These devices' (old information) first and introduces 'energy suppliers' (new information) at the end."},
+      {"c": 3, "d": "default", "k": "context", "t": "Task 2", "pack": "old-before-new", "reg": "Academic Task 2", "l": "failure to", "q": "Several tech platforms failed to verify users' ages effectively. ________ protect minors has prompted calls for stricter legislation.", "o": ["This failure to", "This failure of", "This fail to", "This failure in"], "g": "fail to + V → this failure to + V", "x": "'This failure to + verb' compresses the previous clause into a tight academic subject without repeating 'failed to verify'."},
+      {"c": 3, "d": "hard", "k": "context", "t": "Task 2", "pack": "old-before-new", "reg": "Academic Task 2", "l": "Chain (Zigzag) Flow", "q": "Sentence 1: 'Longer commutes eat into family time.' Which Sentence 2 creates the cleanest Old-Before-New chain?", "o": ["This loss of family time, in turn, weakens parent–child communication.", "Parent–child communication is weakened because commutes are long.", "Commuting takes hours and parents cannot talk to children.", "In addition, communication between parents and children suffers."], "g": "Chain pattern: End of S1 (family time) → Start of S2 (This loss of family time)", "x": "Picking up 'family time' from the end of Sentence 1 and placing it at the start of Sentence 2 creates a tight zigzag chain."},
+      {"c": 4, "d": "default", "k": "context", "t": "Task 2", "pack": "old-before-new", "reg": "Academic Task 2", "l": "investment in", "q": "Regional authorities invested heavily in high-speed rail links. ________ transport infrastructure soon attracted international employers.", "o": ["This investment in", "This investment on", "This invest in", "This investment to"], "g": "invest in → this investment in + NP", "x": "'Investment' always collocates with 'in', turning the past-tense verb into a cohesive subject noun phrase."},
+      {"c": 4, "d": "hard", "k": "context", "t": "Task 2", "pack": "old-before-new", "reg": "Academic Task 2", "l": "exposure to", "q": "Children who live near arterial highways are exposed daily to fine particulate matter. Prolonged ________ airborne pollutants impairs lung development.", "o": ["exposure to", "exposure of", "exposure with", "exposing to"], "g": "be exposed to → prolonged exposure to + NP", "x": "'Exposure to' converts the passive predicate into a crisp Band 8 nominalised subject."},
+      {"c": 4, "d": "hard", "k": "context", "t": "Task 2", "pack": "old-before-new", "reg": "Academic Task 2", "l": "access to", "q": "Rural students often cannot access high-speed broadband at home. Limited ________ digital resources widens the achievement gap.", "o": ["access to", "access for", "access of", "accessing to"], "g": "access (verb, no prep) → access to (noun + to)", "x": "Unlike the verb 'access' (no preposition), the noun 'access' requires 'to' ('limited access to digital resources')."},
+      {"c": 5, "d": "hard", "k": "context", "t": "Task 2", "pack": "old-before-new", "reg": "Academic Task 2", "l": "opposition to", "q": "Local residents strongly opposed the proposed airport runway expansion. Widespread ________ the project eventually forced planners to reconsider.", "o": ["opposition to", "opposition against", "opposition of", "opposing to"], "g": "oppose (verb) → opposition to (noun + to)", "x": "In academic English, the noun 'opposition' collocates with 'to', not 'against' or 'of'."},
+      {"c": 5, "d": "hard", "k": "synonym", "t": "Task 1", "pack": "old-before-new", "reg": "Academic Task 1", "l": "Nominalised Task 1 Bridge", "q": "Manufacturing output declined sharply after 2008. [[Because it declined sharply,]] the service sector overtook it as the largest employer.", "o": ["Following this sharp decline,", "Because of it declined sharply,", "Declining sharply,", "After this sharply decline,"], "g": "Following + this + adj + noun — turns a full clause into a concise prepositional bridge", "x": "Nominalising 'declined sharply' into 'Following this sharp decline,' creates natural Band 8–9 Task 1 cohesion."},
+      {"c": 5, "d": "hard", "k": "context", "t": "Task 2", "pack": "old-before-new", "reg": "Academic Task 2", "l": "shift towards", "q": "Consumers have steadily shifted away from single-use plastics towards refillable packaging. ________ sustainable habits has incentivised supermarkets to redesign aisles.", "o": ["This shift towards", "This shift into", "This shifting of", "These shift towards"], "g": "shift towards → this shift towards + NP", "x": "'This shift towards' anchors the new sentence directly in the reader's known context before introducing the new result."},
+      {"c": 1, "d": "easy", "k": "context", "t": "GT Letter", "pack": "register-and-l1", "reg": "GT Letter", "l": "On top of that", "q": "[Informal GT Letter to a close friend] Thanks again for letting me stay at your flat last weekend! ________, your mum's pasta was the best meal I've had all year.", "o": ["On top of that", "Furthermore", "Moreover", "Henceforth"], "g": "Informal Letter: use natural conversational linkers (Also, Plus, On top of that)", "x": "Using 'Furthermore' or 'Moreover' in a letter to a friend creates a Band 6 register clash. 'On top of that' keeps the tone warm and natural."},
+      {"c": 2, "d": "default", "k": "context", "t": "GT Letter", "pack": "register-and-l1", "reg": "GT Letter", "l": "In addition", "q": "[Formal GT Complaint Letter to a hotel manager] The air conditioning in Room 412 failed on both nights. ________, the reception desk was unable to provide an alternative room.", "o": ["In addition", "Plus", "Anyway", "Mind you"], "g": "Formal Letter: clean formal linkers (In addition, Consequently, However)", "x": "In a formal complaint letter to a manager, 'In addition' maintains professional register, whereas 'Plus' and 'Anyway' are too casual."},
+      {"c": 2, "d": "default", "k": "context", "t": "GT Letter", "pack": "register-and-l1", "reg": "GT Letter", "l": "Anyway", "q": "[Informal GT Letter to a friend] Sorry for rambling about my new job! ________, let me know which weekend in July suits you for a visit.", "o": ["Anyway", "Consequently", "Nevertheless", "Notwithstanding"], "g": "Anyway — natural informal transition back to the main purpose of a friendly letter", "x": "'Anyway' is the exact idiomatic marker native speakers use to pivot warmly in an informal letter."},
+      {"c": 3, "d": "default", "k": "context", "t": "GT Letter", "pack": "register-and-l1", "reg": "GT Letter", "l": "Therefore", "q": "[Formal GT Letter to a landlord] The kitchen ceiling has leaked twice despite last month's temporary patch. ________, I would appreciate it if a qualified roofer could inspect the property this week.", "o": ["Therefore", "So yeah", "At the end of the day", "Mind you"], "g": "Formal Letter: link evidence to requested action with 'Therefore,' or 'Consequently,'", "x": "'Therefore,' bridges the documented problem to the polite formal request with appropriate distance and clarity."},
+      {"c": 2, "d": "easy", "k": "context", "t": "Speaking", "pack": "register-and-l1", "reg": "Speaking", "l": "Having said that", "q": "[IELTS Speaking Part 3] I definitely think working from home saves a lot of commuting stress. ________, it can get pretty lonely if you live by yourself.", "o": ["Having said that", "Notwithstanding this", "Conversely, moreover", "Albeit"], "g": "Speaking: natural spoken concession ('Having said that', 'Mind you', 'That said')", "x": "Spoken IELTS rewards idiomatic discourse markers like 'Having said that' rather than stiff essay linkers like 'Notwithstanding this'."},
+      {"c": 3, "d": "default", "k": "context", "t": "Speaking", "pack": "register-and-l1", "reg": "Speaking", "l": "To be fair", "q": "[IELTS Speaking Part 3] Ticket prices for live concerts have become ridiculously high. ________, touring costs for bands have gone up hugely too.", "o": ["To be fair", "Furthermore", "In conclusion", "Thus"], "g": "To be fair / Mind you — natural spoken balance in Speaking Part 3", "x": "'To be fair' introduces a balanced counter-point effortlessly in speech, avoiding mechanical 'On the other hand' repetition."},
+      {"c": 4, "d": "default", "k": "context", "t": "Speaking", "pack": "register-and-l1", "reg": "Speaking", "l": "What's more", "q": "[IELTS Speaking Part 2] Learning to cook saved me a fortune at university. ________, it turned out to be a brilliant way to unwind after exams.", "o": ["What's more", "Hence", "Thereby", "Inasmuch as"], "g": "What's more / On top of that — natural spoken addition", "x": "'What's more' sounds authentic and fluent in Speaking Part 2, whereas 'Hence' or 'Inasmuch as' sound overly bookish."},
+      {"c": 1, "d": "easy", "k": "context", "t": "Task 1", "pack": "register-and-l1", "reg": "Academic Task 1", "l": "Overall", "q": "[Academic Task 1 Overview] ________, renewable energy sources expanded in all four countries, while coal usage declined steadily.", "o": ["Overall", "In conclusion", "To sum up", "Personally"], "g": "Overall, ... — mandatory signal for a Task 1 Overview paragraph", "x": "Task 1 reports have an Overview ('Overall,'), NOT an essay conclusion ('In conclusion,' / 'To sum up,')."},
+      {"c": 4, "d": "hard", "k": "context", "t": "Task 1", "pack": "register-and-l1", "reg": "Academic Task 1", "l": "by contrast", "q": "[Academic Task 1] Spending on rail infrastructure doubled between 2010 and 2020. Road budgets, ________, remained virtually flat.", "o": ["by contrast", "on the other hand", "in spite of", "besides"], "g": "Subject, by contrast, + Verb — crisp quantitative contrast in Task 1", "x": "'By contrast' compares two data series cleanly; 'on the other hand' is better suited to contrasting opinions in Task 2."},
+      {"c": 1, "d": "easy", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "it / its (Inanimate Reference)", "q": "[Turkish L1 Trap] The city launched a new metro line in 2019, and ________ quickly cut peak-hour traffic by nearly a quarter.", "o": ["it", "he", "she", "they"], "g": "Turkish 'o' covers he/she/it — always use 'it/its' for cities, graphs, policies, and objects", "x": "Because Turkish uses gender-neutral 'o' for people and things alike, Turkish learners sometimes slip into 'he/she' for inanimate nouns like a metro line or graph."},
+      {"c": 1, "d": "easy", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "It is important (No Dropped Subject)", "q": "[Turkish L1 Trap] Urban air quality is deteriorating rapidly. ________ essential for councils to expand zero-emission bus fleets.", "o": ["It is", "Is", "There is", "That"], "g": "English is NOT pro-drop: always include dummy subject 'It' before 'is + adj'", "x": "Turkish drops subject pronouns ('Önemlidir'), leading to 'Is essential...'. English always requires the explicit subject 'It is'."},
+      {"c": 2, "d": "default", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "Second-mention 'the'", "q": "[Turkish L1 Trap] Researchers tested a new vaccine on 4,000 volunteers. Results showed that ________ reduced hospital admissions by 82%.", "o": ["the vaccine", "vaccine", "a vaccine", "this vaccines"], "g": "Turkish has no definite article 'the' — always add 'the' on second mention", "x": "Since Turkish marks definiteness via case endings rather than 'the', omitting 'the' before a repeated noun ('vaccine') is one of the most frequent L1 cohesion slips."},
+      {"c": 2, "d": "default", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "Although (No 'but')", "q": "[Turkish L1 Trap] Although university tuition has risen steadily, ________ enrolment rates continue to reach record highs.", "o": ["[nothing — leave blank]", "but", "yet", "however"], "g": "Although + Clause 1, Clause 2 — NEVER add 'but' after 'Although'", "x": "In Turkish, '...-e rağmen ... ama' can feel natural, causing 'Although ..., but ...' in English. One subordinator ('Although') already links both clauses."},
+      {"c": 3, "d": "default", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "Despite (No 'of')", "q": "[Turkish L1 Trap] ________ strict speed limits, traffic fatalities on rural highways fell by only 4% last year.", "o": ["Despite", "Despite of", "In despite of", "Although of"], "g": "Despite + NP (NEVER 'despite of') OR In spite of + NP", "x": "Blending 'despite' and 'in spite of' into 'despite of' is a classic exam slip. Use either 'Despite + NP' or 'In spite of + NP'."},
+      {"c": 3, "d": "hard", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "Because of + NP", "q": "[Turkish L1 Trap] ________ the rapid expansion of budget airlines, short-haul rail travel has lost market share.", "o": ["Because of", "Because", "Since", "As"], "g": "Because of + Noun Phrase (vs. Because/Since/As + Subject + Verb)", "x": "'The rapid expansion of budget airlines' has no finite verb — it is a noun phrase, so it requires the preposition 'Because of'."},
+      {"c": 4, "d": "hard", "k": "context", "t": "Task 1", "pack": "register-and-l1", "reg": "Academic Task 1", "l": "its (Graph/Chart Reference)", "q": "[Turkish L1 Trap] The chart illustrates UK steel production and compares ________ output with that of Germany between 1980 and 2010.", "o": ["its", "their", "his", "it's"], "g": "its (possessive for singular inanimate noun) — no apostrophe!", "x": "'UK steel production' is singular and inanimate ('its'), and possessive 'its' never takes an apostrophe ('it's' = 'it is')."},
+      {"c": 5, "d": "hard", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "There are (Not 'Have')", "q": "[Turkish L1 Trap] ________ compelling reasons to subsidise preventive healthcare rather than funding only emergency treatment.", "o": ["There are", "Have", "It has", "They are"], "g": "There is / There are — never translate 'var' as 'Have' or 'It has'", "x": "English uses existential 'There are + plural NP' to introduce new reasons into a paragraph."},
+      {"c": 1, "d": "easy", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "In my view (Not 'According to me')", "q": "[Turkish L1 Trap] ________, primary schools should prioritise financial literacy alongside traditional mathematics.", "o": ["In my view", "According to me", "By me", "For my opinion"], "g": "Use 'In my view / In my opinion' — NEVER 'According to me'", "x": "Turkish 'Bana göre' translates literally as 'According to me', which is unidiomatic in English. Use 'According to' only for external sources (e.g., 'According to UNICEF')."},
+      {"c": 1, "d": "easy", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "discuss + NP (No 'about')", "q": "[Turkish L1 Trap] This essay will ________ the main causes of youth unemployment and propose two practical remedies.", "o": ["discuss", "discuss about", "mention about", "emphasise on"], "g": "discuss / mention / emphasise + Direct Object (NO preposition)", "x": "Turkish '... hakkında tartışmak' tempts learners to write 'discuss about'. In English, 'discuss' takes a direct noun phrase with no 'about'."},
+      {"c": 2, "d": "default", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "depends on (Not 'depends to')", "q": "[Turkish L1 Trap] Whether remote working boosts productivity ________ the quality of a team's communication tools.", "o": ["depends on", "depends to", "depends from", "depends at"], "g": "depend on + NP (and noun: dependence on + NP)", "x": "Turkish '-e bağlı olmak' often causes 'depends to'. Both the verb 'depend' and the noun 'dependence' strictly take 'on'."},
+      {"c": 2, "d": "default", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "responsible for (Not 'from')", "q": "[Turkish L1 Trap] Local councils, rather than private developers, should be ________ maintaining urban green spaces.", "o": ["responsible for", "responsible from", "responsible of", "responsible about"], "g": "be responsible for + NP / V-ing", "x": "Turkish '-den sorumlu' leads to 'responsible from'. Always pair 'responsible' with 'for'."},
+      {"c": 2, "d": "default", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "benefit from (Not 'benefit of')", "q": "[Turkish L1 Trap] Small coastal towns would ________ improved ferry links that attract year-round domestic tourism.", "o": ["benefit from", "benefit of", "benefit to", "benefit with"], "g": "Verb: benefit from + NP (vs. Noun: the benefit of + NP)", "x": "Notice the part-of-speech shift: the noun takes 'the benefit of', whereas the verb 'benefit' takes 'from'."},
+      {"c": 3, "d": "default", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "consists of (Not 'consists from')", "q": "[Turkish L1 Trap] The recycling process ________ four main stages: sorting, shredding, washing, and remoulding.", "o": ["consists of", "consists from", "is consisted of", "consists by"], "g": "consist of + NP (active voice only — NEVER 'is consisted of' or 'consists from')", "x": "Turkish '-den oluşmak' causes both 'consists from' and passive 'is consisted of'. Use active 'consists of'."},
+      {"c": 3, "d": "default", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "However (Not 'On the other hand' alone)", "q": "[Turkish L1 Trap] A student writes a single paragraph praising solar power, then starts the next sentence with a contrast about high battery costs. Which linker is safer without a prior 'On the one hand'?", "o": ["However,", "On the other hand, on the other hand,", "By the way,", "Besides,"], "g": "Use 'However,' or 'Yet' for a simple contrast; reserve 'On the other hand' for balanced two-sided comparisons", "x": "Overusing 'On the other hand' for every contrast — or using 'By the way' in an academic essay — signals Band 6 mechanical cohesion."},
+      {"c": 3, "d": "hard", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "suggest + V-ing / that-clause", "q": "[Turkish L1 Trap] Urban planners ________ expanding bus-only corridors before building costly new ring roads.", "o": ["suggest", "suggest to", "recommend to", "advise that to"], "g": "suggest / recommend + V-ing OR + that + S + (should) + V (NEVER 'suggest someone to V')", "x": "In English, 'suggest' and 'recommend' never take an infinitive object ('suggest to expand'). Use 'suggest expanding' or 'suggest that cities expand'."},
+      {"c": 4, "d": "hard", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "make progress / do research", "q": "[Turkish L1 Trap] Universities must ________ thorough longitudinal research before adopting AI grading across all faculties.", "o": ["conduct", "make", "do a", "take"], "g": "conduct / carry out / do research (NEVER 'make research')", "x": "Turkish 'araştırma yapmak' maps 'yapmak' to 'make'. Academic English strictly collocates 'research' with 'conduct', 'carry out', or 'do'."},
+      {"c": 4, "d": "hard", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "as a consequence of + NP", "q": "[Turkish L1 Trap] ________ prolonged underinvestment in vocational training, many factories face acute technician shortages.", "o": ["As a consequence of", "As a consequence", "Consequently of", "Because"], "g": "As a consequence of + NP (vs. Consequently, + Clause)", "x": "'Prolonged underinvestment in vocational training' is a noun phrase, so it needs 'As a consequence of' (or 'Due to'), not a clause linker."},
+      {"c": 5, "d": "hard", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "In contrast to + NP", "q": "[Turkish L1 Trap] ________ traditional lecture halls, flipped classrooms require students to review core concepts before attending.", "o": ["In contrast to", "In contrast", "By the way of", "Contrary"], "g": "In contrast to / Unlike + NP, + Clause", "x": "Before a noun phrase ('traditional lecture halls'), you need the preposition 'to' ('In contrast to'), never bare 'In contrast'."},
+      {"c": 5, "d": "hard", "k": "context", "t": "Task 2", "pack": "register-and-l1", "reg": "Academic Task 2", "l": "Not only + Aux + S + V", "q": "[Turkish L1 Trap] Not only ________ urban temperatures, but urban tree canopies also filter harmful particulates.", "o": ["do they lower", "they lower", "they do lower", "lowering"], "g": "Not only + Auxiliary + Subject + Base Verb, but ... also ...", "x": "Starting a sentence with negative/restrictive 'Not only' requires subject–auxiliary inversion ('do they lower'), a hallmark of Band 8–9 grammar."},
+      {"c": 1, "d": "easy", "k": "context", "t": "GT Letter", "pack": "register-and-l1", "reg": "GT Letter", "l": "Also", "q": "[Informal GT Letter to a friend] I'm bringing my camera so we can take plenty of photos at the coast. ________, let me know if you want me to pick up anything from the bakery on the way.", "o": ["Also", "Moreover", "Consequently", "Hereby"], "g": "Informal Letter: natural everyday connectors (Also, Plus, By the way)", "x": "'Also' feels warm and effortless in a letter to a friend, whereas 'Moreover' or 'Hereby' sounds stiff and unnatural."},
+      {"c": 1, "d": "easy", "k": "context", "t": "GT Letter", "pack": "register-and-l1", "reg": "GT Letter", "l": "By the way", "q": "[Informal GT Letter to a friend] We're planning to meet outside the cinema at 7:30. ________, did you end up booking those train tickets for August?", "o": ["By the way", "Furthermore", "Nevertheless", "Thus"], "g": "By the way — ideal for a casual side-question in an informal GT Letter (NEVER in Task 2 essays)", "x": "'By the way' is a classic Band 8 marker in informal letters, even though it should never appear in an Academic Task 2 essay."},
+      {"c": 2, "d": "default", "k": "context", "t": "GT Letter", "pack": "register-and-l1", "reg": "GT Letter", "l": "However (Semi-Formal)", "q": "[Semi-Formal GT Letter to a neighbour] I am glad your kitchen renovation is going smoothly. ________, the builders' van has been blocking my driveway every morning this week.", "o": ["However", "Notwithstanding this", "Mind you", "So yeah"], "g": "Semi-Formal Letter: polite, clear contrast ('However,' / 'Unfortunately,')", "x": "Writing to a neighbour calls for polite semi-formal balance: 'However,' is courteous and firm without sounding legalistic ('Notwithstanding this') or overly casual."},
+      {"c": 2, "d": "default", "k": "context", "t": "GT Letter", "pack": "register-and-l1", "reg": "GT Letter", "l": "As a result (Semi-Formal)", "q": "[Semi-Formal GT Letter to a colleague] Our courier delivered the conference brochures two days late. ________, we will need to assemble the welcome packs first thing tomorrow morning.", "o": ["As a result", "Henceforth", "Anyway", "To be fair"], "g": "Semi-Formal Letter: 'As a result,' or 'So,' links workplace cause and effect cleanly", "x": "'As a result,' maintains crisp professional warmth with a colleague without sounding archaic ('Henceforth')."},
+      {"c": 3, "d": "default", "k": "context", "t": "GT Letter", "pack": "register-and-l1", "reg": "GT Letter", "l": "Furthermore (Formal Application)", "q": "[Formal GT Application Letter] I have managed a team of twelve customer-service advisers for four years. ________, I hold a postgraduate diploma in operations management.", "o": ["Furthermore", "On top of that", "Plus", "Anyway"], "g": "Formal Application Letter: 'Furthermore,' or 'In addition,' adds a second credential", "x": "In a formal job application addressed to 'Dear Sir or Madam', 'Furthermore,' matches the elevated formal register."},
+      {"c": 3, "d": "hard", "k": "context", "t": "GT Letter", "pack": "register-and-l1", "reg": "GT Letter", "l": "Should you require", "q": "[Formal GT Letter to a bank manager] ________ any further documentation regarding my mortgage application, please do not hesitate to contact me.", "o": ["Should you require", "If you will require", "In case you required", "When you requiring"], "g": "Should you require + NP, ... — Band 8–9 formal conditional closing", "x": "Inverted 'Should you require' is concise, polite, and authentically formal for official GT correspondence."},
+      {"c": 4, "d": "hard", "k": "context", "t": "GT Letter", "pack": "register-and-l1", "reg": "GT Letter", "l": "Consequently (Formal Complaint)", "q": "[Formal GT Complaint Letter] The replacement laptop arrived with a cracked screen and a faulty charger. ________, I am requesting a full refund under your thirty-day warranty.", "o": ["Consequently", "At the end of the day", "Mind you", "By the way"], "g": "Formal Complaint: 'Consequently,' / 'Accordingly,' connects the defect to your remedy", "x": "'Consequently,' signals a logical, calm, formal demand for a refund."},
+      {"c": 4, "d": "default", "k": "context", "t": "GT Letter", "pack": "register-and-l1", "reg": "GT Letter", "l": "That said (Semi-Formal)", "q": "[Semi-Formal GT Letter to a local gym manager] The newly refurbished swimming pool and sauna are spotless. ________, the locker room showers still lack hot water after 7 p.m.", "o": ["That said", "Albeit", "Hence", "Whereby"], "g": "That said, ... — polite, constructive semi-formal pivot from praise to feedback", "x": "'That said,' keeps the tone appreciative yet constructive when giving feedback to a local manager."},
+      {"c": 1, "d": "easy", "k": "context", "t": "Speaking", "pack": "register-and-l1", "reg": "Speaking", "l": "To be honest", "q": "[IELTS Speaking Part 1] Do you enjoy cooking at home? — ________, I used to order takeaway every night, but I've really got into making pasta lately.", "o": ["To be honest", "In conclusion", "Furthermore", "Notwithstanding"], "g": "Speaking Part 1: natural candid openers ('To be honest', 'Actually', 'To tell you the truth')", "x": "'To be honest' sounds genuinely conversational and earns Fluency & Coherence credit without sounding rehearsed."},
+      {"c": 2, "d": "easy", "k": "context", "t": "Speaking", "pack": "register-and-l1", "reg": "Speaking", "l": "Mind you", "q": "[IELTS Speaking Part 2] Living in the city centre is super convenient for cafés and galleries. ________, the rent is eye-watering compared with the suburbs.", "o": ["Mind you", "Henceforth", "Moreover", "Consequently"], "g": "Mind you, ... — authentic British English spoken concession", "x": "'Mind you,' adds a quick, natural qualification mid-turn—ideal for Band 8–9 Speaking."},
+      {"c": 2, "d": "default", "k": "context", "t": "Speaking", "pack": "register-and-l1", "reg": "Speaking", "l": "Speaking of which", "q": "[IELTS Speaking Part 2] My grandfather taught me how to repair old bicycles in his shed. ________, I actually still ride the green road bike we rebuilt together!", "o": ["Speaking of which", "In light of this", "Accordingly", "Thereby"], "g": "Speaking of which, ... — natural spoken bridge to a related anecdote", "x": "'Speaking of which' creates seamless conversational cohesion instead of choppy 'Also, ...' jumps."},
+      {"c": 3, "d": "default", "k": "context", "t": "Speaking", "pack": "register-and-l1", "reg": "Speaking", "l": "As far as I'm concerned", "q": "[IELTS Speaking Part 3] ________, museums should stay free for under-eighteens so every child gets the chance to visit.", "o": ["As far as I'm concerned", "According to me", "In the first place", "Hereby"], "g": "As far as I'm concerned, ... — natural spoken opinion framing (never 'According to me')", "x": "'As far as I'm concerned' frames a clear Part 3 stance naturally and idiomatically."},
+      {"c": 3, "d": "default", "k": "context", "t": "Speaking", "pack": "register-and-l1", "reg": "Speaking", "l": "At the end of the day", "q": "[IELTS Speaking Part 3] Online courses are flexible and affordable, sure. ________, though, most people still learn faster when they can talk to a teacher face to face.", "o": ["At the end of the day", "In conclusion", "To summarise", "Thus"], "g": "At the end of the day, ... — natural spoken bottom-line summary (replace essay 'In conclusion')", "x": "Saying 'In conclusion' in Speaking Part 3 sounds like a memorised essay. 'At the end of the day' sounds completely natural."},
+      {"c": 4, "d": "hard", "k": "context", "t": "Speaking", "pack": "register-and-l1", "reg": "Speaking", "l": "That being said", "q": "[IELTS Speaking Part 3] AI tools can speed up routine admin work dramatically. ________, I don't think they can replace the empathy of a human teacher or nurse.", "o": ["That being said", "Albeit", "Whereby", "Inasmuch as"], "g": "That being said, ... — polished Band 8–9 spoken concession for abstract Part 3 topics", "x": "'That being said' balances abstract Part 3 arguments smoothly without sounding overly written."},
+      {"c": 5, "d": "hard", "k": "context", "t": "Speaking", "pack": "register-and-l1", "reg": "Speaking", "l": "Come to think of it", "q": "[IELTS Speaking Part 3] I suppose smartphones have made us less patient. ________, even I get annoyed if a webpage takes more than three seconds to load!", "o": ["Come to think of it", "Consequently", "Furthermore", "Notwithstanding"], "g": "Come to think of it, ... — authentic real-time spoken self-reflection", "x": "Examiners reward markers like 'Come to think of it' because they show genuine, unscripted Band 9 spoken coherence."},
+      {"c": 5, "d": "hard", "k": "context", "t": "Task 1", "pack": "register-and-l1", "reg": "Academic Task 1", "l": "whereas (Task 1 Pairing)", "q": "[Academic Task 1] Household electricity use peaked in winter in Norway, ________ it reached its highest level in July in Spain.", "o": ["whereas", "however", "despite", "therefore"], "g": "Clause 1, whereas Clause 2 — joins two contrasting data series in one crisp sentence", "x": "'Whereas' subordinates the second clause smoothly with a single comma; 'however' would create a comma splice."}
+    ];
+    BEYOND.forEach((q, idx) => { q.id = 1001 + idx; q.funcCat = 0; });
+
+    // Checkpoint challenges at chapter gates: sentence surgery, typed answers and a four-pass paragraph repair.
+    const CHECKPOINTS = [
+      {"id": "boss-c1-surg", "c": 1, "kind": "surgery", "t": "Task 2", "l": "Although (No 'but')", "title": "Gatekeeper Boss • Chapter I: Sentence Surgery", "instruction": "Click the faulty segment in this Band 6 sentence, then pick the Band 8+ surgical fix:", "segments": ["Although", "public libraries receive modest funding,", "but", "they remain vital community hubs."], "errorIdx": 2, "fixes": [{"text": "[Delete 'but' completely]", "correct": true}, {"text": "however", "correct": false}, {"text": "yet also", "correct": false}, {"text": "so", "correct": false}], "g": "Although + Clause 1, Clause 2 (never double-mark contrast with 'but')", "x": "Removing 'but' fixes the classic double-conjunction error while keeping the sentence clean and grammatical."},
+      {"id": "boss-c2-surg", "c": 2, "kind": "surgery", "t": "Task 2", "l": "this drawback", "title": "Gatekeeper Boss • Chapter II: Finger Test Surgery", "instruction": "Click the vague pointing word that fails the Finger Test, then pick the precise summary noun:", "segments": ["Remote work saves commuting time, yet it often isolates junior staff.", "Addressing", "this", "requires structured weekly mentoring."], "errorIdx": 2, "fixes": [{"text": "this drawback", "correct": true}, {"text": "these", "correct": false}, {"text": "it", "correct": false}, {"text": "that ones", "correct": false}], "g": "Replace bare 'this' with 'this + evaluative summary noun'", "x": "Bare 'this' could point to commuting time or remote work; 'this drawback' locks onto 'isolates junior staff'."},
+      {"id": "boss-c3-type", "c": 3, "kind": "typein", "t": "Task 2", "l": "do so", "title": "Gatekeeper Boss • Chapter III: Active Production", "instruction": "Type the 2-word formal verb substitute that avoids repeating 'reduce plastic waste':", "q": "Supermarkets frequently promise to reduce plastic waste, yet few manage to ________ without raising prices.", "accepted": ["do so"], "hint": "2 words — formal verb substitute", "g": "to do so — replaces a previously mentioned verb phrase", "x": "Active production locks in 'do so' so you actually use it under timed IELTS exam pressure."},
+      {"id": "boss-c4-type", "c": 4, "kind": "typein", "t": "Task 1", "l": "that of", "title": "Gatekeeper Boss • Chapter IV: Task 1 Precision Production", "instruction": "Type the 2-word comparative substitute replacing 'the average water consumption of':", "q": "Average water consumption in Spain was nearly double ________ Sweden throughout the decade.", "accepted": ["that of"], "hint": "2 words — singular comparative substitute (t___ o_)", "g": "that of + NP (singular) vs. those of + NP (plural)", "x": "'Average water consumption' is singular/uncountable, so 'that of' is the exact Band 8–9 Task 1 substitute."},
+      {"id": "boss-c4-surg", "c": 4, "kind": "surgery", "t": "Task 2", "l": "Despite + NP", "title": "Gatekeeper Boss • Chapter IV: Preposition Surgery", "instruction": "Click the ungrammatical linker segment, then apply the exact academic fix:", "segments": ["Despite of", "record investment in cycle lanes,", "commuter car usage", "barely declined."], "errorIdx": 0, "fixes": [{"text": "Despite", "correct": true}, {"text": "Although", "correct": false}, {"text": "However", "correct": false}, {"text": "In despite of", "correct": false}], "g": "Despite + NP (no 'of') OR In spite of + NP", "x": "Never write 'despite of'. Use 'Despite' directly before the noun phrase."},
+      {"id": "boss-c5-4pass", "c": 5, "kind": "fourpass", "t": "Task 2", "l": "4-Pass Cohesion Repair", "title": "Band 9 Citadel Capstone • 4-Pass Paragraph Repair", "instruction": "Repair this Band 6 paragraph in 4 Examiner Passes (Topic Sentence → Linker Delete → Pointing Word → Old-Before-New):", "paragraph": "Firstly, cities are very crowded today. Furthermore, public transport is often too slow. As a result, this makes commuters buy private cars. Moreover, private cars emit carbon dioxide.", "passes": [{"label": "Pass 1: First Sentence (Topic Claim)", "prompt": "Sentence 1 ('Firstly, cities are very crowded today.') is vague and mechanical. Choose the Band 8 topic sentence:", "options": ["Unreliable public transport is a primary driver of urban car dependence.", "Firstly, cities are very crowded and have many transport problems today.", "In addition, many people live in cities and drive cars.", "However, public transport is slow in crowded cities."], "correctIdx": 0, "exp": "A strong topic sentence states one clear controlling claim with zero 'Firstly,' clutter."}, {"label": "Pass 2: Linker Delete & Position", "prompt": "Sentence 2 starts with 'Furthermore, public transport is often too slow.' Which edit passes the Delete Test?", "options": ["When buses and trains run infrequently, commuters lose trust in the network.", "Furthermore, moreover, public transport is often too slow.", "Secondly, public transport is often too slow for workers.", "Consequently, public transport is often too slow."], "correctIdx": 0, "exp": "Deleting 'Furthermore,' and using a structural 'When...' clause removes mechanical signposting."}, {"label": "Pass 3: Pointing Word (Finger Test)", "prompt": "Sentence 3 says 'As a result, this makes commuters buy private cars.' Fix bare 'this' with a summary noun:", "options": ["This frustration pushes many commuters towards private car ownership.", "As a result, it makes commuters buy private cars.", "These makes commuters buy private cars.", "Therefore, this thing makes commuters buy private cars."], "correctIdx": 0, "exp": "'This frustration' passes the Finger Test and connects smoothly to losing trust in the network."}, {"label": "Pass 4: Sentence Start & Old-Before-New", "prompt": "Sentence 4 says 'Moreover, private cars emit carbon dioxide.' Finish with a Band 9 structural / Old-Before-New link:", "options": ["This surge in private vehicles, in turn, accelerates urban carbon emissions.", "Moreover, private cars emit carbon dioxide every day.", "In conclusion, carbon dioxide is emitted by private cars.", "Firstly, carbon dioxide increases because of cars."], "correctIdx": 0, "exp": "Nominalising 'private car ownership' into 'This surge in private vehicles' + mid-sentence ', in turn,' creates true Band 9 flow."}], "g": "4-Pass Repair: (1) Topic Claim → (2) Delete Linkers → (3) Summary Noun → (4) Old-Before-New", "x": "You just applied the exact 4-Pass Editing Method from Ch. 24.7 of A Test-Taker's Guide to the IELTS to elevate a Band 6 paragraph to Band 9 cohesion!"},
+      {"id": "boss-c1-tr-surg", "c": 1, "kind": "surgery", "t": "Task 2", "l": "It is essential (No Dropped Subject)", "title": "Gatekeeper Boss • Chapter I: Turkish L1 Pro-Drop Surgery", "instruction": "Click the missing-subject clause error, then apply the Band 8 grammatical fix:", "segments": ["Traffic congestion wastes millions of hours each year.", "Is", "essential", "for municipalities to expand tram lines."], "errorIdx": 1, "fixes": [{"text": "It is", "correct": true}, {"text": "There is", "correct": false}, {"text": "This are", "correct": false}, {"text": "Have", "correct": false}], "g": "Always supply dummy subject 'It' before 'is + adjective + for/to'", "x": "Turkish omits subject pronouns ('Gereklidir'), but English clauses always require an explicit subject ('It is essential')."},
+      {"id": "boss-c1-type", "c": 1, "kind": "typein", "t": "Task 2", "l": "this trend", "title": "Gatekeeper Boss • Chapter I: Summary Noun Production", "instruction": "Type the 2-word summary noun phrase ('this + noun') that encapsulates 'more young adults renting rather than buying':", "q": "More young adults are choosing to rent rather than buy property. ________ is reshaping city housing markets.", "accepted": ["this trend", "this shift", "this pattern", "this development"], "hint": "2 words — 'this' + a summary noun (e.g., this t____ / this s____)", "g": "This + summary noun (trend/shift/pattern/development)", "x": "Replacing vague bare 'This' with 'This trend' or 'This shift' immediately upgrades Band 6 cohesion to Band 7–8."},
+      {"id": "boss-c2-type", "c": 2, "kind": "typein", "t": "Task 2", "l": "this reduction in", "title": "Gatekeeper Boss • Chapter II: Nominalisation Production", "instruction": "Type the 3-word Old-Before-New noun phrase turning 'reduced packaging waste' into a subject ('this + noun + prep'):", "q": "Supermarkets reduced plastic packaging waste by 30% last year. ________ waste saved councils millions.", "accepted": ["this reduction in", "this drop in", "this decrease in", "this cut in"], "hint": "3 words — 'this r________ in'", "g": "reduce (verb) → this reduction in + NP", "x": "Nominalising 'reduced' into 'This reduction in' carries the known topic cleanly into the start of Sentence 2."},
+      {"id": "boss-c2-del-surg", "c": 2, "kind": "surgery", "t": "Task 2", "l": "Mid-sentence 'however'", "title": "Gatekeeper Boss • Chapter II: Comma-Splice Surgery", "instruction": "Click the punctuation error around 'however' that creates a Band 6 comma splice, then fix it:", "segments": ["Solar panel prices fell dramatically", ", however,", "grid storage capacity remained limited."], "errorIdx": 1, "fixes": [{"text": "; however,", "correct": true}, {"text": "however", "correct": false}, {"text": ", however", "correct": false}, {"text": ", but however,", "correct": false}], "g": "Clause 1; however, Clause 2 (or full stop + However,)", "x": "'However' is a conjunctive adverb, NOT a coordinating conjunction—joining two full clauses with ', however,' is a comma splice."},
+      {"id": "boss-c3-surg", "c": 3, "kind": "surgery", "t": "Task 2", "l": "such an approach", "title": "Gatekeeper Boss • Chapter III: Reference Surgery", "instruction": "Click the faulty reference phrase, then pick the grammatically accurate academic fix:", "segments": ["Replacing final exams with continuous coursework sounds fairer, yet critics warn that", "such approach", "could inflate grading workloads."], "errorIdx": 1, "fixes": [{"text": "such an approach", "correct": true}, {"text": "so an approach", "correct": false}, {"text": "such approaches is", "correct": false}, {"text": "a such approach", "correct": false}], "g": "such + a/an + singular countable noun", "x": "Because 'approach' is singular countable, 'such' requires the indefinite article 'an' ('such an approach')."},
+      {"id": "boss-c3-type-obn", "c": 3, "kind": "typein", "t": "Task 2", "l": "dependence on", "title": "Gatekeeper Boss • Chapter III: Preposition Precision", "instruction": "Type the 2-word noun + preposition phrase turning 'depend on' into an academic subject:", "q": "Many island nations still depend heavily on imported diesel. Heavy ________ imported fuel leaves budgets exposed to price spikes.", "accepted": ["dependence on", "reliance on"], "hint": "2 words — 'd_________ on' or 'r_______ on'", "g": "depend on → dependence on / reliance on + NP", "x": "Preserving the exact preposition 'on' after nominalising 'depend' prevents a classic Band 6 slip."},
+      {"id": "boss-c4-type-those", "c": 4, "kind": "typein", "t": "Task 1", "l": "those of", "title": "Gatekeeper Boss • Chapter IV: Plural Task 1 Substitution", "instruction": "Type the 2-word plural comparative substitute replacing 'the graduation rates of':", "q": "Engineering graduation rates in South Korea consistently surpassed ________ most European nations between 2010 and 2020.", "accepted": ["those of"], "hint": "2 words — plural counterpart of 'that of'", "g": "those of + NP (plural noun comparison)", "x": "Because 'graduation rates' is plural, 'those of' is mandatory instead of 'that of'."},
+      {"id": "boss-c5-t1-4pass", "c": 5, "kind": "fourpass", "t": "Task 1", "l": "Task 1 4-Pass Report Repair", "title": "Band 9 Citadel Capstone • Task 1 Report 4-Pass Repair", "instruction": "Upgrade this Band 6 Task 1 data paragraph to Band 9 in 4 Examiner Passes:", "paragraph": "In conclusion, renewable energy went up in both countries. Firstly, in Germany wind power rose from 10% to 30%. Moreover, in Denmark wind power also rose from 20% to 48%. As a result, this shows wind was popular.", "passes": [{"label": "Pass 1: Overview Signal (Never 'In conclusion')", "prompt": "Sentence 1 opens with 'In conclusion, renewable energy went up...'. Fix the Task 1 register:", "options": ["Overall, wind energy expanded markedly in both countries over the decade.", "In conclusion, renewable energy went up a lot in both countries.", "To sum up, wind power was very good in Germany and Denmark.", "Firstly, overall renewable energy increased."], "correctIdx": 0, "exp": "Academic Task 1 uses 'Overall,' for the overview, never essay closers like 'In conclusion,'."}, {"label": "Pass 2: Delete Mechanical 'Firstly,'", "prompt": "Sentence 2 says 'Firstly, in Germany wind power rose from 10% to 30%.' Remove essay signposting:", "options": ["In Germany, wind generation tripled from 10% in 2010 to 30% by 2020.", "Firstly, in Germany wind power rose from 10% to 30%.", "To begin with, Germany's wind power went up from 10% to 30%.", "Furthermore, in Germany wind power rose from 10% to 30%."], "correctIdx": 0, "exp": "Starting cleanly with the country/time frame ('In Germany,') removes robotic 'Firstly,' signposting."}, {"label": "Pass 3: Lexical Reference ('A similar pattern')", "prompt": "Sentence 3 repeats 'Moreover, in Denmark wind power also rose...'. Replace with natural Task 1 cohesion:", "options": ["A similar upward pattern emerged in Denmark, where the figure climbed from 20% to 48%.", "Moreover, in Denmark wind power also rose from 20% to 48%.", "Secondly, Denmark had the same thing from 20% to 48%.", "Consequently, Denmark rose from 20% to 48%."], "correctIdx": 0, "exp": "'A similar upward pattern emerged' + 'the figure' creates seamless Band 8–9 Task 1 reference."}, {"label": "Pass 4: Objective Data Synthesis (Delete Opinion)", "prompt": "Sentence 4 says 'As a result, this shows wind was popular.' Replace opinion & bare 'this' with objective comparison:", "options": ["By the end of the period, Denmark's share exceeded that of Germany by 18 percentage points.", "As a result, this proves people liked wind power.", "Therefore, it was very popular in both nations.", "In my opinion, Denmark did better than Germany."], "correctIdx": 0, "exp": "Task 1 stays strictly objective and uses 'that of' for crisp Band 9 comparative cohesion!"}], "g": "Task 1 4-Pass: (1) 'Overall,' → (2) Delete 'Firstly,' → (3) 'A similar pattern / this figure' → (4) 'that of' synthesis", "x": "Flawless Band 9 Academic Task 1 cohesion—zero essay clichés, zero bare 'this', and clean comparative reference!"},
+      {"id": "boss-c5-type-latter", "c": 5, "kind": "typein", "t": "Task 2", "l": "the latter", "title": "Gatekeeper Boss • Chapter V: Precision Reference Production", "instruction": "Type the 2-word formal reference phrase pointing specifically to the second option ('public transport investment'):", "q": "Policymakers can either widen urban motorways or invest in rapid transit; evidence from Vienna suggests that ________ reduces congestion far more sustainably.", "accepted": ["the latter"], "hint": "2 words — opposite of 'the former' (double 't'!)", "g": "the latter — refers unambiguously to the second of two named options", "x": "Including 'the' and spelling 'latter' with double 't' locks in Band 9 reference precision."}
+    ];
+
+    const QUESTION_BY_ID = new Map([...QUESTIONS, ...BEYOND].map(q => [q.id, q]));
+    function questionTopic(q) { return q.pack ? PACK_LABELS[q.pack] : (FUNC_LABELS[q.funcCat] || 'Academic Cohesion'); }
 
     // ==================== SAFE STORAGE HELPERS ====================
     const SAVE_KEY = 'ielts_ladder_save_v3';
     const STAR_KEY = 'ielts_tower_stars_v2';
     const PREF_KEY = 'ielts_ladder_prefs_v3';
     const CAREER_KEY = 'ielts_tower_career_v1';
+    const REVIEW_KEY = 'ielts_tower_reviews_v1';
 
     function storageGet(key) {
       try { return window.localStorage ? window.localStorage.getItem(key) : null; } catch (_) { return null; }
@@ -4870,6 +4989,7 @@
         voiceCoachMode: 'full',
         projector: false,
         focusArena: false,
+        checkpoints: true,
         theme: 'dark'
       },
       career: {
@@ -4877,8 +4997,16 @@
         fastCount: 0, shieldsSaved: 0, steals: 0, battleWins: 0,
         dailyStreak: 0, lastDailyDate: '', dailyBest: {},
         badges: [],
+        catsV: 2,
         cats: { 1: { c: 0, w: 0 }, 2: { c: 0, w: 0 }, 3: { c: 0, w: 0 }, 4: { c: 0, w: 0 }, 5: { c: 0, w: 0 } }
       },
+      reviews: {},          // spaced review: { questionId: { b: box, due: 'YYYY-MM-DD' } }
+      reviewRun: false,
+      retryQueue: [],       // second chances in this solo climb: [{ id, dueTurn }]
+      retriedIds: new Set(),
+      isRetry: false,
+      checkpoint: null,
+      checkpointsDone: [],
       lastVictorySummary: '',
       questionShownAt: 0,
       dailyRun: false,
@@ -4924,7 +5052,18 @@
           if (typeof p.voiceRate === 'number' && p.voiceRate >= 0.75 && p.voiceRate <= 1.25) state.config.voiceRate = p.voiceRate;
           if (p.voiceCoachMode === 'full' || p.voiceCoachMode === 'reading') state.config.voiceCoachMode = p.voiceCoachMode;
           if (typeof p.projector === 'boolean') state.config.projector = p.projector;
+          if (typeof p.checkpoints === 'boolean') state.config.checkpoints = p.checkpoints;
           if (p.theme === 'light' || p.theme === 'dark') state.config.theme = p.theme;
+        } catch (_) {}
+      }
+      const rawReviews = storageGet(REVIEW_KEY);
+      if (rawReviews) {
+        try {
+          const r = JSON.parse(rawReviews);
+          Object.keys(r || {}).forEach(id => {
+            const it = r[id];
+            if (QUESTION_BY_ID.has(Number(id)) && it && /^\d{4}-\d\d-\d\d$/.test(it.due)) state.reviews[id] = { b: Math.max(0, Math.min(4, Number(it.b) || 0)), due: it.due };
+          });
         } catch (_) {}
       }
       const rawCareer = storageGet(CAREER_KEY);
@@ -4944,7 +5083,8 @@
             state.career.lastDailyDate = typeof c.lastDailyDate === 'string' ? c.lastDailyDate : '';
             state.career.dailyBest = (c.dailyBest && typeof c.dailyBest === 'object') ? c.dailyBest : {};
             state.career.badges = Array.isArray(c.badges) ? c.badges.map(String) : [];
-            if (c.cats && typeof c.cats === 'object') {
+            // Until 23.12.2026 skills were counted by chapter number, not by function: those counts are dropped once.
+            if (c.catsV === 2 && c.cats && typeof c.cats === 'object') {
               for (let k = 1; k <= 5; k++) {
                 if (c.cats[k]) {
                   state.career.cats[k] = { c: Number(c.cats[k].c) || 0, w: Number(c.cats[k].w) || 0 };
@@ -5017,6 +5157,7 @@
               ? 'Climbing through Band 7.0–7.5 Spire'
               : 'Band 6.0 Foundation → Band 9.0 Citadel';
       }
+      renderReviewButton();
       const dailyPill = document.getElementById('daily-status-pill');
       if (dailyPill && typeof todayDateKey === 'function') {
         const key = todayDateKey();
@@ -5118,18 +5259,93 @@
       return picked;
     }
 
-    function startDailyChallenge() {
-      state.dailyRun = true;
+    // ==================== SPACED REVIEW (1, 3, 7, 14, 30 DAYS) ====================
+    const REVIEW_DAYS = [1, 3, 7, 14, 30];
+    const REVIEW_SESSION_MAX = 10;
+
+    function dateKeyAfter(days) {
+      const d = new Date();
+      d.setHours(12, 0, 0, 0);
+      d.setDate(d.getDate() + days);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function dueReviewIds() {
+      const today = todayDateKey();
+      return Object.keys(state.reviews).filter(id => state.reviews[id].due <= today)
+        .sort((a, b) => state.reviews[a].due.localeCompare(state.reviews[b].due) || Number(a) - Number(b)).map(Number);
+    }
+    // A miss always comes back tomorrow. A right answer moves a due item to the next interval; after 30 days it leaves the list.
+    function recordReview(q, isCorrect) {
+      const it = state.reviews[q.id];
+      if (!isCorrect) state.reviews[q.id] = { b: 0, due: dateKeyAfter(REVIEW_DAYS[0]) };
+      else if (it && it.due <= todayDateKey()) {
+        if (it.b >= REVIEW_DAYS.length - 1) delete state.reviews[q.id];
+        else state.reviews[q.id] = { b: it.b + 1, due: dateKeyAfter(REVIEW_DAYS[it.b + 1]) };
+      } else return;
+      storageSet(REVIEW_KEY, JSON.stringify(state.reviews));
+    }
+    function renderReviewButton() {
+      const btn = document.getElementById('btn-review-due');
+      if (!btn) return;
+      const n = Math.min(REVIEW_SESSION_MAX, dueReviewIds().length);
+      const waiting = Object.keys(state.reviews).length;
+      btn.classList.toggle('hidden', waiting === 0);
+      btn.disabled = n === 0;
+      document.getElementById('review-due-text').textContent = n > 0 ? 'Review your mistakes' : 'Reviews: nothing due today';
+      document.getElementById('review-due-pill').textContent = n > 0 ? `${n} due` : `${waiting} waiting`;
+    }
+    function resetRunExtras() {
+      state.reviewRun = false;
+      state.retryQueue = [];
+      state.retriedIds = new Set();
+      state.isRetry = false;
+      state.checkpoint = null;
+      state.checkpointsDone = [];
+    }
+    function startReviewSession() {
+      const ids = dueReviewIds().slice(0, REVIEW_SESSION_MAX);
+      if (!ids.length) return;
+      startDailyChallenge(ids.map(id => QUESTION_BY_ID.get(id)));
+    }
+
+    // ==================== WHY YOUR CHOICE DOES NOT FIT ====================
+    const CHOICE_SIGNAL = { 1: 'adds a point or an example', 2: 'signals a contrast or a concession', 3: 'signals a cause, a result or a purpose', 4: 'orders or compares data and stages', 5: 'sets a condition or sums up' };
+    const NEED_SIGNAL = { 1: 'an addition or an example', 2: 'a contrast or a concession', 3: 'a cause, a result or a purpose', 4: 'a time, order or comparison link', 5: 'a condition or a summing-up link' };
+    const choiceKey = s => String(s || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z' -]/g, ' ').replace(/\s+/g, ' ').trim();
+    let choiceIndex = null;
+    function choiceInfo(text) {
+      if (!choiceIndex) {
+        choiceIndex = new Map();
+        QUESTIONS.forEach(q => { const k = choiceKey(q.o[0]); if (!choiceIndex.has(k)) choiceIndex.set(k, { c: q.funcCat, p: '' }); });
+        LEXICON.forEach(e => e.w.split(/\s*\/\s*/).forEach(w => choiceIndex.set(choiceKey(w), { c: e.c, p: e.p })));
+      }
+      return choiceIndex.get(choiceKey(text)) || null;
+    }
+    // Built from the lexicon, so it only speaks when the lexicon really knows the chosen linker.
+    function whyNotChoice(q, chosenText) {
+      if (q.pack || q.isCheckpoint) return '';
+      const picked = choiceInfo(chosenText);
+      if (!picked || !q.funcCat) return '';
+      if (picked.c !== q.funcCat) return `“${chosenText}” usually ${CHOICE_SIGNAL[picked.c]}. This sentence needs ${NEED_SIGNAL[q.funcCat]}.`;
+      return picked.p ? `“${chosenText}” belongs to the same group, so compare the pattern: ${picked.p}` : '';
+    }
+
+    function startDailyChallenge(reviewItems = null) {
+      const review = Array.isArray(reviewItems);
+      resetRunExtras();
+      state.reviewRun = review;
+      state.dailyRun = !review;
       state.focusCategory = 0;
-      state.dailyQueue = buildDailyQueue();
+      state.dailyQueue = review ? reviewItems : buildDailyQueue();
       state.config.gameMode = 'solo';
       state.config.teamCount = 1;
       state.config.totalSteps = 10;
       state.config.difficulty = 'default';
       state.config.questionMode = 'mixed';
+      state.config.useTimer = false;
       syncSetupUI();
       state.teams = [{
-        idx: 0, name: 'Daily Challenger', icon: '📅', accent: 'var(--gold)',
+        idx: 0, name: review ? 'Review' : 'Daily Challenger', icon: review ? '🔁' : '📅', accent: 'var(--gold)',
         step: 0, combo: 0, maxCombo: 0, score: 0, correct: 0, wrong: 0,
         steals: 0, skipped: 0, shield: false, shieldUsed: false, blocks: []
       }];
@@ -5141,12 +5357,13 @@
       state.battle = freshBattleState();
       playTone('chapter');
       launchActiveGameView();
-      document.getElementById('tower-subtitle').textContent = `📅 Daily Band 9 Challenge (${todayDateKey()}) • 10 Rungs`;
     }
 
     function startCategoryFocusClimb(catId) {
+      resetRunExtras();
       state.dailyRun = false;
       state.dailyQueue = [];
+      state.config.useTimer = false;
       state.focusCategory = catId;
       state.config.gameMode = 'solo';
       state.config.teamCount = 1;
@@ -5167,7 +5384,6 @@
       document.getElementById('modal-mastery').classList.add('hidden');
       playTone('correct', 2);
       launchActiveGameView();
-      document.getElementById('tower-subtitle').textContent = `🎯 Focus Drill: ${FUNC_LABELS[catId]} • 10 Rungs`;
     }
 
     function buildRadarSvg(catStats) {
@@ -5288,6 +5504,7 @@
         voiceRate: state.config.voiceRate,
         voiceCoachMode: state.config.voiceCoachMode,
         projector: state.config.projector,
+        checkpoints: state.config.checkpoints,
         theme: state.config.theme
       }));
     }
@@ -6586,7 +6803,14 @@
         mistakes: state.mistakes,
         totalTurns: state.totalTurns,
         mixToggle: state.mixToggle,
-        battle: state.battle
+        battle: state.battle,
+        dailyRun: state.dailyRun,
+        reviewRun: state.reviewRun,
+        dailyIds: state.dailyQueue.map(q => q.id),
+        focusCategory: state.focusCategory,
+        retryQueue: state.retryQueue,
+        retriedIds: Array.from(state.retriedIds),
+        checkpointsDone: state.checkpointsDone
       };
       storageSet(SAVE_KEY, JSON.stringify(payload));
     }
@@ -6632,6 +6856,14 @@
         state.mistakes = saved.mistakes || [];
         state.totalTurns = saved.totalTurns || 0;
         state.mixToggle = saved.mixToggle || 0;
+        resetRunExtras();
+        state.dailyRun = !!saved.dailyRun;
+        state.reviewRun = !!saved.reviewRun;
+        state.dailyQueue = (saved.dailyIds || []).map(id => QUESTION_BY_ID.get(id)).filter(Boolean);
+        state.focusCategory = Number(saved.focusCategory) || 0;
+        state.retryQueue = Array.isArray(saved.retryQueue) ? saved.retryQueue.filter(r => QUESTION_BY_ID.has(r.id)) : [];
+        state.retriedIds = new Set(saved.retriedIds || []);
+        state.checkpointsDone = Array.isArray(saved.checkpointsDone) ? saved.checkpointsDone : [];
         if (!saved.config.gameMode) state.config.gameMode = state.teams.length > 1 ? 'race' : 'solo';
         state.teams.forEach((t, i) => { t.idx = i; if (!Array.isArray(t.blocks)) t.blocks = []; });
         state.battle = Object.assign(freshBattleState(), saved.battle || {}, { phase: 'answer', locks: {}, results: null, winnerIdx: -1, endArmed: false });
@@ -6946,7 +7178,11 @@
 
     function launchActiveGameView() {
       const diffLabel = state.config.difficulty === 'easy' ? 'Easy (Band 5.5–6.5)' : state.config.difficulty === 'hard' ? 'Hard (Band 7.5–9.0)' : 'Default (Band 6.5–7.5)';
-      document.getElementById('tower-subtitle').textContent = `${state.config.totalSteps} Rungs • ${diffLabel}`;
+      document.getElementById('tower-subtitle').textContent = state.reviewRun
+        ? `🔁 Review • ${state.dailyQueue.length} question${state.dailyQueue.length === 1 ? '' : 's'} due`
+        : state.dailyRun ? `📅 Daily Challenge (${todayDateKey()}) • 10 Rungs`
+        : state.focusCategory ? `🎯 Focus Drill: ${FUNC_LABELS[state.focusCategory]} • 10 Rungs`
+        : `${state.config.totalSteps} Rungs • ${diffLabel}`;
       document.getElementById('step-delta-pill').classList.add('hidden');
 
       document.getElementById('view-setup').classList.add('hidden');
@@ -7010,6 +7246,7 @@
         persistStars();
       }
 
+      resetRunExtras();
       state.dailyRun = false;
       state.dailyQueue = [];
       state.focusCategory = 0;
@@ -7491,10 +7728,26 @@
     }
 
     // ==================== QUESTION SELECTION & TURN FLOW ====================
+    // Second chances belong to ordinary solo climbs: a race, a battle, the daily challenge and a review stay the same for everyone.
+    function secondChancesOn() {
+      return !isBattle() && state.teams.length === 1 && !state.dailyRun && !state.reviewRun;
+    }
+
     function pickQuestion(chapter) {
       const diff = state.config.difficulty;
 
-      if (state.dailyRun && state.dailyQueue && state.dailyQueue.length > 0) {
+      state.isRetry = false;
+      const due = state.retryQueue.findIndex(r => r.dueTurn <= state.totalTurns);
+      if (secondChancesOn() && due >= 0) {
+        const again = QUESTION_BY_ID.get(state.retryQueue.splice(due, 1)[0].id);
+        if (again) {
+          state.isRetry = true;
+          state.retriedIds.add(again.id);
+          return again;
+        }
+      }
+
+      if ((state.dailyRun || state.reviewRun) && state.dailyQueue && state.dailyQueue.length > 0) {
         const nextDaily = state.dailyQueue.find(q => !state.usedIds.has(q.id));
         if (nextDaily) {
           state.usedIds.add(nextDaily.id);
@@ -7503,7 +7756,7 @@
       }
 
       if (state.focusCategory >= 1 && state.focusCategory <= 5) {
-        const catPool = QUESTIONS.filter(q => q.c === state.focusCategory && !state.usedIds.has(q.id));
+        const catPool = QUESTIONS.filter(q => q.funcCat === state.focusCategory && !state.usedIds.has(q.id));
         if (catPool.length > 0) {
           const chosen = catPool[Math.floor(Math.random() * catPool.length)];
           state.usedIds.add(chosen.id);
@@ -7513,7 +7766,7 @@
 
       if (state.config.questionMode === 'weak') {
         const missedSet = new Set(state.mistakes.map(m => normalizeLinkerKey(m.linker || m.correct)));
-        const weakPool = QUESTIONS.filter(q =>
+        const weakPool = [...QUESTIONS, ...BEYOND].filter(q =>
           !state.usedIds.has(q.id) &&
           (isLinkerStarred(q.l) || isLinkerStarred(q.o[0]) || missedSet.has(normalizeLinkerKey(q.l)) || missedSet.has(normalizeLinkerKey(q.o[0])))
         );
@@ -7522,6 +7775,15 @@
           state.usedIds.add(chosen.id);
           return chosen;
         }
+      }
+
+      if (state.config.questionMode === 'beyond') {
+        const open = BEYOND.filter(q => !state.usedIds.has(q.id));
+        const near = open.filter(q => q.c === chapter);
+        const pool = near.length ? near : open.length ? open : BEYOND;
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        state.usedIds.add(chosen.id);
+        return chosen;
       }
 
       let targetKind = state.config.questionMode;
@@ -7855,7 +8117,7 @@
           team.shield = true;
           forgedShield = true;
         }
-        recordCareerTurn(true, team.combo, q.c);
+        if (!retry) recordCareerTurn(true, team.combo, q.funcCat);
 
         const isSummit = team.step >= state.config.totalSteps;
         let clearedChapObj = null;
@@ -7913,12 +8175,13 @@
           team.step = Math.max(0, team.step - 1);
         }
         const newChap = getChapterForStep(team.step);
-        recordCareerTurn(false, 0, q.c);
+        if (!retry) recordCareerTurn(false, 0, q.funcCat);
 
         state.mistakes.push({
           team: team.name,
           task: q.t,
-          cat: q.c,
+          cat: q.funcCat,
+          id: q.id,
           linker: q.l || correctAns,
           sentence: q.q.replace(/\[\[(.*?)\]\]/g, '[$1]'),
           chosen: chosenText,
@@ -8894,7 +9157,7 @@
     function battleAddBlock(t, q, fx) {
       t.blocks = t.blocks || [];
       if (t.step >= state.config.totalSteps) return;
-      t.blocks.push({ l: battleBlockLabel(q), c: q.c });
+      t.blocks.push({ l: battleBlockLabel(q), c: q.funcCat });
       t.step = t.blocks.length;
       fx.added.push(t.idx);
     }
@@ -9204,7 +9467,7 @@
       battleOptionRowsReveal(correctIdx, results, true);
       flashQuestionCard(good);
       const bestRoundCombo = Math.max(0, ...state.teams.map(t => t.combo || 0));
-      recordCareerTurn(good, bestRoundCombo, q.c);
+      recordCareerTurn(good, bestRoundCombo, q.funcCat);
       renderFeedbackMeta(q);
       if (q.k === 'context') document.getElementById('q-sentence').innerHTML = formatQuestionSentence(q, q.o[0]);
 
@@ -9322,6 +9585,7 @@
         step: 0, combo: 0, maxCombo: 0, score: 0, correct: 0, wrong: 0, steals: 0, skipped: 0, blocks: []
       }));
       Object.keys(battleShownScores).forEach(k => { battleShownScores[k] = 0; });
+      resetRunExtras();
       state.dailyRun = false;
       state.dailyQueue = [];
       state.focusCategory = 0;
@@ -9488,7 +9752,8 @@
     document.getElementById('btn-hero-launch').addEventListener('click', () => {
       document.getElementById('btn-start-game').click();
     });
-    document.getElementById('btn-daily-challenge').addEventListener('click', startDailyChallenge);
+    document.getElementById('btn-daily-challenge').addEventListener('click', () => startDailyChallenge());
+    document.getElementById('btn-review-due').addEventListener('click', startReviewSession);
     function openMasteryModal() {
       renderMasteryModal();
       document.getElementById('modal-mastery').classList.remove('hidden');
