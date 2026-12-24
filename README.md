@@ -19,11 +19,19 @@ itself as it opens. If the player has already touched the page, it shows "A new 
 ## Editing
 `index.html` is the source; there is no separate build. After any change to `index.html`, `run/` or `voice/`:
 
-1. Run `node build/release.mjs`. It lists every recording for offline use and gives `index.html` and `sw.js` the same new build id.
-2. Run `node build/release.mjs --check`.
+1. Run `node build/release.mjs`. It gives `index.html` and `sw.js` the same new build id and lists every file and recording in `sw.js` with its SHA-256 sum.
+2. Run `node build/release.mjs --check` and `node --test build/*.test.mjs`.
 3. Push to `main`. GitHub Pages publishes it, and players get it the next time they open the game.
 
+An installed copy refuses a file that does not match its sum. So an update made while GitHub is still publishing changes nothing:
+the player keeps the whole old version and gets the new one at a later opening. A recording replaced under the same name is
+fetched again by itself; the others stay on the device.
+
 Question ids are positions in `QUESTIONS` and are stored on players' devices, so edit questions in place: never delete or reorder them, and add new ones to `BEYOND`.
+
+## The address
+tower.burckandereli.com is the Cloudflare Worker in `edge/`, which passes the GitHub Pages copy on. Deploy it only when `edge/`
+changes, and before pushing a new `sw.js` that needs it: `npx wrangler deploy --config edge/wrangler.jsonc`
 
 ## Tower Run
 The 3D run up the outside of the tower lives in `run/` and is loaded only when a player opens it.
