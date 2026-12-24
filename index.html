@@ -612,6 +612,24 @@
       font-weight: 800;
     }
 
+    /* ==================== TOWER RUN: LOBBY CARD ==================== */
+    .run-card { position: relative; display: block; width: 100%; min-height: clamp(250px, 25vw, 320px); border: 0; border-radius: 1.25rem; overflow: hidden; text-align: left; background: #141a45; color: #fff; box-shadow: var(--shadow-card); }
+    .run-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 50%; transition: transform .6s cubic-bezier(.2,.7,.2,1); }
+    .run-card:hover img { transform: scale(1.03); }
+    .run-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,14,40,.92) 0%, rgba(10,14,40,.72) 38%, rgba(10,14,40,0) 74%); }
+    .run-card-text { position: relative; z-index: 1; display: grid; gap: .55rem; align-content: center; min-height: 250px; max-width: 30rem; padding: 1.4rem 1.5rem; }
+    .run-card-title { font-family: var(--font-display); font-weight: 800; font-size: clamp(2.3rem, 5vw, 3.2rem); line-height: 1; letter-spacing: -.01em; }
+    .run-card-lead { font-size: .98rem; line-height: 1.5; font-weight: 500; color: #e8ebf7; }
+    .run-card-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .3rem; font-size: .86rem; font-weight: 700; color: #ffd166; }
+    .run-card-go { background: #ffd166; color: #221803; font-size: 1rem; font-weight: 800; border-radius: .9rem; padding: .7rem 1.25rem; box-shadow: 0 4px 0 #b8862a; }
+    @media (max-width: 640px) {
+      .run-card, .run-card-text { min-height: 360px; }
+      .run-card-text { align-content: end; padding: 1.1rem; }
+      .run-card img { object-position: 70% 0; }
+      .run-card::after { background: linear-gradient(rgba(10,14,40,0) 22%, rgba(10,14,40,.9) 66%); }
+    }
+    @media (prefers-reduced-motion: reduce) { .run-card img { transition: none; } .run-card:hover img { transform: none; } }
+
     .preset-card {
       position: relative;
       overflow: hidden;
@@ -3696,6 +3714,16 @@
         </div>
       </div>
 
+      <!-- Tower Run: the 3D runner. Its files are in run/ and load only when it is opened. -->
+      <button id="btn-tower-run" type="button" class="run-card">
+        <img src="run/cover.jpg" alt="" width="1200" height="600" decoding="async" />
+        <span class="run-card-text">
+          <span class="run-card-title">Tower Run</span>
+          <span class="run-card-lead">Run up the tower in 3D. Read the sentence, choose the gate with the right linker, and the missing stairs build themselves.</span>
+          <span class="run-card-row"><span class="run-card-go">Start running</span><span id="run-card-best"></span></span>
+        </span>
+      </button>
+
       <!-- ACT II: Full-Width Expedition Showcase Gallery -->
       <div class="space-y-3">
         <div class="atelier-section-head">
@@ -6453,7 +6481,7 @@
         if (document.hidden || prefersReducedMotion()) { raf = null; return; }
         const dt = lastTs ? Math.min(50, ts - lastTs) : 16;
         lastTs = ts;
-        draw(ts, dt);
+        if (!document.body.classList.contains('run-open')) draw(ts, dt); // Tower Run has its own sky
         raf = requestAnimationFrame(loop);
       }
 
@@ -10112,6 +10140,66 @@
       }
     });
 
+    // ==================== TOWER RUN: WHAT THE 3D RUNNER BORROWS FROM THIS GAME ====================
+    // run/run.js gets the questions, voice, sounds, review list and career record only through this object.
+    const RUN_SAVE_KEY = 'ielts_tower_run_v1';
+    window.towerHost = {
+      chapters: CHAPTERS, config: state.config, esc: escapeHtml,
+      items: () => [...QUESTIONS, ...BEYOND],
+      topic: questionTopic,
+      sentence: (q, filled) => formatQuestionSentence(q, filled),
+      spoken: spokenSentence,
+      label: cleanSpeechLabel,
+      whyNot: whyNotChoice,
+      sameFunction: (q, option) => { const info = choiceInfo(option); return !!info && info.c === q.funcCat; },
+      due: dueReviewIds,
+      load: storageGet, save: storageSet,
+      tone: playTone, audio: getAudioCtx,
+      speak: (text, force = false) => speakText(text, { kind: 'coach', force }), hush: stopSpeech,
+      badges: () => ACHIEVEMENTS.filter(a => (state.career.badges || []).includes(a.id)).map(a => a.name),
+      starred: q => isLinkerStarred(q.l || q.o[0]),
+      star: q => { const on = toggleStarLinker(q.l || q.o[0]); updateStarBadges(); return on; },
+      toggle: key => {
+        state.config[key] = !state.config[key];
+        if (key === 'voice' && !state.config.voice) stopSpeech();
+        applyVisualModes();
+        return state.config[key];
+      },
+      // A second chance does not count again in the career record. A new sentence for the same linker still goes into the review list.
+      record: (q, ok, streak, second, chosen) => {
+        if (second !== 'same') recordReview(q, ok);
+        if (!second) recordCareerTurn(ok, streak, q.funcCat);
+        if (!ok) state.mistakes.push({ team: 'Climber', task: q.t, cat: q.funcCat, id: q.id, linker: q.l || q.o[0], sentence: q.q, chosen, correct: q.o[0], rule: q.g, exp: q.x });
+      },
+      summit: flawless => { state.career.summits += 1; saveCareer(); evaluateAchievements({ flawlessSummit: flawless }); },
+      closed: () => { renderCareerStrip(); renderRunCard(); updateStarBadges(); }
+    };
+    function renderRunCard() {
+      let best = 0;
+      try { best = Number(JSON.parse(storageGet(RUN_SAVE_KEY) || '{}').score) || 0; } catch (_) {}
+      document.getElementById('run-card-best').textContent = best ? `Your best: ${best.toLocaleString('en-GB')}` : '';
+    }
+    document.getElementById('btn-tower-run').addEventListener('click', async () => {
+      const go = document.querySelector('.run-card-go');
+      const label = go.textContent;
+      getAudioCtx(); // iPhone only allows sound that starts inside a tap
+      go.textContent = 'Opening…';
+      try {
+        if (!document.getElementById('run-css')) {
+          const css = Object.assign(document.createElement('link'), { id: 'run-css', rel: 'stylesheet', href: 'run/run.css' });
+          const ready = new Promise((ok, no) => { css.onload = ok; css.onerror = () => { css.remove(); no(new Error('css')); }; });
+          document.head.appendChild(css);
+          await ready;
+        }
+        const { openTowerRun } = await import('./run/run.js');
+        openTowerRun(window.towerHost);
+      } catch (err) {
+        const text = err && err.message === 'no-3d' ? 'This device cannot show 3D. The other climbs work as usual.' : 'Tower Run did not open. Check the connection and try again.';
+        if (window.__app) window.__app.toast('run', { text, timeout: 6000 });
+      }
+      go.textContent = label;
+    });
+
     // Startup initialization
     applyTheme(state.config.theme);
     skyEngine.start();
@@ -10121,12 +10209,13 @@
     updateVoiceStatusUI();
     updateStarBadges();
     checkResumeBanner();
+    renderRunCard();
   </script>
   <script>
     // ==================== INSTALLABLE APP ====================
     // Offline support (service worker), an "Install app" button, the offline-download progress and the update notice.
     (function installableApp() {
-      const APP_BUILD = '616739e801';
+      const APP_BUILD = '893c559c2f';
       const ua = navigator.userAgent || '';
       const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       const isMacSafari = !isIOS && /Macintosh/.test(ua) && /Version\/\d+.*Safari\//.test(ua) && !/Chrome|Chromium|Edg\/|Firefox|OPR\//.test(ua);

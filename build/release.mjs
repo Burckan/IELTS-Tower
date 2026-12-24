@@ -1,4 +1,4 @@
-// Release step: run after every change to index.html, icons or voice/, before pushing to main.
+// Release step: run after every change to index.html, icons, run/ or voice/, before pushing to main.
 // index.html is the source of the game. This script lists the recordings in voice/ in both files and gives
 // index.html and sw.js the same new build id, so installed copies notice the update.
 //   node build/release.mjs          update the files
@@ -26,12 +26,17 @@ const SW_ID = /(const BUILD = ')[0-9a-f]+(')/;
 const bare = swap(html, ID, '0') + swap(sw, SW_ID, '0') + fs.readFileSync(file('manifest.webmanifest'), 'utf8');
 const hash = crypto.createHash('sha256').update(bare);
 // Contents count too: a recording or icon replaced under the same name must also give a new build id.
-for (const dir of ['voice', 'icons']) {
+for (const dir of ['voice', 'icons', 'run']) {
   if (fs.existsSync(file(dir))) for (const f of fs.readdirSync(file(dir)).filter(f => !f.startsWith('.')).sort()) hash.update(dir + '/' + f).update(fs.readFileSync(file(dir + '/' + f)));
 }
 const id = hash.digest('hex').slice(0, 10);
 html = swap(html, ID, id);
 sw = swap(sw, SW_ID, id);
+
+// A file of Tower Run that is missing from the offline list would break the mode without a connection.
+const shell = JSON.parse(sw.match(/const SHELL = (\[[^\]]*\]);/)[1]);
+const left = fs.readdirSync(file('run')).filter(f => !f.startsWith('.') && !shell.includes('run/' + f));
+if (left.length) throw new Error('Add to SHELL in sw.js: ' + left.map(f => 'run/' + f).join(', '));
 
 const same = html === oldHtml && sw === oldSw;
 if (process.argv.includes('--check')) {
