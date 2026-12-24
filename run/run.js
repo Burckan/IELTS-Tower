@@ -54,18 +54,15 @@ export function openTowerRun(host) {
   const laneBtns = [...root.querySelectorAll('.tr-lane')];
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  let world;
+  try { world = createWorld(canvas, { reducedMotion: reduced }); } // before the lobby is switched off, so a device without 3D just stays there
+  catch (_) { throw new Error('no-3d'); }
+
+  const backTo = document.activeElement;
   document.body.appendChild(root);
   document.body.classList.add('run-open');
   const app = document.getElementById('app-root');
   if (app) app.inert = true;
-  const backTo = document.activeElement;
-
-  let world;
-  try { world = createWorld(canvas, { reducedMotion: reduced }); }
-  catch (_) {
-    close();
-    throw new Error('no-3d');
-  }
   const music = createMusic(host.audio);
 
   // ---------- state of the climber ----------
@@ -113,7 +110,7 @@ export function openTowerRun(host) {
     world.openGap(gateS);
     kindEl.textContent = gate.retryOf ? 'Second chance: win a heart back' : gate.review ? 'From your review list' : `Gate ${run.passed + 1}`;
     drawSentence(null);
-    laneBtns.forEach((b, i) => { b.className = 'tr-lane'; b.disabled = false; b.innerHTML = `<span>${esc(gate.options[i])}</span>`; b.setAttribute('aria-pressed', 'false'); });
+    laneBtns.forEach((b, i) => { delete b.dataset.jump; b.className = 'tr-lane'; b.disabled = false; b.innerHTML = `<span>${esc(gate.options[i])}</span>`; b.setAttribute('aria-pressed', 'false'); });
     fitLabels();
     tip(runs <= 1 && run.asked <= 2 ? 'Tap a linker to try it in the gap' : '');
     music.energy(Math.min(0.5, 0.12 + run.streak * 0.07));
@@ -165,6 +162,7 @@ export function openTowerRun(host) {
     laneBtns.forEach((b, i) => { b.innerHTML = `<span>${esc(gate.options[i])}</span>`; b.className = `tr-lane ${i === gate.right ? 'is-yes' : i === lane ? 'is-no' : 'is-dim'}`; b.setAttribute('aria-pressed', 'false'); });
     const gapEnd = gateS + 3 + GAP;
     if (res.ok) {
+      save();
       phase = 'bridge'; bonus = res.bonus;
       stretchEnd = gapEnd + (bonus ? 92 : 30);
       world.bridge(gateS); music.sweep(true); me.v = Math.min(me.v, 14);
@@ -179,9 +177,9 @@ export function openTowerRun(host) {
         for (let i = 0; i < 9; i++) world.burst(gapEnd + 6 + i * 9, LANES[i % 3] * 1.3, 5 + (i % 4) * 1.4, ['#ffd76a', '#ffffff', ...LANE_COLORS][i % 5], 30, 8, 1.5 + i * 0.25);
       }
       else if (res.newChapter) flash(host.chapters[res.newChapter - 1].name, `Chapter ${host.chapters[res.newChapter - 1].numeral}`);
-      else if (res.heartBack) flash('Heart back', `+${res.points}`);
-      else if (bonus) flash(`${run.streak} in a row`, 'Bonus stairs: jump the books, take the coins');
-      else flash(`+${res.points}`, swift ? 'Swift' : '');
+      else if (res.heartBack) flash('You won a heart back', `+${res.points}`);
+      else if (bonus) flash(`${run.streak} in a row`, 'Bonus stairs: jump over the books, collect the coins');
+      else flash(`+${res.points}`, swift ? 'Fast answer' : '');
       if (res.newChapter) { world.setMood(res.newChapter); chapterShown = res.newChapter; }
       drawBar(res.heartBack);
       say(host.label(right) ? `${host.label(right)}.` : '');
@@ -219,15 +217,16 @@ export function openTowerRun(host) {
 
   // ---------- panels ----------
   let guard = 0;
+  const hud = on => root.querySelectorAll('[data-hud]').forEach(e => { e.inert = !on; }); // nothing behind a panel can be reached, by VoiceOver either
   function openPanel(kind, html, focus = '[data-do]') {
     panel.className = `tr-panel is-${kind}`;
     panel.innerHTML = `<div class="tr-sheet">${html}</div>`;
-    panel.hidden = false; panel.scrollTop = 0;
+    panel.hidden = false; panel.scrollTop = 0; hud(false);
     guard = performance.now() + (kind === 'card' ? 550 : 200); // a tap meant for the gate must not close the card
     const f = panel.querySelector(focus);
     if (f) f.focus({ preventScroll: true });
   }
-  const closePanel = () => { panel.hidden = true; panel.innerHTML = ''; };
+  const closePanel = () => { panel.hidden = true; hud(true); panel.innerHTML = ''; };
   const pills = (name, options) => `<div class="tr-pills">${options.map(([v, t]) => `<button type="button" data-set="${name}" data-value="${v}" aria-pressed="${prefs[name] === v}">${t}</button>`).join('')}</div>`;
 
   function title() {
@@ -238,7 +237,7 @@ export function openTowerRun(host) {
     const g = world.gateSpot(18);
     world.setGates(g, ['However', 'Therefore', 'Although']); world.openGap(g); world.pickGate(-1);
     openPanel('title', `<h2>Tower <em>Run</em></h2>
-      <p class="tr-lead">The stairs have gaps, and so do the sentences. Run through the gate with the right linker and the bridge builds itself.</p>
+      <p class="tr-lead">The stairs have gaps, and so do the sentences. Run through the gate with the right linker to build the bridge.</p>
       <div class="tr-set"><fieldset><legend>Level</legend>${pills('level', [['easy', 'Easy'], ['default', 'Medium'], ['hard', 'Hard']])}</fieldset>
       <fieldset><legend>Reading time</legend>${pills('pace', [['calm', 'Long'], ['steady', 'Normal'], ['fast', 'Short']])}</fieldset></div>
       <div class="tr-row is-lead"><button type="button" class="tr-go" data-do="start">Start running</button>${best.score ? `<p class="tr-note" style="align-self:center">Your best: ${best.score.toLocaleString('en-GB')} points, ${best.passed} gate${best.passed === 1 ? '' : 's'}</p>` : ''}</div>
@@ -260,13 +259,13 @@ export function openTowerRun(host) {
     phase = 'card';
     const q = gate.q, r = gate.result, why = host.whyNot(q, r.chosen);
     hush();
-    openPanel('card', `<h2>${run.over ? 'The last heart' : 'The bridge did not hold'}</h2>
+    openPanel('card', `<h2>${run.over ? 'That was your last heart' : 'The bridge didn’t hold'}</h2>
       <p class="tr-right is-settled">${host.sentence(q, q.o[0])}</p>
       ${why ? `<p>${esc(why)}</p>` : ''}
       <p>${prose(q.x)}</p>
       <p class="tr-rule">${prose(q.g)}</p>
-      ${r.comesBack ? '<p class="tr-note">This linker comes back in a few gates. Get it right then and you win the heart back.</p>' : ''}
-      <div class="tr-row"><button type="button" class="tr-alt" data-do="hear">Listen</button><button type="button" class="tr-go" data-do="${run.over ? 'finish' : 'resume-run'}">${run.over ? 'See your climb' : 'Build the bridge'}</button></div>`, '.tr-go');
+      ${r.comesBack ? '<p class="tr-note">This linker will come back a few gates from now. Get it right and you’ll win the heart back.</p>' : ''}
+      <div class="tr-row"><button type="button" class="tr-alt" data-do="hear">Listen</button><button type="button" class="tr-go" data-do="${run.over ? 'finish' : 'resume-run'}">${run.over ? 'See your results' : 'Build the bridge'}</button></div>`, '.tr-go');
   }
   function onwards() {
     closePanel(); hush();
@@ -297,7 +296,7 @@ export function openTowerRun(host) {
     if (on) {
       hush(); music.stop();
       const sw = (k, t, v) => `<button type="button" class="tr-alt" data-toggle="${k}" aria-pressed="${v}">${t}: ${v ? 'on' : 'off'}</button>`;
-      openPanel('full', `<h2>Paused</h2><p class="tr-rule">On a keyboard: arrow keys or 1, 2, 3 choose a gate, Space runs or jumps, Esc pauses.</p>
+      openPanel('full', `<h2>Paused</h2><p class="tr-rule">Keyboard: arrow keys or 1–3 to choose a gate, Space to run or jump, Esc to pause.</p>
         <div class="tr-row">${sw('music', 'Music', prefs.music)}${sw('sound', 'Sound', host.config.sound)}${sw('voice', 'Voice', host.config.voice)}</div>
         <div class="tr-row"><button type="button" class="tr-alt" data-do="end">End this run</button><button type="button" class="tr-go" data-do="continue">Keep running</button></div>`, '.tr-go');
     } else {
@@ -333,9 +332,10 @@ export function openTowerRun(host) {
 
   // Swipes and taps on the picture itself.
   let down = null;
-  canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, used: false }; });
+  canvas.addEventListener('pointerdown', e => { if (e.isPrimary) down = { x: e.clientX, y: e.clientY, used: false }; });
+  canvas.addEventListener('pointercancel', () => { down = null; }); // the phone took the finger for something of its own
   canvas.addEventListener('pointermove', e => {
-    if (!down || down.used) return;
+    if (!e.isPrimary || !down || down.used) return;
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < 28) return;
     down.used = true;
@@ -343,10 +343,12 @@ export function openTowerRun(host) {
     else if (dy < 0) { if (phase === 'approach') go(); else jump(); }
   });
   canvas.addEventListener('pointerup', e => {
+    if (!e.isPrimary) return;
     if (down && !down.used && run) { if (bonus && phase === 'stretch') jump(); else pick(Math.min(2, Math.floor((e.clientX / window.innerWidth) * 3))); }
     down = null;
   });
 
+  let tabbed = false; // the player moved to a button with Tab: Enter and Space then press that button
   function onKey(e) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     e.stopPropagation();                 // the quiz behind this screen has its own shortcuts
@@ -355,11 +357,13 @@ export function openTowerRun(host) {
       const f = [...root.querySelectorAll('button:not(:disabled)')].filter(b => b.offsetParent !== null && (!inPanel || panel.contains(b)));
       if (!f.length) return;
       const i = f.indexOf(document.activeElement);
-      e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+      e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); tabbed = true;
       return;
     }
-    if (k === 'Escape' || k === 'p' || k === 'P') { e.preventDefault(); if (paused) pause(false); else if (phase === 'title' || phase === 'over') close(); else pause(true); return; }
+    if (k === 'Escape' || k === 'p' || k === 'P') { e.preventDefault(); if (e.repeat) return; if (paused) pause(false); else if (phase === 'title' || phase === 'over') close(); else pause(true); return; }
     if (inPanel) return;
+    if (tabbed && (k === 'Enter' || k === ' ') && document.activeElement !== document.body && root.contains(document.activeElement)) return;
+    tabbed = false;
     const n = { 1: 0, 2: 1, 3: 2, a: 0, b: 1, c: 2 }[k.toLowerCase()];
     if (n !== undefined) { e.preventDefault(); if (!e.repeat) pick(n); return; }
     if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); if (!e.repeat) stepLane(k === 'ArrowLeft' ? -1 : 1); }
@@ -367,7 +371,7 @@ export function openTowerRun(host) {
     else if (k === 'l' || k === 'L') { e.preventDefault(); actions.listen(); }
   }
   window.addEventListener('keydown', onKey, true);
-  const onHide = () => { if (document.hidden) pause(true); };
+  const onHide = () => { if (document.hidden) { save(); pause(true); } };
   document.addEventListener('visibilitychange', onHide);
 
   // ---------- the loop ----------
@@ -456,7 +460,7 @@ export function openTowerRun(host) {
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('resize', resize);
     document.removeEventListener('visibilitychange', onHide);
-    if (world) { hush(); music.stop(); world.dispose(); }
+    save(); hush(); music.stop(); world.dispose();
     root.remove();
     document.body.classList.remove('run-open');
     if (app) app.inert = false;

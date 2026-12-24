@@ -3719,7 +3719,7 @@
         <img src="run/cover.jpg" alt="" width="1200" height="600" decoding="async" />
         <span class="run-card-text">
           <span class="run-card-title">Tower Run</span>
-          <span class="run-card-lead">Run up the tower in 3D. Read the sentence, choose the gate with the right linker, and the missing stairs build themselves.</span>
+          <span class="run-card-lead">Run up the tower in 3D. Read the sentence and run through the gate with the right linker to build the missing bridge.</span>
           <span class="run-card-row"><span class="run-card-go">Start running</span><span id="run-card-best"></span></span>
         </span>
       </button>
@@ -10180,7 +10180,9 @@
       document.getElementById('run-card-best').textContent = best ? `Your best: ${best.toLocaleString('en-GB')}` : '';
     }
     document.getElementById('btn-tower-run').addEventListener('click', async () => {
-      const go = document.querySelector('.run-card-go');
+      const card = document.getElementById('btn-tower-run'), go = document.querySelector('.run-card-go');
+      if (card.dataset.opening) return; // a second tap while it loads
+      card.dataset.opening = '1';
       const label = go.textContent;
       getAudioCtx(); // iPhone only allows sound that starts inside a tap
       go.textContent = 'Opening…';
@@ -10194,9 +10196,10 @@
         const { openTowerRun } = await import('./run/run.js');
         openTowerRun(window.towerHost);
       } catch (err) {
-        const text = err && err.message === 'no-3d' ? 'This device cannot show 3D. The other climbs work as usual.' : 'Tower Run did not open. Check the connection and try again.';
+        const text = err && err.message === 'no-3d' ? 'This device doesn’t support 3D. The other climbs still work as usual.' : 'Tower Run couldn’t load. Check your connection and try again.';
         if (window.__app) window.__app.toast('run', { text, timeout: 6000 });
       }
+      delete card.dataset.opening;
       go.textContent = label;
     });
 
@@ -10215,7 +10218,7 @@
     // ==================== INSTALLABLE APP ====================
     // Offline support (service worker), an "Install app" button, the offline-download progress and the update notice.
     (function installableApp() {
-      const APP_BUILD = '893c559c2f';
+      const APP_BUILD = '35f2a28e22';
       const ua = navigator.userAgent || '';
       const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       const isMacSafari = !isIOS && /Macintosh/.test(ua) && /Version\/\d+.*Safari\//.test(ua) && !/Chrome|Chromium|Edg\/|Firefox|OPR\//.test(ua);
