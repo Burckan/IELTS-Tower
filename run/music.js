@@ -1,54 +1,173 @@
-// Tower Run: the music is played live from a few notes, so it needs no file and can follow the run:
-// calm while the player reads, drums and bass when the bridge is built or the streak grows.
-const CHORDS = [[57, 60, 64, 71], [53, 57, 60, 67], [60, 64, 67, 71], [55, 59, 62, 69]]; // Am9  Fadd9  Cmaj7  G
-const PLUCK = [0, 2, 1, 3, 2, 1, 3, 2, 0, 2, 3, 1, 2, 3, 1, 2];
+// Tower Run: the music is played live by the browser, so it needs no file and can follow the run.
+// "Morning Climb" (24.12.2026, it replaced a sad four-chord loop of nine seconds): a lute and a hammered dulcimer
+// over a frame drum, in D major. The strings and drums are worked out once, on the first start, and then only replayed.
+// While the player reads there is a thin lute, a soft bass, some air and one far note of the tune in a bar. Drums join
+// as the streak grows, and the whole tune comes in when the bridge is built, always from the beginning of a phrase.
+const BPM = 112, RATE = 24000;
 const hz = n => 440 * 2 ** ((n - 69) / 12);
+// Steps of the D major scale: 0 is D5, 7 the D above it, -3 the A below it.
+const degree = d => 74 + 12 * Math.floor(d / 7) + [0, 2, 4, 5, 7, 9, 11][((d % 7) + 7) % 7];
+// name: [bass note, four notes for the lute]
+const CHORDS = {
+  D: [50, 57, 62, 66, 69], Cs: [49, 57, 61, 64, 69], A: [45, 57, 61, 64, 69], As: [45, 57, 62, 64, 69],
+  Bm: [47, 59, 62, 66, 69], G: [43, 59, 62, 67, 71], Em: [40, 59, 62, 64, 67], Fm: [42, 57, 61, 64, 66],
+};
+// Eight bars each. The tune has eight half-beats a bar; a dot lets the last note ring.
+const SECTIONS = {
+  a: ['D Cs Bm G D A G As',
+    '2 . 4 . 5 4 2 . | 1 . . 2 1 . -3 . | 0 . 2 . 4 . 2 . | 3 . 2 . 0 . -2 . | 0 . 2 . 4 . 7 . | 6 . 4 . 1 . . . | 5 . 4 3 2 . 3 . | 1 . . . . . -3 .'],
+  b: ['D Cs Bm G Em G A D',
+    '2 . 4 . 5 4 2 . | 1 . . 2 1 . -3 . | 0 . 2 . 4 . 5 . | 3 . 5 . 7 . 5 . | 3 . 4 3 1 . . . | 3 . 4 . 5 . 3 . | 4 . . 3 1 . -1 . | 0 . . . . . . .'],
+  c: ['Bm G D A Bm G Em A',
+    '5 . . . 4 . 2 . | 3 . . . 5 . 3 . | 4 . . . 2 . 0 . | 1 . . . . . 2 3 | 5 . . . 6 . 7 . | 7 . . 5 3 . . . | 3 . 4 . 3 . 1 . | 4 . . . 1 . . .'],
+  d: ['G A Fm Bm G A D D',
+    '. . 3 5 7 . . . | . . 4 6 8 . . . | 8 . 6 . 4 . . . | 5 . 7 . 5 . 4 . | . . 3 5 7 . 5 . | 4 . 6 . 4 . 1 . | 2 . . . 4 . . . | 0 . . . . . . .'],
+};
+const BARS = [...'abcbdcab'].flatMap(s => {
+  const tune = SECTIONS[s][1].split('|').map(b => b.trim().split(/\s+/).map(x => (x === '.' ? null : Number(x))));
+  return SECTIONS[s][0].split(' ').map((c, i) => ({ chord: CHORDS[c], tune: tune[i], last: i === 7 }));
+});
+const LUTE = [[0, 2, 1, 3, 2, 1, 3, 2], [0, 1, 2, 3, 2, 3, 1, 2]]; // which note of the chord on each half-beat
+const THIN = [1, 0, 1, 1, 0, 1, 1, 0];                            // the half-beats that stay while the player reads
+const ACCENT = [1, 0.66, 0.74, 0.92, 0.66, 0.74, 0.9, 0.66];
+const DUM = [1, 0, 0, 0.7, 0.85, 0, 0, 0], TEK = [0, 0, 1, 0, 0, 0.45, 1, 0];
+
+// ---------- the instruments, each note worked out into a short recording ----------
+// A plucked string: a burst of noise goes round a loop as long as the string and loses its high tones on the way.
+function string(freq, seconds, { bright, ring, pick }) {
+  const size = Math.floor(seconds * RATE), y = new Float32Array(size), soft = 0.5 - bright * 0.32;
+  const whole = RATE / freq - soft, loop = Math.floor(whole - 0.1), rest = whole - loop, c = (1 - rest) / (1 + rest);
+  const keep = Math.pow(0.001, 1 / (freq * ring)), burst = new Float32Array(loop);
+  let low = 0, sum = 0;
+  for (let i = 0; i < loop; i++) { low += (Math.random() * 2 - 1 - low) * (0.3 + bright * 0.5); burst[i] = low; sum += low; }
+  const comb = Math.max(1, Math.floor(loop * pick));
+  let before = 0, passed = 0, peak = 0;
+  for (let i = 0; i < size; i++) {
+    const x = i < loop ? burst[i] - sum / loop - (i >= comb ? burst[i - comb] - sum / loop : 0) : 0;
+    const a = i >= loop ? y[i - loop] : 0, b = i > loop ? y[i - loop - 1] : 0, damped = keep * ((1 - soft) * a + soft * b);
+    passed = c * damped + before - c * passed; before = damped;
+    y[i] = x + passed;
+  }
+  for (let i = 0; i < size; i++) peak = Math.max(peak, Math.abs(y[i]));
+  const fade = Math.floor(RATE * 0.06);
+  for (let i = 0; i < size; i++) y[i] *= (i < 24 ? i / 24 : 1) * (i > size - fade ? (size - i) / fade : 1) / peak;
+  return y;
+}
+// Two strings a hair apart, like a dulcimer or an old lute.
+function pair(freq, seconds, tone, apart) {
+  const a = string(freq * 2 ** (-apart / 2400), seconds, tone), b = string(freq * 2 ** (apart / 2400), seconds, tone);
+  return a.map((v, i) => (v + b[i]) * 0.5);
+}
+function sound(seconds, f) {
+  const y = new Float32Array(Math.floor(seconds * RATE));
+  for (let i = 0; i < y.length; i++) y[i] = f(i / RATE) * Math.min(1, (y.length - i) / 200);
+  return y;
+}
+const random = () => Math.random() * 2 - 1;
+function makeKit(ctx) {
+  const store = data => { const b = ctx.createBuffer(1, data.length, RATE); b.getChannelData(0).set(data); return b; };
+  const kit = { lute: {}, tune: {}, bass: {} };
+  for (const { chord, tune } of BARS) {
+    kit.bass[chord[0]] ||= store(string(hz(chord[0]), 1.5, { bright: 0.12, ring: 1.7, pick: 0.28 }));
+    for (const n of chord.slice(1)) kit.lute[n] ||= store(pair(hz(n), 1.5, { bright: 0.42, ring: 1.5, pick: 0.17 }, 4));
+    for (const d of tune) if (d !== null) for (const n of [degree(d), degree(d - 2)]) kit.tune[n] ||= store(pair(hz(n), 1.7, { bright: 0.74, ring: 2, pick: 0.11 }, 6));
+  }
+  let phase = 0, low = 0, high = 0;
+  kit.dum = store(sound(0.5, t => { phase += (74 + 46 * Math.exp(-t * 34)) / RATE * 6.2832; low += (random() - low) * 0.12; return (Math.sin(phase) + 0.32 * Math.sin(phase * 1.59) * Math.exp(-t * 16)) * Math.exp(-t * 9.5) * 0.86 + low * Math.exp(-t * 60) * 0.7; }));
+  kit.tek = store(sound(0.16, t => { const r = random(); high += (r - high) * 0.5; return (r - high) * Math.exp(-t * 62) * 0.7 + Math.sin(t * 6.2832 * 415) * Math.exp(-t * 46) * 0.4; }));
+  kit.shake = store(sound(0.09, t => { const r = random(); high += (r - high) * 0.42; return (r - high) * Math.min(1, t / 0.014) * Math.exp(-Math.max(0, t - 0.014) * 58) * 0.7; }));
+  kit.clap = store(sound(0.2, t => { const r = random(); high += (r - high) * 0.36; low += (high - low) * 0.12; const k = t < 0.022 ? t % 0.011 : t - 0.022; return (high - low) * Math.exp(-k * (t < 0.022 ? 210 : 30)) * 1.2; }));
+  // The air round the tower: a short, dark echo.
+  kit.room = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 1.7), ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = kit.room.getChannelData(c); let v = 0;
+    for (let i = 0; i < d.length; i++) { const t = i / ctx.sampleRate; v += (random() - v) * (0.5 * Math.exp(-t * 2.4) + 0.05); d[i] = v * Math.exp(-t * 4) * Math.min(1, t / 0.012); }
+  }
+  kit.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const d = kit.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = random();
+  return kit;
+}
 
 export function createMusic(getContext) {
-  let ctx = null, out = null, noise = null, timer = null, step = 0, next = 0, level = 0, target = 0.25, quiet = 1;
+  let ctx = null, out = null, kit = null, kitFor = null, dry = null, wet = null, timer = null;
+  let step = 0, next = 0, level = 0, target = 0.25, quiet = 1, singing = false;
 
-  function voice(type, freq, t, length, volume, cutoff) {
-    const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
-    o.type = type; o.frequency.value = freq; f.type = 'lowpass'; f.frequency.value = cutoff;
+  function play(buffer, t, volume, side = 0, echo = 0.3) {
+    const s = ctx.createBufferSource(), g = ctx.createGain(); let end = g;
+    s.buffer = buffer; g.gain.value = volume; s.connect(g);
+    if (side && ctx.createStereoPanner) { end = ctx.createStereoPanner(); end.pan.value = side; g.connect(end); }
+    end.connect(dry);
+    if (echo) { const e = ctx.createGain(); e.gain.value = echo; end.connect(e); e.connect(wet); }
+    s.start(Math.max(ctx.currentTime, t));
+  }
+  // Soft strings behind everything: two slightly different saws a note, with the edge taken off.
+  function air(chord, t, length, volume) {
+    const g = ctx.createGain(), f = ctx.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = 520 + level * 900; f.Q.value = 0.3;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(volume, t + length * 0.35); g.gain.setValueAtTime(volume, t + length * 0.8); g.gain.linearRampToValueAtTime(0.0001, t + length * 1.3);
+    f.connect(g); g.connect(dry); g.connect(wet);
+    for (const n of [chord[1], chord[2], chord[3]]) for (const cents of [-6, 6]) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(n); o.detune.value = cents;
+      o.connect(f); o.start(t); o.stop(t + length * 1.3 + 0.05);
+    }
+  }
+  function ping(freq, t, length, volume) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle'; o.frequency.value = freq;
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(volume, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0006, t + length);
-    o.connect(f); f.connect(g); g.connect(out); o.start(t); o.stop(t + length + 0.03);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + length + 0.03);
   }
   function hit(t, length, volume, freq, q) {
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    s.buffer = noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+    s.buffer = kit.noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
     g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(0.0006, t + length);
     s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * 0.5, length + 0.02);
   }
-  function kick(t, volume) {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.11);
-    g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(0.0006, t + 0.2);
-    o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.22);
+
+  function beat(t) { // one sixteenth note
+    if (step % 8 === 0) {
+      // Reading never goes above 0.5. The tune starts with a phrase, never in the middle of one, and finishes its two bars unless the bridge falls.
+      if (!singing && target > 0.52) { singing = true; step = Math.ceil(step / 64) * 64; }
+      else if (singing && (target < 0.1 || (target <= 0.52 && step % 32 === 0))) singing = false;
+    }
+    const bars = Math.floor(step / 16), bar = BARS[bars % BARS.length], i = step % 16, h = i / 2, chord = bar.chord;
+    const human = () => t + Math.random() * 0.007, touch = () => 0.9 + Math.random() * 0.2;
+    if (i === 0) air(chord, t, 240 / BPM, 0.008 + level * 0.006);
+    if (i % 2 === 0) {
+      const n = chord[1 + LUTE[bars % 2][h]];
+      if (level > 0.34 || THIN[h]) play(kit.lute[n], human(), (0.13 + level * 0.07) * ACCENT[h] * touch(), -0.28);
+      if (i === 0 && level > 0.5) for (let k = 1; k < 4; k++) play(kit.lute[chord[1 + k]], t + k * 0.013, 0.1 * touch(), -0.28); // a strum on the first beat
+      if (h === 0 || (level > 0.4 && (h === 3 || h === 6))) play(kit.bass[chord[0]], t, (h ? 0.2 : 0.27) + level * 0.08, 0, 0.08);
+      if (singing && bar.tune[h] !== null) {
+        const long = bar.tune[h + 1] === null || h === 7;
+        play(kit.tune[degree(bar.tune[h])], human(), (long ? 0.2 : 0.16) + level * 0.06, 0.2, 0.5);
+        if (level > 0.8) play(kit.tune[degree(bar.tune[h] - 2)], human(), 0.1, 0.42, 0.5); // a second dulcimer a third below
+      } else if (h === 0 && bar.tune[0] !== null) play(kit.tune[degree(bar.tune[0])], human(), 0.075, 0.2, 0.9); // the tune from far away: one note a bar
+      if (level > 0.4 && DUM[h]) play(kit.dum, t, DUM[h] * 0.3 * level, 0, 0.12);
+      if (level > 0.4 && TEK[h]) play(kit.tek, t, TEK[h] * 0.17 * level * touch(), 0.12, 0.25);
+      if (level > 0.62 && (h === 2 || h === 6)) play(kit.clap, t, 0.13 * level, -0.1, 0.4);
+    } else if (level > 0.6 && (i === 5 || i === 13)) play(kit.lute[chord[3]], human(), 0.07 * touch(), -0.28);
+    if (level > 0.28 && (i % 2 === 0 || level > 0.7)) play(kit.shake, t, (i % 4 === 2 ? 0.13 : 0.075) * level * (i % 2 ? 0.6 : 1) * touch(), 0.36, 0.1);
+    if (bar.last && level > 0.5 && i > 11) play(kit.tek, t, (i - 10) * 0.03 * level, 0.12, 0.3); // a short roll into the next section
+    step += 1;
   }
   function tick() {
     if (!ctx || ctx.state !== 'running') return;
     if (next < ctx.currentTime - 0.3) next = ctx.currentTime + 0.05;
-    while (next < ctx.currentTime + 0.18) {
-      level += (target - level) * 0.12;
-      const bar = Math.floor(step / 16) % 4, i = step % 16, chord = CHORDS[bar], t = next;
-      if (i === 0) chord.forEach((n, k) => voice('triangle', hz(n), t, 2.3, 0.02 + level * 0.006, 700 + k * 90));
-      if (i % 2 === 0 || level > 0.55) voice('triangle', hz(chord[PLUCK[i]] + 12), t, 0.36, 0.034 + (i % 4 === 0 ? 0.012 : 0), 1500 + level * 1900);
-      if (i % 8 === 0 || (level > 0.5 && (i % 8 === 3 || i % 8 === 6))) voice('sawtooth', hz(chord[0] - 24), t, 0.3, 0.075, 260 + level * 260);
-      if (level > 0.4 && i % 4 === 0) kick(t, 0.19 * level);
-      if (level > 0.3 && i % 4 === 2) hit(t, 0.05, 0.05 * level, 7600, 1.1);
-      if (level > 0.62 && i % 8 === 4) hit(t, 0.13, 0.12 * level, 1900, 0.8);
-      step += 1; next += 60 / 108 / 4;
-    }
+    while (next < ctx.currentTime + 0.18) { level += (target - level) * (target > level ? 0.2 : 0.12); beat(next); next += 60 / BPM / 4; }
   }
   return {
     start() {
       if (timer) return;
       ctx = getContext();
       if (!ctx) return;
-      if (!noise) { noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      if (kitFor !== ctx) { kit = makeKit(ctx); kitFor = ctx; }
       out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination);
       out.gain.linearRampToValueAtTime(0.75 * quiet, ctx.currentTime + 1.2);
-      next = ctx.currentTime + 0.1; step = 0;
+      const band = ctx.createGain(); band.gain.value = 0.72; band.connect(out); // the effects below go straight to out
+      dry = ctx.createGain(); dry.connect(band);
+      wet = ctx.createConvolver(); wet.buffer = kit.room; wet.connect(band);
+      next = ctx.currentTime + 0.1; step = 0; singing = false;
       timer = setInterval(tick, 60);
     },
     stop() {
@@ -61,7 +180,7 @@ export function createMusic(getContext) {
       if (!ctx || !out) return;
       for (let i = 0; i < 9; i++) hit(ctx.currentTime + i * 0.055, 0.09, 0.16, up ? 260 + i * 70 : 620 - i * 50, 2.4);
     },
-    coin(n) { if (ctx && out) voice('triangle', hz(76 + [0, 3, 5, 7, 10, 12][Math.min(5, n)]), ctx.currentTime, 0.2, 0.09, 5200); },
+    coin(n) { if (ctx && out) ping(hz(81 + [0, 2, 5, 7, 9, 12][Math.min(5, n)]), ctx.currentTime, 0.2, 0.09); }, // up the scale of the tune
     jump() { if (ctx && out) hit(ctx.currentTime, 0.16, 0.12, 900, 0.7); },
     step() { if (ctx && out) hit(ctx.currentTime, 0.035, 0.05, 420, 1.6); },
   };
