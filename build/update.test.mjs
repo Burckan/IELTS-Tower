@@ -23,8 +23,8 @@ const plain = k => `${SCOPE}voice/${k}.mp3`;       // how recordings were saved 
 const withSum = k => `${plain(k)}?${VOICE[k]}`;
 
 // saved: { cacheName: { address: body } }; online: { path: body } replaces what the server has; offline: no server;
-// full: no room left on the device.
-function device({ saved = {}, online = {}, offline = false, full = false } = {}) {
+// full: no room left on the device; onMiss: runs when a saved copy is looked for and not found.
+function device({ saved = {}, online = {}, offline = false, full = false, onMiss = null } = {}) {
   const on = {};
   const asked = [];
   const posted = [];
@@ -41,7 +41,7 @@ function device({ saved = {}, online = {}, offline = false, full = false } = {})
       return {
         put,
         keys: async () => [...files.keys()].map(u => ({ url: u })),
-        match: async r => { const hit = files.get(url(r)); return hit && hit.clone(); },
+        match: async r => { const hit = files.get(url(r)); if (!hit && onMiss) onMiss(files, url(r)); return hit && hit.clone(); },
         delete: async r => files.delete(url(r)),
         addAll: async list => { for (const r of list) await put(r, await fetch(r)); },
       };
@@ -180,6 +180,32 @@ test('on a full device the recordings stay where they are and still play', async
   assert.deepEqual(d.asked, []);
   assert.equal(d.stores.get(VOICE_CACHE).size, Object.keys(VOICE).length);
   assert.equal(d.posted.at(-1).complete, true);
+});
+
+test('a recording that is moved while it is asked for still plays', async () => {
+  const body = file(`voice/${first}.mp3`);
+  const d = device({
+    offline: true, saved: { [VOICE_CACHE]: { [plain(first)]: body } },
+    onMiss: (files, address) => { if (address === withSum(first)) { files.set(address, new Response(body)); files.delete(plain(first)); } },
+  });
+  assert.equal((await d.get(`voice/${first}.mp3`)).status, 200);
+});
+
+test('a move that was interrupted leaves no second copy behind', async () => {
+  const d = device({ saved: { [VOICE_CACHE]: { ...recordings(withSum), [plain(first)]: file(`voice/${first}.mp3`) } } });
+  await d.run('activate');
+  await d.saveVoice();
+  assert.deepEqual([...d.stores.get(VOICE_CACHE).keys()].sort(), Object.keys(VOICE).map(withSum).sort());
+  assert.deepEqual(d.asked, []);
+});
+
+test('on a full device nothing half-saved stays, and a new recording is fetched once and plays', async () => {
+  const d = device({ full: true, saved: { 'ielts-tower-shell-now': page(html) } });
+  await assert.rejects(d.run('install'));
+  assert.ok(!d.stores.has(SHELL_CACHE));
+  d.asked.length = 0;
+  assert.deepEqual(Buffer.from(await (await d.get(`voice/${first}.mp3`)).arrayBuffer()), file(`voice/${first}.mp3`));
+  assert.deepEqual(d.asked, [`voice/${first}.mp3?${VOICE[first]}`]);
 });
 
 test('without a connection a missing recording gives an answer, not an error', async () => {
