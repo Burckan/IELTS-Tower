@@ -1,3 +1,5 @@
+// tower.burckandereli.com: passes the game on from GitHub Pages, with its own caching and headers.
+// sw.js asks for files with the start of their SHA-256 sum (?1a2b3c4d5e6f) and refuses a file that does not match.
 const ORIGIN_BASE = "https://burckan.github.io/IELTS-Tower";
 
 const STRIP_HEADERS = [
@@ -56,25 +58,31 @@ function classifyPath(pathname) {
   };
 }
 
-function getCacheConfig(kind) {
+function getCacheConfig(kind, sum) {
+  // An old icon or page kept here under a new sum would hold up the update, so these are always checked again.
+  // no-transform: Cloudflare adds nothing to the page the app saves, so it matches its sum. It also switches compression
+  // off, so a player opening the page does not get this header: 213 KB instead of 756 KB, and Web Analytics counts the visit.
+  if (sum && kind !== "voice") {
+    return {
+      cf: { cacheTtl: 0 },
+      cacheControl: "public, max-age=0, must-revalidate" + (kind === "html" ? ", no-transform" : ""),
+    };
+  }
   switch (kind) {
+    // A recording can be replaced under the same name, so it is kept for a day, not longer. With its sum only ten minutes:
+    // while GitHub is still publishing, an old recording can arrive under the new sum, and the app refuses it until it goes.
     case "voice":
-      return {
-        cf: {
-          cacheEverything: true,
-          cacheTtlByStatus: { "200-299": 31536000, "404": 60 },
-        },
-        cacheControl: "public, max-age=31536000, immutable",
-      };
     case "icon":
-    case "asset":
+    case "asset": {
+      const seconds = sum ? 600 : 86400;
       return {
         cf: {
           cacheEverything: true,
-          cacheTtlByStatus: { "200-299": 86400, "404": 60 },
+          cacheTtlByStatus: { "200-299": seconds, "404": 60 },
         },
-        cacheControl: "public, max-age=86400",
+        cacheControl: `public, max-age=${seconds}`,
       };
+    }
     case "html":
     case "sw":
     case "manifest":
@@ -107,6 +115,11 @@ export default {
     }
 
     const url = new URL(request.url);
+    // The offline copy of the game works only over https.
+    if (url.protocol === "http:") {
+      url.protocol = "https:";
+      return new Response(null, { status: 301, headers: { Location: url.href } });
+    }
     let decodedPath;
     try {
       decodedPath = decodeURIComponent(url.pathname);
@@ -123,8 +136,9 @@ export default {
     }
 
     const { targetPath, kind } = classifyPath(url.pathname);
-    const upstreamUrl = `${ORIGIN_BASE}${targetPath}`;
-    const { cf, cacheControl } = getCacheConfig(kind);
+    const sum = /^\?[0-9a-f]{8,12}$/.test(url.search) ? url.search : "";
+    const upstreamUrl = `${ORIGIN_BASE}${targetPath}${sum}`;
+    const { cf, cacheControl } = getCacheConfig(kind, sum);
 
     const upstreamHeaders = new Headers();
     for (const h of ["range", "if-none-match", "if-modified-since", "accept"]) {
