@@ -10218,7 +10218,7 @@
     // ==================== INSTALLABLE APP ====================
     // Offline support (service worker), an "Install app" button, the offline-download progress and the update notice.
     (function installableApp() {
-      const APP_BUILD = '35f2a28e22';
+      const APP_BUILD = '2f0c7bf72f';
       const ua = navigator.userAgent || '';
       const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       const isMacSafari = !isIOS && /Macintosh/.test(ua) && /Version\/\d+.*Safari\//.test(ua) && !/Chrome|Chromium|Edg\/|Firefox|OPR\//.test(ua);
@@ -10382,17 +10382,28 @@
       if (!swAllowed) return;
 
       let updateRequested = false;
+      let touched = false; // has the player done anything on this page yet?
+      ['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach(type =>
+        window.addEventListener(type, () => { touched = true; }, { capture: true, passive: true, once: true }));
+
+      function applyUpdate(reg) {
+        const waiting = reg.waiting;
+        if (!waiting) { location.reload(); return; }
+        updateRequested = true;
+        waiting.postMessage({ type: 'skip-waiting' });
+      }
+      // A page nobody has touched changes to the new version by itself. Once the player has started, only the notice
+      // appears, so a game is never interrupted. sw.js looks for this function's name in saved copies: keep it.
+      function offerUpdate(reg) {
+        if (touched) showUpdateNotice(reg);
+        else applyUpdate(reg);
+      }
       function showUpdateNotice(reg) {
         showToast('update', {
           text: '✨ A new version of the game is ready.',
           tone: 'info',
           actions: [
-            { label: 'Update now', primary: true, id: 'update-now', onClick: () => {
-              const waiting = reg.waiting;
-              if (!waiting) { location.reload(); return; }
-              updateRequested = true;
-              waiting.postMessage({ type: 'skip-waiting' });
-            } },
+            { label: 'Update now', primary: true, id: 'update-now', onClick: () => applyUpdate(reg) },
             { label: 'Later', id: 'update-later', onClick: () => hideToast('update') },
           ],
         });
@@ -10432,10 +10443,10 @@
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('sw.js').then(reg => {
           window.__app.registration = reg;
-          if (reg.waiting && navigator.serviceWorker.controller) showUpdateNotice(reg);
+          if (reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg);
           const watchInstall = nw => {
             if (nw) nw.addEventListener('statechange', () => {
-              if (nw.state === 'installed' && navigator.serviceWorker.controller) showUpdateNotice(reg);
+              if (nw.state === 'installed' && navigator.serviceWorker.controller) offerUpdate(reg);
             });
           };
           watchInstall(reg.installing); // it may already be installing before this line runs

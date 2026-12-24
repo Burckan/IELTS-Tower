@@ -1,7 +1,7 @@
 // Service worker for the IELTS Tower of Cohesion app: keeps the game and Emma's recordings on the device so it works offline.
 // build/release.mjs fills in the build id and the list of voice recordings.
 // Recordings already saved on a device are kept. To replace one under the same name, raise the number in VOICE_CACHE.
-const BUILD = '35f2a28e22';
+const BUILD = '2f0c7bf72f';
 const SHELL_CACHE = 'ielts-tower-shell-' + BUILD;
 const VOICE_CACHE = 'ielts-tower-voice-v1';
 const SHELL = ["index.html", "manifest.webmanifest", "icons/apple-touch-icon.png", "icons/favicon-32.png", "icons/favicon-64.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-192.png", "icons/icon-maskable-512.png", "icons/icon.svg", "run/cover.jpg", "run/run.css", "run/run.js", "run/rules.js", "run/world.js", "run/music.js", "run/three.js"];
@@ -18,8 +18,21 @@ self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
     await cache.addAll(SHELL.map(p => new Request(abs(p), { cache: 'reload' })));
+    // A new version waits until the open page asks for it (offerUpdate in index.html). Copies saved before
+    // 24 December 2026 never ask on their own: players stayed on the old game, without Tower Run, even after
+    // a refresh. For them the new version takes over at once, so the next opening or refresh shows it.
+    if (!(await savedCopiesAskForUpdates())) await self.skipWaiting();
   })());
 });
+
+async function savedCopiesAskForUpdates() {
+  const names = (await caches.keys()).filter(n => /^ielts-tower-shell-/.test(n) && n !== SHELL_CACHE);
+  for (const n of names) {
+    const page = await (await caches.open(n)).match(INDEX_URL);
+    if (!page || !(await page.text()).includes('function offerUpdate(')) return false;
+  }
+  return true;
+}
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {

@@ -12,15 +12,16 @@ Tower Run (3D), with a natural British voice (Emma). It installs as an app and w
 - **Mac Safari:** File → **Add to Dock**.
 
 The first visit saves the whole game (about 36 MB, including every voice recording) on the device.
-After that it opens from its icon with no internet. When a new version is published, the game shows
-"A new version of the game is ready" with an **Update now** button.
+After that it opens from its icon with no internet. When a new version is published, the game changes to it by
+itself as it opens. If the player has already touched the page, it shows "A new version of the game is ready" with an
+**Update now** button instead, so a game is never interrupted.
 
 ## Editing
 `index.html` is the source; there is no separate build. After any change to `index.html`, `run/` or `voice/`:
 
 1. Run `node build/release.mjs`. It lists every recording for offline use and gives `index.html` and `sw.js` the same new build id.
 2. Run `node build/release.mjs --check`.
-3. Push to `main`. GitHub Pages publishes it, and players see the update button.
+3. Push to `main`. GitHub Pages publishes it, and players get it the next time they open the game.
 
 Question ids are positions in `QUESTIONS` and are stored on players' devices, so edit questions in place: never delete or reorder them, and add new ones to `BEYOND`.
 
