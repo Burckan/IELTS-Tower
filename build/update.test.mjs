@@ -98,7 +98,7 @@ test('a saved copy that updates itself decides when to change over, so a game in
 // ---------- one version, never two ----------
 test('sw.js lists the game files and recordings with their sums', () => {
   const inFolder = d => fs.readdirSync(new URL(d, root)).filter(f => !f.startsWith('.')).map(f => d + f);
-  assert.deepEqual(Object.keys(SHELL).sort(), ['index.html', 'manifest.webmanifest', ...inFolder('icons/'), ...inFolder('run/'), ...inFolder('camp/')].sort());
+  assert.deepEqual(Object.keys(SHELL).sort(), ['index.html', 'manifest.webmanifest', ...inFolder('icons/'), ...inFolder('art/'), ...inFolder('run/'), ...inFolder('camp/')].sort());
   assert.deepEqual(Object.keys(VOICE).map(k => `voice/${k}.mp3`).sort(), inFolder('voice/').sort());
   for (const [f, s] of Object.entries(SHELL)) assert.equal(sum(file(f), 12), s, f);
   for (const [k, s] of Object.entries(VOICE)) assert.equal(sum(file(`voice/${k}.mp3`), 8), s, k);

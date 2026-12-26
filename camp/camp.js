@@ -9,6 +9,24 @@ import { MENTORS, MentorChat } from './npc.js';
 
 const SAVE_KEY = 'ielts_tower_camp_v1';
 const W = 960, H = 640;
+let campBgImg = null, campBgReady = false;
+function ensureCampBg() {
+  if (campBgImg) return;
+  campBgImg = new Image();
+  campBgImg.decoding = 'async';
+  campBgImg.onload = () => { campBgReady = true; };
+  campBgImg.src = 'art/camp-bg.jpg';
+}
+const PAINTED_TORCHES = [
+  { x: 350, y: 222, r: 52, color: '255,209,102' },
+  { x: 610, y: 222, r: 52, color: '255,209,102' },
+  { x: 350, y: 396, r: 52, color: '255,209,102' },
+  { x: 610, y: 396, r: 52, color: '255,209,102' },
+  { x: 156, y: 156, r: 74, color: '76,201,255' },
+  { x: 804, y: 164, r: 66, color: '255,209,102' },
+  { x: 806, y: 476, r: 58, color: '255,209,102' },
+  { x: 156, y: 474, r: 54, color: '94,230,168' },
+];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -63,13 +81,13 @@ function drawStarShape(ctx, x, y, outer, inner, rot = 0) {
 }
 
 const ZONES = [
-  { id: 'bridge', name: 'Bridge Forge', action: 'Linker Catch', x: 165, y: 155, r: 95 },
-  { id: 'skylift', name: 'Citadel Sky Lift', action: 'Sky Ascent', x: 795, y: 150, r: 98 },
-  { id: 'kettle', name: 'Base Kettle', action: 'Rest & Review', x: 165, y: 490, r: 92 },
-  { id: 'scribe', name: 'Scribe’s Desk', action: 'Essay Surgery', x: 795, y: 490, r: 96 },
+  { id: 'bridge', name: 'Bridge Forge', action: 'Linker Catch', x: 162, y: 162, r: 96 },
+  { id: 'skylift', name: 'Citadel Sky Lift', action: 'Sky Ascent', x: 804, y: 164, r: 98 },
+  { id: 'kettle', name: 'Base Kettle', action: 'Rest & Review', x: 156, y: 474, r: 94 },
+  { id: 'scribe', name: 'Scribe’s Desk', action: 'Essay Surgery', x: 806, y: 476, r: 96 },
 ];
 
-const GARDEN = { x: 356, y: 238, w: 248, h: 174, pad: 8 };
+const GARDEN = { x: 360, y: 242, w: 240, h: 156, pad: 7 };
 function tileRect(index) {
   const col = index % GRID_COLS, row = Math.floor(index / GRID_COLS);
   const cw = (GARDEN.w - GARDEN.pad * (GRID_COLS + 1)) / GRID_COLS;
@@ -88,14 +106,13 @@ function tileAt(x, y) {
   return -1;
 }
 
-const PORTRAIT = id => id === 'beatrice'
-  ? `<svg class="tc-face" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#273469"/><circle cx="24" cy="26" r="11" fill="#f3d2b3"/><path d="M13 21c2-9 20-9 22 0" fill="#3a2c4a"/><circle cx="20" cy="25" r="3.4" fill="none" stroke="#ffd166" stroke-width="1.6"/><circle cx="28" cy="25" r="3.4" fill="none" stroke="#ffd166" stroke-width="1.6"/><path d="M23.4 25h1.2M20 31h8" stroke="#141a45" stroke-width="1.6" stroke-linecap="round"/></svg>`
-  : `<svg class="tc-face" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#b83244"/><circle cx="24" cy="26" r="11" fill="#f5cca8"/><path d="M12 18h24l-3-7H15z" fill="#141a45"/><path d="M12 18h24" stroke="#ffd166" stroke-width="2.5"/><circle cx="20" cy="24" r="1.9" fill="#141a45"/><circle cx="28" cy="24" r="1.9" fill="#141a45"/><path d="M19 30q5 5 10 0" fill="none" stroke="#141a45" stroke-width="2" stroke-linecap="round"/></svg>`;
+const PORTRAIT = id => `<img class="tc-face" src="art/npc-${id === 'beatrice' ? 'beatrice' : 'bram'}.jpg" alt="" width="56" height="56" decoding="async">`;
 
 let active = null;
 
 export function openTowerCamp(host) {
   if (active) return active;
+  ensureCampBg();
   const esc = host.esc;
   const saved = (() => { try { return JSON.parse(host.load(SAVE_KEY)) || {}; } catch (_) { return {}; } })();
   const state = new CampState(saved);
@@ -583,6 +600,7 @@ export function openTowerCamp(host) {
         ? '<p class="tc-star-badge">★ Gold Star Collector — All 12 courtyard stars found!</p>'
         : `<p style="color:var(--soft);font-size:14px;margin:8px 0 0">Courtyard stars found: ★ ${state.starCount}/${CAMP_STARS.length} (collect all 12 for the Gold Star Collector badge)</p>`;
       box.innerHTML = `<button type="button" class="tc-close" data-close-modal aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+        <figure class="tc-reunion-art"><img src="art/reunion-citadel.jpg" alt="Hot-air balloon arriving at the Band 9 Citadel terrace" width="800" height="450" decoding="async"></figure>
         <h2>Welcome to the Band 9 Citadel!</h2>
         ${starBadge}
         <div class="tc-cast">${PORTRAIT('beatrice')}${PORTRAIT('bram')}</div>
@@ -713,7 +731,7 @@ export function openTowerCamp(host) {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const nf = visualNight; // 0 = golden twilight dusk, 1 = starry midnight Citadel
-    const outerBg = lerpHex('#2b244e', '#0c122d', nf);
+    const outerBg = campBgReady ? lerpHex('#1d274a', '#0c122d', nf) : lerpHex('#2b244e', '#0c122d', nf);
     const innerBg = lerpHex('#382b5e', '#11183b', nf);
     const terraceOuter = lerpHex('#473b73', '#232f5e', nf);
     const terraceInner = lerpHex('#564982', '#2c3a6e', nf);
@@ -722,76 +740,108 @@ export function openTowerCamp(host) {
     ctx.fillStyle = outerBg; ctx.fillRect(0, 0, cw, ch);
     ctx.translate(ox, oy); ctx.scale(scale, scale);
 
-    // Twilight-to-midnight sky with twinkling stars
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
-    skyGrad.addColorStop(0, innerBg);
-    skyGrad.addColorStop(1, lerpHex('#66456c', '#182452', nf));
-    ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, W, H);
-    for (const s of stars) {
-      ctx.globalAlpha = (0.28 + nf * 0.35) + 0.4 * Math.sin(time * 2.5 + s.phase);
-      ctx.fillStyle = '#fff4d2'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-
-    // Courtyard stone terrace
-    ctx.fillStyle = terraceOuter; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.roundRect(52, 56, W - 104, H - 112, 68); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = terraceInner;
-    ctx.beginPath(); ctx.roundRect(78, 82, W - 156, H - 164, 48); ctx.fill();
-
-    // Warm torchlit pathways
-    ctx.strokeStyle = pathCol; ctx.lineWidth = 34; ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(165, 165); ctx.lineTo(480, 325);
-    ctx.moveTo(795, 165); ctx.lineTo(480, 325);
-    ctx.moveTo(165, 485); ctx.lineTo(480, 325);
-    ctx.moveTo(795, 485); ctx.lineTo(480, 325);
-    ctx.stroke();
-
-    // Perimeter hand-crafted cypress trees
-    for (const tr of TREES) {
-      const sway = Math.sin(time * 1.8 + tr.x) * 1.3;
-      ctx.save(); ctx.translate(tr.x, tr.y); ctx.scale(tr.s, tr.s);
-      ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(2, 16, 14, 5.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#5c4230'; ctx.fillRect(-3, 6, 6, 10);
-      ctx.fillStyle = lerpHex('#335c5c', '#1a3846', nf); ctx.strokeStyle = '#0d1430'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(-14, 8); ctx.lineTo(sway, -22); ctx.lineTo(14, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (campBgReady) {
+      // Hand-painted illustrated Citadel Base Courtyard with live dusk-to-midnight lighting
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(0, 0, W, H, 18); ctx.clip();
+      ctx.drawImage(campBgImg, 0, 0, W, H);
+      if (nf < 0.45) {
+        ctx.fillStyle = `rgba(255,194,112,${((1 - nf / 0.45) * 0.13).toFixed(3)})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+      if (nf > 0.01) {
+        ctx.fillStyle = `rgba(8,14,38,${(nf * 0.36).toFixed(3)})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+      // Subtle twinkling night stars in the outer sky border
+      for (const s of stars) {
+        if (s.x > 64 && s.x < W - 64 && s.y > 58 && s.y < H - 58) continue;
+        ctx.globalAlpha = (0.28 + nf * 0.42) + 0.3 * Math.sin(time * 2.5 + s.phase);
+        ctx.fillStyle = '#fff4d2'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      // Live pulsing amber torches, cyan rune forge & golden sky-lift radiance
+      const glowAmt = 0.32 + nf * 0.68;
+      for (const br of PAINTED_TORCHES) {
+        const rad = br.r + nf * 18 + Math.sin(time * 5.2 + br.x) * 3.5;
+        const g = ctx.createRadialGradient(br.x, br.y, 4, br.x, br.y, rad);
+        g.addColorStop(0, `rgba(${br.color},${(0.4 * glowAmt).toFixed(2)})`);
+        g.addColorStop(1, `rgba(${br.color},0)`);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(br.x, br.y, rad, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.restore();
-    }
-
-    // 6 Brass Courtyard Braziers casting warm amber pools that brighten toward midnight
-    const glowAmt = 0.35 + nf * 0.65;
-    for (const br of BRAZIERS) {
-      const g = ctx.createRadialGradient(br.x, br.y - 6, 4, br.x, br.y - 6, 48 + nf * 26);
-      g.addColorStop(0, `rgba(255,209,102,${(0.45 * glowAmt).toFixed(2)})`);
-      g.addColorStop(1, 'rgba(255,209,102,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(br.x, br.y - 6, 48 + nf * 26, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#0e1534'; ctx.fillRect(br.x - 3, br.y - 10, 6, 14);
-      ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(br.x, br.y - 13, 5.5 + Math.sin(time * 7 + br.x) * 0.8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,209,102,.32)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(1, 1, W - 2, H - 2, 18); ctx.stroke();
+    } else {
+      // Twilight-to-midnight sky with twinkling stars (procedural fallback while map decodes)
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+      skyGrad.addColorStop(0, innerBg);
+      skyGrad.addColorStop(1, lerpHex('#66456c', '#182452', nf));
+      ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, W, H);
+      for (const s of stars) {
+        ctx.globalAlpha = (0.28 + nf * 0.35) + 0.4 * Math.sin(time * 2.5 + s.phase);
+        ctx.fillStyle = '#fff4d2'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = terraceOuter; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(52, 56, W - 104, H - 112, 68); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = terraceInner;
+      ctx.beginPath(); ctx.roundRect(78, 82, W - 156, H - 164, 48); ctx.fill();
+      ctx.strokeStyle = pathCol; ctx.lineWidth = 34; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(165, 165); ctx.lineTo(480, 325);
+      ctx.moveTo(795, 165); ctx.lineTo(480, 325);
+      ctx.moveTo(165, 485); ctx.lineTo(480, 325);
+      ctx.moveTo(795, 485); ctx.lineTo(480, 325);
+      ctx.stroke();
+      for (const tr of TREES) {
+        const sway = Math.sin(time * 1.8 + tr.x) * 1.3;
+        ctx.save(); ctx.translate(tr.x, tr.y); ctx.scale(tr.s, tr.s);
+        ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(2, 16, 14, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#5c4230'; ctx.fillRect(-3, 6, 6, 10);
+        ctx.fillStyle = lerpHex('#335c5c', '#1a3846', nf); ctx.strokeStyle = '#0d1430'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(-14, 8); ctx.lineTo(sway, -22); ctx.lineTo(14, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      const glowAmt = 0.35 + nf * 0.65;
+      for (const br of BRAZIERS) {
+        const g = ctx.createRadialGradient(br.x, br.y - 6, 4, br.x, br.y - 6, 48 + nf * 26);
+        g.addColorStop(0, `rgba(255,209,102,${(0.45 * glowAmt).toFixed(2)})`);
+        g.addColorStop(1, 'rgba(255,209,102,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(br.x, br.y - 6, 48 + nf * 26, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0e1534'; ctx.fillRect(br.x - 3, br.y - 10, 6, 14);
+        ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(br.x, br.y - 13, 5.5 + Math.sin(time * 7 + br.x) * 0.8, 0, Math.PI * 2); ctx.fill();
+      }
     }
 
     // Five Chapter Constellation Beacons along the top balustrade
     for (let i = 0; i < 5; i++) {
-      const bx = 300 + i * 90, by = 72, lit = state.ascent >= (i + 1) * 20;
+      const bx = 300 + i * 90, by = 68, lit = state.ascent >= (i + 1) * 20;
       if (lit) {
-        ctx.fillStyle = 'rgba(255,209,102,.36)';
-        ctx.beginPath(); ctx.arc(bx, by, 13 + Math.sin(time * 3 + i) * 2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,209,102,.42)';
+        ctx.beginPath(); ctx.arc(bx, by, 14 + Math.sin(time * 3 + i) * 2, 0, Math.PI * 2); ctx.fill();
       }
       ctx.fillStyle = lit ? '#ffd166' : '#4a5a99'; ctx.strokeStyle = '#0e1534'; ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.arc(bx, by, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
 
     // Central Cohesion Garden
-    ctx.fillStyle = '#1b2652'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(GARDEN.x - 8, GARDEN.y - 8, GARDEN.w + 16, GARDEN.h + 16, 14); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ffd166'; ctx.font = '700 12px -apple-system, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('COHESION GARDEN (SPACE)', GARDEN.x + GARDEN.w / 2, GARDEN.y - 16);
+    if (!campBgReady) {
+      ctx.fillStyle = '#1b2652'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(GARDEN.x - 8, GARDEN.y - 8, GARDEN.w + 16, GARDEN.h + 16, 14); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(10,15,44,.86)';
+    ctx.beginPath(); ctx.roundRect(GARDEN.x + GARDEN.w / 2 - 98, GARDEN.y - 30, 196, 20, 10); ctx.fill();
+    ctx.fillStyle = '#ffd166'; ctx.font = '700 11px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('COHESION GARDEN (SPACE)', GARDEN.x + GARDEN.w / 2, GARDEN.y - 20);
 
     const { nearZone, nearMentor, nearTile } = nearby();
     for (const t of state.tiles) {
       const r = tileRect(t.index), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
-      ctx.fillStyle = t.stage === 'empty' ? '#2c3a6e' : '#1f2b57';
-      ctx.strokeStyle = nearTile === t.index ? '#ffd166' : '#4b5c9b';
+      ctx.fillStyle = campBgReady
+        ? (t.stage === 'empty' ? 'rgba(14,21,52,.32)' : 'rgba(14,21,52,.52)')
+        : (t.stage === 'empty' ? '#2c3a6e' : '#1f2b57');
+      ctx.strokeStyle = nearTile === t.index ? '#ffd166' : campBgReady ? 'rgba(255,209,102,.32)' : '#4b5c9b';
       ctx.lineWidth = nearTile === t.index ? 3 : 1.5;
       ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 8); ctx.fill(); ctx.stroke();
       const s = SEEDS.find(x => x.id === t.seed);
@@ -840,39 +890,45 @@ export function openTowerCamp(host) {
         ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3.5; ctx.setLineDash([7, 5]);
         ctx.beginPath(); ctx.arc(0, 0, 58, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
       }
-      if (z.id === 'bridge') {
-        ctx.fillStyle = '#364685'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect(-48, -26, 96, 54, 10); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#4cc9ff'; ctx.fillRect(-30, -10, 60, 14);
-        ctx.fillStyle = '#ffd166'; ctx.fillRect(-12, 8, 24, 14);
-      } else if (z.id === 'skylift') {
-        if (state.canAscend || nf > 0.4) {
-          ctx.fillStyle = `rgba(255,209,102,${(0.2 + (state.canAscend ? 0.22 : 0)).toFixed(2)})`;
-          ctx.beginPath(); ctx.arc(0, -18, 36 + Math.sin(time * 4) * 5, 0, Math.PI * 2); ctx.fill();
+      if (!campBgReady) {
+        if (z.id === 'bridge') {
+          ctx.fillStyle = '#364685'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(-48, -26, 96, 54, 10); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#4cc9ff'; ctx.fillRect(-30, -10, 60, 14);
+          ctx.fillStyle = '#ffd166'; ctx.fillRect(-12, 8, 24, 14);
+        } else if (z.id === 'skylift') {
+          if (state.canAscend || nf > 0.4) {
+            ctx.fillStyle = `rgba(255,209,102,${(0.2 + (state.canAscend ? 0.22 : 0)).toFixed(2)})`;
+            ctx.beginPath(); ctx.arc(0, -18, 36 + Math.sin(time * 4) * 5, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.fillStyle = '#ffd166'; ctx.strokeStyle = '#0e1534'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(0, -24, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ff5d73'; ctx.fillRect(-8, -45, 16, 42);
+          ctx.fillStyle = '#8d5b32'; ctx.fillRect(-12, 10, 24, 16); ctx.strokeRect(-12, 10, 24, 16);
+        } else if (z.id === 'kettle') {
+          ctx.fillStyle = '#2d4769'; ctx.strokeStyle = '#5ee6a8'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(-42, -20, 84, 50, 10); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#5ee6a8'; ctx.beginPath(); ctx.moveTo(-48, -18); ctx.lineTo(0, -46); ctx.lineTo(48, -18); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#ffd166';
+          ctx.fillRect(-26, -3, 14, 14); ctx.fillRect(12, -3, 14, 14);
+          ctx.strokeStyle = 'rgba(255,255,255,.78)'; ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.moveTo(16, -36); ctx.quadraticCurveTo(22 + Math.sin(time * 3) * 4, -50, 16, -62); ctx.stroke();
+        } else {
+          ctx.fillStyle = '#3a2d66'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(-44, -22, 88, 52, 10); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ffd166'; ctx.fillRect(-35, -8, 10, 14); ctx.fillRect(25, -8, 10, 14);
+          ctx.fillStyle = '#f6f3ea'; ctx.fillRect(-18, -8, 36, 24);
+          ctx.fillStyle = '#ff5d73'; ctx.fillRect(-12, 0, 24, 3); ctx.fillRect(-12, 7, 18, 3);
         }
-        ctx.fillStyle = '#ffd166'; ctx.strokeStyle = '#0e1534'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(0, -24, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#ff5d73'; ctx.fillRect(-8, -45, 16, 42);
-        ctx.fillStyle = '#8d5b32'; ctx.fillRect(-12, 10, 24, 16); ctx.strokeRect(-12, 10, 24, 16);
-      } else if (z.id === 'kettle') {
-        ctx.fillStyle = '#2d4769'; ctx.strokeStyle = '#5ee6a8'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect(-42, -20, 84, 50, 10); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#5ee6a8'; ctx.beginPath(); ctx.moveTo(-48, -18); ctx.lineTo(0, -46); ctx.lineTo(48, -18); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#ffd166';
-        ctx.fillRect(-26, -3, 14, 14); ctx.fillRect(12, -3, 14, 14);
-        ctx.strokeStyle = 'rgba(255,255,255,.78)'; ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.moveTo(16, -36); ctx.quadraticCurveTo(22 + Math.sin(time * 3) * 4, -50, 16, -62); ctx.stroke();
-      } else {
-        ctx.fillStyle = '#3a2d66'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect(-44, -22, 88, 52, 10); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#ffd166'; ctx.fillRect(-35, -8, 10, 14); ctx.fillRect(25, -8, 10, 14);
-        ctx.fillStyle = '#f6f3ea'; ctx.fillRect(-18, -8, 36, 24);
-        ctx.fillStyle = '#ff5d73'; ctx.fillRect(-12, 0, 24, 3); ctx.fillRect(-12, 7, 18, 3);
+      } else if (z.id === 'skylift' && state.canAscend) {
+        ctx.fillStyle = 'rgba(255,209,102,.32)';
+        ctx.beginPath(); ctx.arc(0, -10, 44 + Math.sin(time * 4) * 7, 0, Math.PI * 2); ctx.fill();
       }
-      ctx.fillStyle = '#0a0f2c';
-      ctx.beginPath(); ctx.roundRect(-64, 34, 128, 22, 11); ctx.fill();
-      ctx.fillStyle = '#ffd166'; ctx.font = '700 11.5px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(z.name, 0, 45);
+      ctx.fillStyle = activeZ ? '#ffd166' : 'rgba(10,15,44,.9)';
+      ctx.beginPath(); ctx.roundRect(-66, 48, 132, 22, 11); ctx.fill();
+      ctx.strokeStyle = activeZ ? '#fff' : 'rgba(255,209,102,.42)'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.fillStyle = activeZ ? '#141a45' : '#ffd166'; ctx.font = '700 11.5px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(z.name, 0, 59);
       ctx.restore();
     }
 

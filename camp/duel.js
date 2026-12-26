@@ -1,0 +1,291 @@
+// Tower of Cohesion — 2-Player IELTS Duel Arena (same keyboard or classroom smartboard).
+// Player 1: A / S / D (left touch pad) · Player 2: J / K / L (right touch pad).
+import { TowerDuelMatch, WINS_NEEDED } from './duel-rules.js';
+
+const P1_KEYS = { a: 0, s: 1, d: 2 };
+const P2_KEYS = { j: 0, k: 1, l: 2 };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+let active = null;
+
+export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
+  if (active) return active;
+  const esc = host.esc;
+  const match = new TowerDuelMatch(host.items(), { names });
+  const backTo = document.activeElement;
+  const root = document.createElement('div');
+  root.id = 'tower-duel';
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-modal', 'true');
+  root.setAttribute('aria-label', 'IELTS Duel Arena');
+  root.innerHTML = `
+    <div class="td-top">
+      <div class="td-f is-p1">
+        <div class="td-fn"><b>${esc(match.fighters[0].name)}</b><span class="td-pips" data-pips="0"></span></div>
+        <div class="td-hp"><i data-hp="0"></i></div>
+        <div class="td-meta"><span data-combo="0"></span><span class="td-ktag">A · S · D</span></div>
+      </div>
+      <div class="td-clock">
+        <span data-round>ROUND 1</span>
+        <strong data-clock>60</strong>
+        <button type="button" class="td-exit" data-leave>Exit</button>
+      </div>
+      <div class="td-f is-p2">
+        <div class="td-fn"><span class="td-pips" data-pips="1"></span><b>${esc(match.fighters[1].name)}</b></div>
+        <div class="td-hp"><i data-hp="1"></i></div>
+        <div class="td-meta"><span class="td-ktag">J · K · L</span><span data-combo="1"></span></div>
+      </div>
+    </div>
+
+    <div class="td-stage">
+      <canvas width="900" height="310" aria-label="Citadel Bridge Duel Arena"></canvas>
+      <div class="td-banner" data-banner>ROUND 1 — FIGHT!</div>
+    </div>
+
+    <section class="td-qcard" aria-live="polite">
+      <p class="td-sent" data-sent></p>
+      <div class="td-opts" data-opts></div>
+    </section>
+
+    <div class="td-pads">
+      <div class="td-pad is-p1" role="group" aria-label="${esc(match.fighters[0].name)} choices">
+        ${['A', 'S', 'D'].map((k, i) => `<button type="button" data-p="0" data-c="${i}"><kbd>${k}</kbd><span></span></button>`).join('')}
+      </div>
+      <div class="td-pad is-p2" role="group" aria-label="${esc(match.fighters[1].name)} choices">
+        ${['J', 'K', 'L'].map((k, i) => `<button type="button" data-p="1" data-c="${i}"><kbd>${k}</kbd><span></span></button>`).join('')}
+      </div>
+    </div>
+    <div class="td-end" hidden></div>
+  `;
+
+  const $ = q => root.querySelector(q);
+  const canvas = $('canvas'), ctx = canvas.getContext('2d'), endWrap = $('.td-end');
+  document.body.appendChild(root);
+  document.body.classList.add('run-open');
+  const app = document.getElementById('app-root');
+  if (app) app.inert = true;
+
+  const tone = (k, n) => host.tone && host.tone(k, n);
+  let done = false, raf = 0, last = 0, time = 0, pauseNext = 0, shake = 0, bannerTimer = 1.4;
+  const anim = [
+    { baseX: 250, lunge: 0, hurt: 0, special: 0, ko: false },
+    { baseX: 650, lunge: 0, hurt: 0, special: 0, ko: false },
+  ];
+  const sparks = [], floats = [];
+  const addSparks = (x, y, color, count = 24) => {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 190;
+      sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.65, max: 0.65, color });
+    }
+  };
+  const addFloat = (x, y, text, color) => floats.push({ x, y, text, color, life: 1.05, max: 1.05 });
+
+  function showBanner(text, sec = 1.4) {
+    const b = $('[data-banner]');
+    b.textContent = text;
+    b.hidden = false;
+    bannerTimer = sec;
+  }
+
+  function syncHud() {
+    $('[data-round]').textContent = `ROUND ${match.round}`;
+    $('[data-clock]').textContent = String(Math.ceil(match.clock));
+    for (const i of [0, 1]) {
+      const f = match.fighters[i];
+      $(`[data-hp="${i}"]`).style.width = `${f.hp}%`;
+      $(`[data-pips="${i}"]`).innerHTML = Array.from({ length: WINS_NEEDED }, (_, k) => `<b class="${k < f.wins ? 'is-won' : ''}"></b>`).join('');
+      const el = $(`[data-combo="${i}"]`);
+      el.textContent = f.combo >= 2 ? `${f.combo} HITS — SPECIAL NEXT!` : f.combo === 1 ? '1 HIT' : '';
+      el.className = f.combo >= 2 ? 'is-hot' : '';
+    }
+  }
+
+  function syncPrompt() {
+    const p = match.prompt;
+    const btns = root.querySelectorAll('.td-pad button');
+    if (!p) { btns.forEach(b => { b.disabled = true; }); return; }
+    $('[data-sent]').innerHTML = esc(p.q.q).replace('________', '<span class="td-gap">___</span>');
+    $('[data-opts]').innerHTML = p.options.map((o, i) => `<span><b>${i + 1}</b> ${esc(o)}</span>`).join('');
+    btns.forEach(b => {
+      const pi = Number(b.dataset.p), ci = Number(b.dataset.c);
+      b.disabled = match.fighters[pi].lock > 0 || match.promptTried[pi];
+      b.querySelector('span').textContent = p.options[ci];
+    });
+  }
+
+  function handlePick(player, choice) {
+    if (done || pauseNext > 0) return;
+    const res = match.pick(player, choice);
+    if (!res) return;
+    if (res.type === 'hit') {
+      if (!res.ko) { $('[data-banner]').hidden = true; bannerTimer = 0; }
+      const att = anim[res.attacker], def = anim[res.defender];
+      att.lunge = 1; def.hurt = 1;
+      if (res.special) att.special = 1;
+      shake = res.special ? 14 : 7;
+      addSparks(def.baseX, 170, res.special ? '#ffd166' : res.attacker === 0 ? '#4cc9ff' : '#ff5d73', res.special ? 42 : 24);
+      addFloat(def.baseX, 122, `${res.special ? 'BAND 9 SPECIAL! ' : res.counter ? 'COUNTER! ' : ''}-${res.dmg}`, res.special ? '#ffd166' : '#fff');
+      tone(res.special ? 'chapter' : 'correct', res.combo);
+      if (host.speak && host.label) host.speak(`${host.label(res.q.o[0])}.`);
+      if (res.ko) {
+        def.ko = true;
+        tone('victory');
+        showBanner(res.matchWinner >= 0 ? `KO! ${match.fighters[res.matchWinner].name.toUpperCase()} WINS!` : `KO! ${match.fighters[res.attacker].name.toUpperCase()} TAKES ROUND ${match.round}`, 2.4);
+        pauseNext = 2.1;
+      } else {
+        pauseNext = 0.9;
+      }
+      syncHud(); syncPrompt();
+      if (res.matchWinner >= 0) setTimeout(showVictory, 1850);
+    } else if (res.type === 'miss') {
+      anim[res.player].hurt = 0.45;
+      tone('wrong', 0);
+      addFloat(anim[res.player].baseX, 126, 'GUARD OPEN!', '#ff8596');
+      syncPrompt();
+    } else if (res.type === 'both-miss') {
+      tone('wrong', 0);
+      showBanner(`Answer: ${res.right}`, 1.2);
+      pauseNext = 1.25;
+      syncPrompt();
+    }
+  }
+
+  function showVictory() {
+    if (done) return;
+    const win = match.fighters[match.winner] || match.fighters[0];
+    const [a, b] = match.fighters;
+    endWrap.innerHTML = `<div class="td-card">
+      <h2>${esc(win.name)} wins the IELTS Duel!</h2>
+      <p>${esc(a.name)}: ${a.wins} rounds · ${a.hits} hits · best ${a.bestCombo}× combo (${a.specials} specials)<br>
+      ${esc(b.name)}: ${b.wins} rounds · ${b.hits} hits · best ${b.bestCombo}× combo (${b.specials} specials)</p>
+      ${match.missed.length ? `<h3>Linkers to review</h3><ul>${match.missed.slice(0, 6).map(q => `<li><b>${esc(q.o[0])}</b> — ${esc(q.q.replace('________', q.o[0]))}</li>`).join('')}</ul>` : '<p class="td-perf">Flawless Band 9 accuracy!</p>'}
+      <div class="td-erow"><button type="button" class="td-go" data-again>Rematch</button><button type="button" class="td-alt" data-back>Lobby</button></div>
+    </div>`;
+    endWrap.hidden = false;
+    endWrap.querySelector('[data-again]').addEventListener('click', () => { close(); openTowerDuel(host, names); });
+    endWrap.querySelector('[data-back]').addEventListener('click', close);
+  }
+
+  function drawFighter(f, i) {
+    const dir = i === 0 ? 1 : -1;
+    const x = f.baseX + dir * f.lunge * 115 - dir * f.hurt * 24;
+    const y = 204 + (f.ko ? 36 : Math.sin(time * 5 + i * 2) * 4);
+    ctx.save(); ctx.translate(x, y);
+    if (f.ko) ctx.rotate(-dir * 1.25);
+    ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.ellipse(0, 38, 30, 9, 0, 0, Math.PI * 2); ctx.fill();
+    if (f.special > 0) {
+      const w = (1 - f.special) * 350 + 40;
+      const g = ctx.createLinearGradient(0, 0, dir * w, 0);
+      g.addColorStop(0, 'rgba(255,209,102,.95)'); g.addColorStop(1, 'rgba(255,209,102,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(dir > 0 ? 14 : -14 - w, -26, w, 40, 20); ctx.fill();
+    }
+    ctx.fillStyle = f.hurt > 0.5 ? '#fff' : i === 0 ? '#2b82c9' : '#c7344b';
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(-20, -24, 40, 48, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f5d2b0'; ctx.beginPath(); ctx.arc(0, -40, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#141a45';
+    ctx.beginPath(); ctx.arc(dir * 5, -41, 2.2, 0, Math.PI * 2); ctx.arc(dir * 11, -41, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#141a45'; ctx.beginPath(); ctx.roundRect(-22, -59, 44, 11, 4); ctx.fill();
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(dir * 14, -52, 4, 14);
+    if (f.lunge > 0.15) {
+      ctx.strokeStyle = f.special > 0 ? '#ffd166' : '#4cc9ff'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(dir * 26, -12, 34, dir > 0 ? -1.1 : Math.PI - 1.1, dir > 0 ? 0.9 : Math.PI + 0.9); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawArena() {
+    ctx.save();
+    if (shake > 0.2) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    const sky = ctx.createLinearGradient(0, 0, 0, 310);
+    sky.addColorStop(0, '#0a0f2c'); sky.addColorStop(0.65, '#1d2b64'); sky.addColorStop(1, '#362e66');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, 900, 310);
+    ctx.fillStyle = 'rgba(255,244,210,.78)';
+    for (let i = 0; i < 28; i++) ctx.fillRect((i * 113) % 880 + 10, 12 + (i * 37) % 135, 2.2, 2.2);
+    // Distant Citadel spire
+    ctx.fillStyle = 'rgba(255,209,102,.16)'; ctx.beginPath(); ctx.arc(450, 88, 66, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#222f66'; ctx.fillRect(426, 92, 48, 138);
+    ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.moveTo(418, 92); ctx.lineTo(450, 48); ctx.lineTo(482, 92); ctx.closePath(); ctx.fill();
+    // Stone bridge floor
+    ctx.fillStyle = '#293568'; ctx.fillRect(0, 230, 900, 80);
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(0, 230, 900, 4);
+    for (const bx of [135, 450, 765]) {
+      const g = ctx.createRadialGradient(bx, 148, 4, bx, 148, 64);
+      g.addColorStop(0, 'rgba(255,209,102,.4)'); g.addColorStop(1, 'rgba(255,209,102,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, 148, 64, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(bx, 148, 7, 0, Math.PI * 2); ctx.fill();
+    }
+    drawFighter(anim[0], 0); drawFighter(anim[1], 1);
+    for (const s of sparks) { ctx.globalAlpha = clamp(s.life / s.max, 0, 1); ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(s.x, s.y, 4.5, 0, Math.PI * 2); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    for (const fl of floats) { ctx.globalAlpha = clamp(fl.life / fl.max, 0, 1); ctx.fillStyle = fl.color; ctx.font = '800 22px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(fl.text, fl.x, fl.y); }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  function step(dt) {
+    time += dt;
+    shake = Math.max(0, shake - dt * 28);
+    if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) $('[data-banner]').hidden = true; }
+    for (const a of anim) { a.lunge = Math.max(0, a.lunge - dt * 3.4); a.hurt = Math.max(0, a.hurt - dt * 2.8); a.special = Math.max(0, a.special - dt * 2.2); }
+    for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 260 * dt; s.life -= dt; if (s.life <= 0) sparks.splice(i, 1); }
+    for (let i = floats.length - 1; i >= 0; i--) { const fl = floats[i]; fl.y -= 42 * dt; fl.life -= dt; if (fl.life <= 0) floats.splice(i, 1); }
+
+    if (pauseNext > 0) {
+      pauseNext -= dt;
+      if (pauseNext <= 0 && !match.over) {
+        if (match.roundOver) { anim[0].ko = false; anim[1].ko = false; match.startNextRound(); showBanner(`ROUND ${match.round} — FIGHT!`, 1.4); }
+        else match.nextPrompt();
+        syncHud(); syncPrompt();
+      }
+    } else if (!match.over) {
+      const beforeLock = [match.fighters[0].lock > 0, match.fighters[1].lock > 0];
+      const ev = match.tick(dt);
+      const afterLock = [match.fighters[0].lock > 0, match.fighters[1].lock > 0];
+      if (beforeLock[0] !== afterLock[0] || beforeLock[1] !== afterLock[1]) syncPrompt();
+      $('[data-clock]').textContent = String(Math.ceil(match.clock));
+      if (ev) {
+        if (ev.type === 'sudden-death') { showBanner('SUDDEN DEATH! +15s', 1.6); tone('chapter'); }
+        else if (ev.type === 'timeout') {
+          tone('victory');
+          showBanner(ev.matchWinner >= 0 ? `TIME! ${match.fighters[ev.matchWinner].name.toUpperCase()} WINS!` : `TIME! ${match.fighters[ev.winner].name.toUpperCase()} TAKES ROUND ${match.round}`, 2.1);
+          pauseNext = 2.0; syncHud(); syncPrompt();
+          if (ev.matchWinner >= 0) setTimeout(showVictory, 1850);
+        }
+      }
+    }
+    drawArena();
+  }
+
+  function loop(t) { raf = requestAnimationFrame(loop); if (!last) { last = t; return; } const dt = Math.min(0.05, (t - last) / 1000); last = t; if (!done) step(dt); }
+
+  root.querySelectorAll('.td-pad button').forEach(b => b.addEventListener('click', () => handlePick(Number(b.dataset.p), Number(b.dataset.c))));
+  $('[data-leave]').addEventListener('click', close);
+
+  function onKey(e) {
+    if (done || e.metaKey || e.ctrlKey || e.altKey || e.repeat || !endWrap.hidden) return;
+    e.stopPropagation();
+    if (e.key === 'Escape') { e.preventDefault(); return close(); }
+    const k = e.key.toLowerCase();
+    if (k in P1_KEYS) { e.preventDefault(); handlePick(0, P1_KEYS[k]); }
+    else if (k in P2_KEYS) { e.preventDefault(); handlePick(1, P2_KEYS[k]); }
+  }
+  window.addEventListener('keydown', onKey, true);
+
+  function close() {
+    if (done) return;
+    done = true; cancelAnimationFrame(raf); window.removeEventListener('keydown', onKey, true);
+    if (host.hush) host.hush();
+    root.remove(); document.body.classList.remove('run-open');
+    if (app) app.inert = false;
+    active = null; delete window.__towerDuel;
+    if (host.closed) host.closed();
+    if (backTo && backTo.focus) backTo.focus({ preventScroll: true });
+  }
+
+  syncHud(); syncPrompt(); drawArena();
+  last = performance.now(); raf = requestAnimationFrame(loop);
+  active = { match, handlePick, close };
+  window.__towerDuel = active;
+  return active;
+}

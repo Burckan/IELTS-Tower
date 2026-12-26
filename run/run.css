@@ -41,6 +41,8 @@ body.run-open #ambient-backdrop, body.run-open #fx-canvas, body.run-open #milest
 .tr-flash small { display: block; font-family: var(--font-sans); font-size: max(.5em, 14px); font-weight: 700; color: #fff; }
 
 .tr-lanes { position: absolute; inset: auto 0 0; padding: 0 max(10px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 840px; margin: 0 auto; }
+.tr-lanes.is-bonus { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tr-lanes.is-bonus [data-lane="0"] { order: 1; } .tr-lanes.is-bonus [data-lane="1"] { order: 2; } .tr-lanes.is-bonus [data-slide] { order: 3; } .tr-lanes.is-bonus [data-lane="2"] { order: 4; }
 #tower-run .tr-lane { min-height: 82px; padding: 10px 8px 12px; border-radius: 18px; background: var(--glass); border-top: 5px solid var(--lane); font-size: clamp(15px, 4.1vw, 21px); font-weight: 700; line-height: 1.22; text-align: center; display: grid; align-content: center; gap: 3px; hyphens: none; transition: background .16s, transform .16s, opacity .2s; }
 #tower-run .tr-lane span { display: block; min-width: 0; }
 #tower-run .tr-lane small { font-size: 12px; font-weight: 700; color: inherit; opacity: .85; }

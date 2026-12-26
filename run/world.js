@@ -253,21 +253,22 @@ function buildClimber() {
   scarf.frustumCulled = false;
   chest.add(scarf);
 
-  let phase = 0, roll2 = 0, squash = 0;
-  function pose(dt, { speed, pull = 0, air = 0, mode = 'run', time = 0 }) {
+  let phase = 0, roll2 = 0, squash = 0, duck = 0;
+  function pose(dt, { speed, pull = 0, air = 0, slide = 0, mode = 'run', time = 0 }) {
     const k = Math.min(1, speed / 11), run = mode === 'run' ? k : 0;
-    phase += dt * (mode === 'run' ? 3.2 + speed * 0.72 : 0);
+    duck += ((mode === 'run' && air <= 0 ? slide : 0) - duck) * Math.min(1, dt * 16);
+    phase += dt * (mode === 'run' ? (3.2 + speed * 0.72) * (1 - duck * 0.75) : 0);
     const sw = Math.sin(phase), co = Math.cos(phase), calm = 1 - run, breathe = Math.sin(time * 2.2) * 0.03 * calm;
-    const amp = run * (air > 0 ? 0.35 : 1);
+    const amp = run * (air > 0 ? 0.35 : 1) * (1 - duck);
     const set = (L, sgn) => {
-      L.hip.rotation.x = sgn * sw * 0.98 * amp + 0.12 * run + (air > 0 ? (sgn > 0 ? 0.9 : -0.25) : 0);
-      L.knee.rotation.x = -(0.12 + 1.45 * Math.max(0, sgn * co * 0.9 + 0.2) * amp + (air > 0 ? (sgn > 0 ? 1.15 : 0.7) : 0));
+      L.hip.rotation.x = (sgn * sw * 0.98 * amp + 0.12 * run + (air > 0 ? (sgn > 0 ? 0.9 : -0.25) : 0)) * (1 - duck) + (sgn > 0 ? -1.15 : -0.45) * duck;
+      L.knee.rotation.x = -(0.12 + 1.45 * Math.max(0, sgn * co * 0.9 + 0.2) * amp + (air > 0 ? (sgn > 0 ? 1.15 : 0.7) : 0)) * (1 - duck) - (sgn > 0 ? 0.15 : 1.55) * duck;
     };
     set(legL, 1); set(legR, -1);
     const armPose = (A, sgn) => {
-      A.sh.rotation.x = -sgn * sw * 0.85 * amp + breathe;
-      A.sh.rotation.z = sgn * (-0.14 - 0.05 * calm);
-      A.el.rotation.x = 0.25 + 1.15 * run;
+      A.sh.rotation.x = (-sgn * sw * 0.85 * amp + breathe) * (1 - duck) + 0.45 * duck;
+      A.sh.rotation.z = sgn * (-0.14 - 0.05 * calm) * (1 - duck) + sgn * (-0.95) * duck;
+      A.el.rotation.x = (0.25 + 1.15 * run) * (1 - duck) + 0.7 * duck;
     };
     armPose(armL, 1); armPose(armR, -1);
     if (air > 0) { armL.sh.rotation.z = -1.0; armR.sh.rotation.z = 1.0; }
@@ -281,10 +282,10 @@ function buildClimber() {
     if (mode === 'cheer') { armL.sh.rotation.set(0, 0, -2.7 + Math.sin(time * 9) * 0.2); armR.sh.rotation.set(0, 0, 2.7 - Math.sin(time * 9) * 0.2); }
     roll2 += (pull - roll2) * Math.min(1, dt * 12);
     squash = Math.max(0, squash - dt * 5);
-    body.position.y = Math.abs(co) * 0.11 * amp - squash * 0.14 + breathe * 0.4;
-    body.rotation.set(-0.2 * run + (mode === 'teeter' ? 0.16 + Math.sin(time * 7) * 0.12 : 0), -roll2 * 0.35, -roll2 * 0.3);
+    body.position.y = Math.abs(co) * 0.11 * amp - squash * 0.14 - duck * 0.56 + breathe * 0.4;
+    body.rotation.set((-0.2 * run) * (1 - duck) + duck * 0.78 + (mode === 'teeter' ? 0.16 + Math.sin(time * 7) * 0.12 : 0), -roll2 * 0.35, -roll2 * 0.3);
     chest.rotation.y = sw * 0.16 * amp;
-    head.rotation.x = 0.14 * run - 0.05; head.rotation.y = -sw * 0.1 * amp + (calm > 0.6 && mode === 'run' ? Math.sin(time * 0.8) * 0.5 : 0);
+    head.rotation.x = (0.14 * run - 0.05) * (1 - duck) - 0.58 * duck; head.rotation.y = -sw * 0.1 * amp + (calm > 0.6 && mode === 'run' ? Math.sin(time * 0.8) * 0.5 : 0);
     lampHang.rotation.x = Math.sin(phase * 1 + 1) * 0.5 * amp;
     const wind = 0.25 + run * 0.95;
     for (let i = 0; i < N; i++) {
@@ -499,9 +500,12 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   const coinGeo = new T.CylinderGeometry(0.42, 0.42, 0.12, 14); coinGeo.rotateX(Math.PI / 2);
   const coinMesh = new T.InstancedMesh(coinGeo, new T.MeshLambertMaterial({ color: '#ffc42e', emissive: '#a86400' }), 60);
   coinMesh.frustumCulled = false; coinMesh.castShadow = true; coinMesh.count = 0; scene.add(coinMesh);
-  let coins = [], books = [];
+  let coins = [], books = [], arches = [];
   const bookGeo = new T.BoxGeometry(1, 1, 1), pageMat = new T.MeshLambertMaterial({ color: '#f3e8cf' });
   const covers = ['#c2453d', '#2f6db5', '#2f8f6b', '#d99a2b', '#7a54b8'].map(c => new T.MeshLambertMaterial({ color: c }));
+  const archPostMat = new T.MeshLambertMaterial({ color: '#454e75' });
+  const archBeamMat = new T.MeshLambertMaterial({ color: '#b83244', emissive: '#380b12' });
+  const archTrimMat = new T.MeshLambertMaterial({ color: '#ffd166', emissive: '#6e4a00' });
   function bookStack(s, lane, seed) {
     const g = new T.Group();
     let y = 0;
@@ -515,6 +519,32 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     place(g, s, LANES[lane], RISE);
     scene.add(g);
     return { s, lane, g, hit: false };
+  }
+  function archBeam(s, lane) {
+    const g = new T.Group();
+    for (const sx of [-1.32, 1.32]) {
+      const post = new T.Mesh(bookGeo, archPostMat);
+      post.scale.set(0.22, 2.45, 0.24);
+      post.position.set(sx, 1.225, 0);
+      post.castShadow = true;
+      g.add(post);
+    }
+    const bar = new T.Group();
+    const beam = new T.Mesh(bookGeo, archBeamMat);
+    beam.scale.set(2.84, 0.78, 0.38);
+    beam.castShadow = true;
+    const trimTop = new T.Mesh(bookGeo, archTrimMat);
+    trimTop.scale.set(2.94, 0.13, 0.44);
+    trimTop.position.y = 0.42;
+    const trimBot = new T.Mesh(bookGeo, archTrimMat);
+    trimBot.scale.set(2.94, 0.13, 0.44);
+    trimBot.position.y = -0.42;
+    bar.add(beam, trimTop, trimBot);
+    bar.position.y = 1.9;
+    g.add(bar);
+    place(g, s, LANES[lane], RISE);
+    scene.add(g);
+    return { s, lane, g, bar, hit: false };
   }
 
   // ---------- state ----------
@@ -596,12 +626,12 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   let warm = false;
   function prepare(s) {
     warm = true;
-    const had = [slabs.count, coinMesh.count], b = bookStack(s + 8, 1, 1);
+    const had = [slabs.count, coinMesh.count], b = bookStack(s + 8, 1, 1), a = archBeam(s + 11, 1);
     m4.makeScale(0, 0, 0); slabs.setMatrixAt(0, m4); coinMesh.setMatrixAt(0, m4);
     slabs.count = Math.max(1, had[0]); coinMesh.count = Math.max(1, had[1]);
     slabs.instanceMatrix.needsUpdate = coinMesh.instanceMatrix.needsUpdate = true;
     renderer.render(scene, camera);
-    [slabs.count, coinMesh.count] = had; scene.remove(b.g);
+    [slabs.count, coinMesh.count] = had; scene.remove(b.g); scene.remove(a.g);
   }
 
   const world = {
@@ -631,8 +661,10 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     },
     setCoins(list) { coins = list.map(c => ({ ...c, taken: false })); },
     setBooks(list) { books.forEach(b => scene.remove(b.g)); books = list.map((b, i) => bookStack(b.s, b.lane, b.s + i)); },
-    get coins() { return coins; }, get books() { return books; },
+    setArches(list) { arches.forEach(a => scene.remove(a.g)); arches = list.map(a => archBeam(a.s, a.lane)); },
+    get coins() { return coins; }, get books() { return books; }, get arches() { return arches; },
     kick(b) { b.hit = true; b.v = [(rand(b.s) - 0.5) * 5, 6, 0]; b.t = 0; },
+    knockArch(a) { a.hit = true; a.t = 0; },
     land: () => climber.land(),
     burst(s, lat, h, color, n, power = 5, size = 0.7, gravity = 7) {
       const c = new T.Color(color), p = new T.Vector3(...at(s, lat, s * SLOPE + h)), v = new T.Vector3();
@@ -668,9 +700,10 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       const { s, lat } = view;
       layRoad(s); moveSlabs();
       place(climber.root, s, lat, RISE * 0.6 + view.h);
-      climber.pose(dt, { speed: view.speed, pull: view.pull, air: view.h, mode: view.mode, time });
+      climber.pose(dt, { speed: view.speed, pull: view.pull, air: view.h, slide: view.slide || 0, mode: view.mode, time });
       place(glowHold, s + 0.6, lat, RISE + 0.12); glow.visible = view.mode !== 'teeter';
-      if (view.speed > 6 && view.h === 0 && Math.random() < dt * 14) this.burst(s - 0.3, lat, 0.25, '#8f7f6a', 1, 0.9, 0.5, 1);
+      if (view.speed > 6 && view.h === 0 && Math.random() < dt * (view.slide > 0.1 ? 26 : 14)) this.burst(s - 0.3, lat, 0.25, view.slide > 0.1 ? '#ffd76a' : '#8f7f6a', 1, 0.9, 0.5, 1);
+      if ((view.sprint || view.speed > 17) && !reducedMotion && Math.random() < dt * 18) this.burst(s + 9, lat + (Math.random() - 0.5) * 5.2, 0.7 + Math.random() * 2.6, '#ffd76a', 1, 1.8, 0.42, 0);
       if (Math.random() < dt * 3) this.burst(s + 8 + Math.random() * 26, (Math.random() - 0.5) * 12, 1 + Math.random() * 5, '#ffb45a', 1, 0.5, 0.35, -0.4);
 
       // gates (gone before a pillar can fill the picture)
@@ -693,6 +726,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       }
       coinMesh.count = n; coinMesh.instanceMatrix.needsUpdate = true;
       for (const b of books) if (b.hit) { b.t += dt; b.g.position.y += (6 - b.t * 20) * dt; b.g.rotation.x += dt * 5; b.g.rotation.z += dt * 3 * (b.v[0] > 0 ? 1 : -1); b.g.visible = b.t < 1.2; }
+      for (const a of arches) if (a.hit) { a.t += dt; a.bar.position.y += (7 - a.t * 14) * dt; a.bar.rotation.x -= dt * 6; a.bar.visible = a.t < 1.1; }
       sparks.update(dt);
 
       // clouds and hills
@@ -710,7 +744,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       if (Math.abs(s - camS) > 6) camS = s;
       camLat += (lat - camLat) * k;
       orbit += dt;
-      const back = view.title ? (tall ? 8.2 : 7.4) : tall ? 8.6 : 7.6, high = view.title ? 2.5 : tall ? 4.9 : 4.2;
+      const back = view.title ? (tall ? 8.2 : 7.4) : tall ? 8.6 : 7.6, high = (view.title ? 2.5 : tall ? 4.9 : 4.2) - (view.slide || 0) * 0.45;
       const side = view.title && !reducedMotion ? Math.sin(orbit * 0.22) * 1.6 + 1.3 : 0;
       const eye = at(camS - back, camLat * (tall ? 0.72 : 0.55) + side, (camS - back) * SLOPE + high + view.h * 0.25);
       const look = at(camS + 8, camLat * 0.45 + (view.title ? -0.6 : 0), (camS + 8) * SLOPE + (view.title ? 3.0 : tall ? 0.4 : 0.9));
@@ -718,7 +752,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       const j = shake * shake * 0.5;
       camera.position.set(eye[0] + (Math.random() - 0.5) * j, eye[1] + (Math.random() - 0.5) * j, eye[2] + (Math.random() - 0.5) * j);
       camera.lookAt(look[0], look[1], look[2]);
-      const wantFov = (tall ? 72 : 56) + (reducedMotion ? 0 : view.sprint ? 13 : Math.max(0, view.speed - 11) * 0.7);
+      const wantFov = (tall ? 72 : 56) + (reducedMotion ? 0 : view.sprint ? 16 : Math.max(0, view.speed - 11) * 0.85);
       fov += (wantFov - fov) * Math.min(1, dt * 5);
       camera.fov = fov;
       // Shift the picture so the climber stays in the free space between the sentence and the buttons.
