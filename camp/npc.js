@@ -9,7 +9,7 @@ export const MENTORS = {
     role: 'Citadel Grammarian',
     robe: '#273469',
     trim: '#ffd166',
-    greeting: 'Welcome to Base Camp. Someone carved “despite of” onto the archway again, so I am trusting you with a real sentence.',
+    greeting: 'Welcome to Base Camp. Someone carved “despite of” onto the archway again, so I am trusting you with a genuine Band 8 sentence.',
   },
   bram: {
     id: 'bram',
@@ -17,7 +17,7 @@ export const MENTORS = {
     role: 'Essay Peddler',
     robe: '#b83244',
     trim: '#ffd166',
-    greeting: 'STEP RIGHT UP!! SPECIAL OFFER: 40% OFF THE CONCEPT OF “ON THE OTHER HAND”!! Pay me ONE crisp IELTS sentence and get free Cohesion Sparks!',
+    greeting: 'STEP RIGHT UP!! SPECIAL OFFER: 40% OFF THE CONCEPT OF “ON THE OTHER HAND”!! Pay me ONE crisp Band 8-9 IELTS sentence and claim free Cohesion Sparks!',
   },
 };
 
@@ -27,6 +27,9 @@ const COMMA_ADVERBS = new Set([
   'for instance', 'for example', 'in addition', 'in contrast', 'as a result',
   'on the other hand', 'first and foremost', 'to illustrate',
 ]);
+
+const FORMAL_LEXIS = /\b(policy|policies|urban|economic|economy|emissions?|infrastructure|investment|public|research|education|sustainable|sustainability|funding|commuters?|residents?|government|renewable|healthcare|productivity|significant(?:ly)?|substantial(?:ly)?|evidence|impact|consequences?|inequality|population|technology|regulation|transport|transition|efficiency|environmental|academic|societ(?:y|al)|consumption|development|innovation|global|curriculum|legislation|initiative|employment|affordable|congestion)\b/i;
+const CASUAL_REGISTER = /\b(don't|doesn't|didn't|can't|won't|isn't|aren't|it's|they're|we're|gonna|wanna|kinda|lots of|a lot of|stuff|things|super|cool)\b/i;
 
 export function evaluateLinkerSentence(raw, targetLinker) {
   const trimmed = String(raw || '').trim();
@@ -55,15 +58,27 @@ export function evaluateLinkerSentence(raw, targetLinker) {
     return { ok: false, reason: 'short' };
   }
 
-  // Punctuation hint for sentence-initial conjunctive adverbs (friendly polish, still passes if well-formed, warns if missing comma)
+  // Punctuation & semicolon vs comma-splice tips for conjunctive adverbs (friendly Band 8-9 polish; still rewards well-formed sentences)
   if (COMMA_ADVERBS.has(want)) {
     const startsWith = new RegExp(`^${escaped}\\b`, 'i').test(trimmed);
     const hasComma = new RegExp(`^${escaped}\\s*,`, 'i').test(trimmed);
     if (startsWith && !hasComma) {
       return {
         ok: true,
-        polish: `Tip: put a comma right after sentence-initial “${targetLinker},” in IELTS Academic Writing.`,
+        polish: `Band 8-9 tip: put a comma right after sentence-initial “${targetLinker},” in IELTS Academic Writing.`,
       };
+    }
+    const spliceMatch = trimmed.match(new RegExp(`([^;.?!]+),\\s*(${escaped})\\b(\\s*,)?(.*)`, 'i'));
+    if (spliceMatch && !startsWith) {
+      const beforeWords = spliceMatch[1].trim().split(/\s+/).filter(Boolean).length;
+      const hasAfterComma = Boolean(spliceMatch[3]);
+      const afterWords = spliceMatch[4].trim().split(/\s+/).filter(Boolean).length;
+      if ((beforeWords >= 3 && !hasAfterComma && afterWords >= 3) || (beforeWords >= 4 && afterWords >= 3)) {
+        return {
+          ok: true,
+          polish: `Band 8-9 tip: avoid a comma splice before “${targetLinker}” — join two full clauses with a semicolon (“; ${targetLinker.toLowerCase()},”) or start a new sentence.`,
+        };
+      }
     }
   }
   return { ok: true, polish: null };
@@ -112,9 +127,13 @@ export class MentorChat {
 
   hint() {
     const model = this.modelSentence();
+    const want = cleanText(this.linker).replace(/[,.;:?!]/g, '').trim();
+    const punctCue = COMMA_ADVERBS.has(want)
+      ? ` Pair it with a full stop or semicolon (“; ${this.linker.toLowerCase()},”) rather than a comma splice.`
+      : '';
     const line = this.mentor.id === 'beatrice'
-      ? `Study this pattern: “${model}” Now compose one of your own using “${this.linker}”.`
-      : `INSIDER SAMPLE!! “${model}” Now pitch me YOUR original sentence with “${this.linker}”!`;
+      ? `Study this pattern: “${model}”${punctCue} Now compose one of your own using “${this.linker}”.`
+      : `INSIDER SAMPLE!! “${model}”${punctCue} Now pitch me YOUR original sentence with “${this.linker}”!`;
     this.messages.push({ who: 'npc', text: line, model });
     return line;
   }
@@ -144,13 +163,6 @@ export class MentorChat {
         : `SWITCHING STOCK!! `) + this.nextChallenge();
       return { reply: r, rewarded: false, q: this.q };
     }
-    if (low.includes('semicolon') || low.includes('conspiracy') || low.includes('plants')) {
-      const r = this.mentor.id === 'beatrice'
-        ? `That is precisely what a rogue comma splice would want you to believe. Now prove your loyalty with a sentence using “${this.linker}”.`
-        : `SEMICOLONS?! I SELL THOSE IN BULK — THREE FOR THE PRICE OF FOUR!! First, show me “${this.linker}” in a sentence!`;
-      this.messages.push({ who: 'npc', text: r });
-      return { reply: r, rewarded: false, q: this.q };
-    }
     if (/^(hi|hello|hey|good morning|good evening)\b/.test(low) && words.length <= 4) {
       const r = this.mentor.id === 'beatrice'
         ? `Good day. Polite climbers reach Band 8 faster. Try a sentence with “${this.linker}”.`
@@ -158,15 +170,31 @@ export class MentorChat {
       this.messages.push({ who: 'npc', text: r });
       return { reply: r, rewarded: false, q: this.q };
     }
-    if (low.includes('insurance') || low.includes('subscription') || low.includes('price') || low.includes('buy')) {
-      const r = this.mentor.id === 'bram'
-        ? `EMERGENCY COMMA INSURANCE IS NORMALLY 19.95 GOLD COINS — BUT WRITE ONE SENTENCE WITH “${this.linker}” AND IT’S ON THE HOUSE!!`
-        : `Ignore Bram’s “Comma Insurance”. You only need clear syntax — use “${this.linker}” in a full sentence.`;
-      this.messages.push({ who: 'npc', text: r });
-      return { reply: r, rewarded: false, q: this.q };
-    }
 
     const ev = evaluateLinkerSentence(text, this.linker);
+    if (ev.reason === 'missing') {
+      if (low.includes('semicolon') || low.includes('comma splice') || low.includes('conspiracy') || low.includes('plants')) {
+        const r = this.mentor.id === 'beatrice'
+          ? `That is precisely what a rogue comma splice would want you to believe. Between two full clauses, “; however,” beats “, however,” every time — now prove your loyalty with “${this.linker}”.`
+          : `SEMICOLONS?! I SELL THOSE IN BULK — THREE FOR THE PRICE OF FOUR!! Drop “; however,” to obliterate comma splices on sight! First, show me “${this.linker}” in a sentence!`;
+        this.messages.push({ who: 'npc', text: r });
+        return { reply: r, rewarded: false, q: this.q };
+      }
+      if (low.includes('insurance') || low.includes('subscription') || low.includes('price') || low.includes('buy')) {
+        const r = this.mentor.id === 'bram'
+          ? `EMERGENCY COMMA INSURANCE IS NORMALLY 19.95 GOLD COINS — BUT WRITE ONE SENTENCE WITH “${this.linker}” AND IT’S ON THE HOUSE!!`
+          : `Ignore Bram’s “Comma Insurance”. You only need clear syntax and formal register — use “${this.linker}” in a full sentence.`;
+        this.messages.push({ who: 'npc', text: r });
+        return { reply: r, rewarded: false, q: this.q };
+      }
+      if (low.includes('register') || low.includes('formal') || low.includes('band 8') || low.includes('band 9')) {
+        const r = this.mentor.id === 'beatrice'
+          ? `Band 8-9 cohesion feels invisible: expand contractions, link full clauses with semicolons rather than comma splices, and vary your transitions. Now craft a sentence with “${this.linker}”.`
+          : `SECRET BAND 9 FORMULA!! Formal vocabulary + ZERO comma splices + effortless transitions = EXAMINER APPLAUSE!! Prove it right now with “${this.linker}”!`;
+        this.messages.push({ who: 'npc', text: r });
+        return { reply: r, rewarded: false, q: this.q };
+      }
+    }
     if (ev.reason === 'trap') {
       const r = this.mentor.id === 'beatrice'
         ? `Hold on — I spotted “${ev.trap}”. ${ev.note} Try once more with “${this.linker}”.`
@@ -176,7 +204,7 @@ export class MentorChat {
     }
     if (ev.reason === 'short') {
       const r = this.mentor.id === 'beatrice'
-        ? `You included “${this.linker}”, yes — now build a complete sentence (at least five words) so the logic shows.`
+        ? `You included “${this.linker}”, yes — now build a complete academic sentence (at least five words) so the logical shift shows.`
         : `ALMOST A DEAL!! Wrap “${this.linker}” inside a full sentence of five or more words to unlock your Sparks!`;
       this.messages.push({ who: 'npc', text: r });
       return { reply: r, rewarded: false, q: this.q };
@@ -185,10 +213,40 @@ export class MentorChat {
       this.completed += 1;
       const doneQ = this.q;
       const model = this.modelSentence(doneQ);
-      const base = this.mentor.id === 'beatrice'
-        ? `Well constructed. “${doneQ.o[0]}” links your idea cleanly. (+2 sparks, +18% ascent)`
-        : `SOLD!! BAND 9 QUALITY RIGHT THERE!! Here’s +2 Cohesion Sparks and +18% Citadel Ascent!!`;
-      const praise = ev.polish ? `${base} ${ev.polish}` : base;
+      const hasSemicolon = /;\s*[a-z]/i.test(text);
+      const hasCasual = CASUAL_REGISTER.test(text);
+      const formalPraise = !hasCasual && words.length >= 9 && FORMAL_LEXIS.test(text);
+      const beatriceLines = [
+        `Well constructed. “${doneQ.o[0]}” links your idea with crisp Band 8 clarity. (+2 sparks, +18% ascent)`,
+        `Measured and logical. “${doneQ.o[0]}” guides the reader cleanly — examiners reward cohesion that never shouts. (+2 sparks, +18% ascent)`,
+        `Disciplined syntax. “${doneQ.o[0]}” holds the clause boundary effortlessly, as proper prose should. (+2 sparks, +18% ascent)`,
+      ];
+      const bramLines = [
+        `SOLD!! BAND 9 QUALITY RIGHT THERE!! Here’s +2 Cohesion Sparks and +18% Citadel Ascent!!`,
+        `STOP THE PRESSES!! THAT “${doneQ.o[0]}” TRANSITION BELONGS IN AN EXAMINER’S MODEL BOOKLET!! +2 Cohesion Sparks and +18% Citadel Ascent!!`,
+        `MASTERCLASS IN COHESION!! “${doneQ.o[0]}” clicked into place on cue — claim +2 Cohesion Sparks and +18% Citadel Ascent!!`,
+      ];
+      let base;
+      if (hasSemicolon) {
+        base = this.mentor.id === 'beatrice'
+          ? `Exquisite semicolon discipline — not a comma splice in sight. “${doneQ.o[0]}” pivots the argument with Band 9 poise. (+2 sparks, +18% ascent)`
+          : `A LIVE SEMICOLON IN THE WILD!! ZERO COMMA SPLICES!! PURE BAND 9 CRAFTSMANSHIP — take +2 Cohesion Sparks and +18% Citadel Ascent!!`;
+      } else if (formalPraise) {
+        base = this.mentor.id === 'beatrice'
+          ? `Impeccable formal register and clean syntax — “${doneQ.o[0]}” elevates the whole argument. Examiners quietly award Band 8.5 for that restraint. (+2 sparks, +18% ascent)`
+          : `FIVE-STAR ACADEMIC REGISTER!! NOT A SLANG WORD IN SIGHT!! Examiners will frame that “${doneQ.o[0]}” sentence — +2 Cohesion Sparks and +18% Citadel Ascent!!`;
+      } else {
+        base = this.mentor.id === 'beatrice'
+          ? beatriceLines[(this.completed - 1) % beatriceLines.length]
+          : bramLines[(this.completed - 1) % bramLines.length];
+      }
+      const registerTip = !ev.polish && hasCasual
+        ? (this.mentor.id === 'beatrice'
+          ? 'Band 8-9 register tip: expand contractions or casual phrasing in IELTS Task 2.'
+          : 'PRO TIP: swap contractions or casual phrasing for full academic forms on exam day!')
+        : null;
+      const tip = ev.polish || registerTip;
+      const praise = tip ? `${base} ${tip}` : base;
       this.messages.push({ who: 'npc', text: praise, good: true, model });
       this.nextChallenge();
       return { reply: praise, rewarded: true, q: doneQ, model };

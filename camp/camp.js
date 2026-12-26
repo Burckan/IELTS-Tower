@@ -44,11 +44,13 @@ const AMBIENT_QUIPS = {
   beatrice: [
     '“Despite of” is strictly banned on this terrace.',
     'Follow “However” with a crisp comma.',
+    'Use “; however,” — never a comma splice between clauses.',
     '“Although” loves a clause — never pair it with “but”!',
   ],
   bram: [
     'Need sharp contrast? “Whereas” links two clauses!',
     'Fresh Band 9 Orchids yield triple Cohesion Sparks!',
+    'Semicolons: the VIP pass from Band 7 to Band 8.5!',
     'Try the IELTS Duel Arena — I rarely lose!',
   ],
 };
@@ -213,6 +215,10 @@ export function openTowerCamp(host) {
     r: 1.5 + (i % 3) * 0.7,
   }));
   const sparks = [];
+  const footDust = [];
+  const tapRings = [];
+  const floaters = [];
+  let stepDustDist = 0;
   const motes = Array.from({ length: 18 }, (_, i) => ({
     x: 84 + (i * 167) % (W - 168), y: 84 + (i * 91) % (H - 168),
     vy: -6 - (i % 4) * 2.5, phase: i * 1.15, r: 1.8 + (i % 3) * 0.9,
@@ -226,6 +232,45 @@ export function openTowerCamp(host) {
       const a = Math.random() * Math.PI * 2, sp = 28 + Math.random() * 68;
       sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 24, life: 0.75, max: 0.75, color });
     }
+  };
+  const addFootDust = (x, y, dx, dy) => {
+    if (footDust.length > 36) footDust.splice(0, 2);
+    const bx = x - dx * 6 + (Math.random() - 0.5) * 6;
+    const by = y + 18 + (Math.random() - 0.5) * 3;
+    footDust.push({
+      x: bx, y: by,
+      vx: -dx * (10 + Math.random() * 14) + (Math.random() - 0.5) * 14,
+      vy: -dy * 6 - (8 + Math.random() * 12),
+      r: 2.2 + Math.random() * 1.4,
+      grow: 5.2,
+      life: 0.44, max: 0.44,
+      spark: false,
+    });
+    if (Math.random() < 0.72) {
+      footDust.push({
+        x: bx + (Math.random() - 0.5) * 5, y: by - 1,
+        vx: -dx * (18 + Math.random() * 24) + (Math.random() - 0.5) * 20,
+        vy: -(16 + Math.random() * 22),
+        r: 1.4 + Math.random() * 0.9,
+        grow: -0.6,
+        life: 0.34, max: 0.34,
+        spark: true,
+      });
+    }
+  };
+  const addTapRing = (x, y) => {
+    if (tapRings.length > 8) tapRings.shift();
+    tapRings.push({ x, y, life: 0.72, max: 0.72 });
+  };
+  const addFloater = (x, y, text, color = '#ffd166', delay = 0) => {
+    if (floaters.length > 24) floaters.shift();
+    floaters.push({
+      x: clamp(x, 64, W - 64),
+      y: clamp(y, 34, H - 28),
+      text, color, delay,
+      life: 1.55, max: 1.55,
+      vy: -30,
+    });
   };
 
   let toastTimer = 0;
@@ -355,6 +400,7 @@ export function openTowerCamp(host) {
     if (q.completedAll) {
       playBell();
       setMood('proud', `★ Daily Seal (${q.streak}d)!`, 3.8);
+      addFloater(player.x, player.y - 46, '★ Daily Seal! +3 Sparks', '#ffd166', 0.32);
       toast(`★ All 3 Daily Quests complete! +3 Sparks, +25% Ascent · Streak: ${q.streak}`);
     }
   }
@@ -392,6 +438,8 @@ export function openTowerCamp(host) {
       tone('correct', 1);
       setMood('happy', 'Golden bloom!', 2.4);
       addSparks(cx, cy, res.seed.bloom, 20);
+      addFloater(cx, cy - 16, `+${res.sparks} Spark${res.sparks === 1 ? '' : 's'}`, '#ffd166');
+      addFloater(cx, cy - 34, '+6% Ascent', '#5ee6a8', 0.16);
       toast(`Harvested ${res.seed.name}: +${res.sparks} sparks, +1 tea leaf, +6% ascent!`);
       noteQuest('harvest');
     }
@@ -434,6 +482,9 @@ export function openTowerCamp(host) {
       const gainSparks = game.caught >= 3 ? 2 : 1;
       state.addAscent(gainAscent);
       state.sparks += gainSparks;
+      addSparks(162, 162, '#4cc9ff', 20);
+      addFloater(162, 134, `+${gainSparks} Spark${gainSparks === 1 ? '' : 's'}`, '#ffd166');
+      addFloater(162, 114, `+${gainAscent}% Ascent`, '#4cc9ff', 0.18);
       noteQuest('zone');
       persist({ bridges: 1 });
       tone('chapter');
@@ -540,6 +591,9 @@ export function openTowerCamp(host) {
       if (!t || game.over) {
         const gainAscent = 16 + game.perfect * 4;
         state.addAscent(gainAscent);
+        addSparks(806, 476, '#ffd166', 20);
+        addFloater(806, 448, 'Draft Polished!', '#ffd166');
+        addFloater(806, 428, `+${gainAscent}% Ascent`, '#5ee6a8', 0.18);
         noteQuest('zone');
         persist({ drafts: 1 });
         tone('chapter');
@@ -613,6 +667,9 @@ export function openTowerCamp(host) {
   // ---------- Zone 3: Base Kettle (Rest + Spoken Review) ----------
   function openKettle() {
     const res = state.rest();
+    addSparks(156, 454, '#5ee6a8', 16);
+    addFloater(156, 434, res.brewed ? 'Tea Brewed!' : '+35% Stamina', '#5ee6a8');
+    if (res.brewed) addFloater(156, 414, '100% Stamina', '#ffd166', 0.18);
     persist(); updateHud();
     tone('correct', 1);
     const pool = playableContext(allItems);
@@ -657,6 +714,9 @@ export function openTowerCamp(host) {
     function showCitadelReunion() {
       ended = true;
       state.completeAscent();
+      addSparks(804, 164, '#ffd166', 28);
+      addFloater(804, 132, 'Band 9 Citadel!', '#ffd166');
+      addFloater(804, 112, '+3 Sparks', '#4cc9ff', 0.2);
       persist();
       tone('victory');
       playBell();
@@ -750,6 +810,12 @@ export function openTowerCamp(host) {
       if (res && res.rewarded) {
         state.sparks += 2;
         state.addAscent(18);
+        const mp = mentors.find(x => x.id === m.id);
+        if (mp) {
+          addSparks(mp.x, mp.y - 12, '#ffd166', 18);
+          addFloater(mp.x, mp.y - 40, '+2 Sparks', '#ffd166');
+          addFloater(mp.x, mp.y - 58, '+18% Ascent', '#5ee6a8', 0.18);
+        }
         noteQuest('chat');
         persist({ chats: 1 });
         tone('correct', 2);
@@ -1032,6 +1098,47 @@ export function openTowerCamp(host) {
         ctx.fillStyle = 'rgba(255,209,102,.32)';
         ctx.beginPath(); ctx.arc(0, -10, 44 + Math.sin(time * 4) * 7, 0, Math.PI * 2); ctx.fill();
       }
+      if (z.id === 'bridge') {
+        // Subtle slowly rotating cyan rune circle inside the Bridge Forge (156, 156)
+        ctx.save();
+        ctx.translate(156 - z.x, 156 - z.y);
+        const runeAlpha = 0.26 + nf * 0.18 + Math.sin(time * 2.1) * 0.05;
+        ctx.save();
+        ctx.rotate(time * 0.26);
+        ctx.strokeStyle = `rgba(76,201,255,${runeAlpha.toFixed(3)})`;
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath(); ctx.arc(0, 0, 35, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3;
+          const rx = Math.cos(a) * 29, ry = Math.sin(a) * 29;
+          ctx.fillStyle = `rgba(148,232,255,${(runeAlpha * 1.15).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(rx + Math.cos(a) * 3.2, ry + Math.sin(a) * 3.2);
+          ctx.lineTo(rx - Math.sin(a) * 2.1, ry + Math.cos(a) * 2.1);
+          ctx.lineTo(rx - Math.cos(a) * 3.2, ry - Math.sin(a) * 3.2);
+          ctx.lineTo(rx + Math.sin(a) * 2.1, ry - Math.cos(a) * 2.1);
+          ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+        ctx.save();
+        ctx.rotate(-time * 0.42);
+        ctx.strokeStyle = `rgba(155,238,255,${(runeAlpha * 0.82).toFixed(3)})`;
+        ctx.lineWidth = 1.15;
+        ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2;
+          const px = Math.cos(a) * 14, py = Math.sin(a) * 14;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = `rgba(165,243,255,${(runeAlpha * 0.95).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(0, 0, 2.4 + Math.sin(time * 3.2) * 0.6, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
       ctx.fillStyle = activeZ ? '#ffd166' : 'rgba(10,15,44,.9)';
       ctx.beginPath(); ctx.roundRect(-66, 48, 132, 22, 11); ctx.fill();
       ctx.strokeStyle = activeZ ? '#fff' : 'rgba(255,209,102,.42)'; ctx.lineWidth = 1.4; ctx.stroke();
@@ -1040,9 +1147,50 @@ export function openTowerCamp(host) {
       ctx.restore();
     }
 
+    // Gentle rising warm tea-steam curls above the Base Kettle pagoda (156, 430)
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      const p = (time * 0.25 + i * 0.333) % 1;
+      const fade = Math.sin(p * Math.PI);
+      const alpha = fade * (0.36 + (1 - nf) * 0.1);
+      const sx = 156 + (i - 1) * 9 + Math.sin(time * 1.45 + i * 2.1) * 3.5;
+      const sy = 432 - p * 38;
+      const sway = Math.sin(time * 1.9 + i * 1.7 + p * 4.2) * 5.5;
+      ctx.strokeStyle = `rgba(255,241,208,${alpha.toFixed(3)})`;
+      ctx.lineWidth = 2.4 - p * 0.9;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.bezierCurveTo(sx - 5 + sway * 0.5, sy - 8, sx + 6 - sway * 0.5, sy - 16, sx + sway * 0.7, sy - 25);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Smooth fading golden target rings when tapping the courtyard to walk
+    for (const r of tapRings) {
+      const p = 1 - clamp(r.life / r.max, 0, 1);
+      const ease = 1 - (1 - p) * (1 - p);
+      const a = (1 - p) * 0.82;
+      ctx.strokeStyle = `rgba(255,209,102,${a.toFixed(3)})`;
+      ctx.lineWidth = 2.6 - ease * 1.4;
+      ctx.beginPath(); ctx.arc(r.x, r.y, 7 + ease * 21, 0, Math.PI * 2); ctx.stroke();
+      if (p < 0.72) {
+        const ia = (1 - p / 0.72) * 0.55;
+        ctx.strokeStyle = `rgba(255,244,205,${ia.toFixed(3)})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(r.x, r.y, 4 + ease * 11, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
     if (player.target) {
-      ctx.strokeStyle = 'rgba(255,209,102,.65)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(player.target.x, player.target.y, 10 + Math.sin(time * 8) * 3, 0, Math.PI * 2); ctx.stroke();
+      const d = dist(player.x, player.y, player.target.x, player.target.y);
+      const fade = clamp(d / 38, 0, 1);
+      const pulse = Math.sin(time * 6.5) * 2.2;
+      ctx.fillStyle = `rgba(255,209,102,${(0.14 * fade).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(player.target.x, player.target.y, 11 + pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = `rgba(255,209,102,${(0.68 * fade).toFixed(3)})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(player.target.x, player.target.y, 10 + pulse, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = `rgba(255,235,168,${(0.8 * fade).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(player.target.x, player.target.y, 2.5, 0, Math.PI * 2); ctx.fill();
     }
 
     // Roaming Mentors (hand-crafted silhouettes, spectacles/scrolls, warm rune aura & ambient IELTS quips)
@@ -1099,6 +1247,16 @@ export function openTowerCamp(host) {
       ctx.restore();
     }
 
+    // Subtle footstep stone-spark dust puffs behind the walking scholar
+    for (const d of footDust) {
+      const p = 1 - clamp(d.life / d.max, 0, 1);
+      const rad = Math.max(0.6, d.r + d.grow * p);
+      ctx.globalAlpha = d.spark ? (1 - p) * 0.78 : (1 - p) * 0.42;
+      ctx.fillStyle = d.spark ? '#ffd166' : '#e5dcc8';
+      ctx.beginPath(); ctx.arc(d.x, d.y, rad, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
     // Player Scholar (animated stride, gold-trimmed cloak, mortarboard + personal glowing brass lantern)
     const moving = Math.abs(player.vx) + Math.abs(player.vy) > 5;
     const stride = moving ? Math.sin(player.step * 12) : 0;
@@ -1150,6 +1308,31 @@ export function openTowerCamp(host) {
       ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.roundRect(lx - 3.5, ly - 5, 7, 9, 2.5); ctx.fill();
     }
     ctx.globalAlpha = 1;
+    // Rising world-space floating reward popups
+    if (floaters.length) {
+      ctx.save();
+      ctx.font = '800 13px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      for (const f of floaters) {
+        if (f.delay > 0) continue;
+        const p = 1 - clamp(f.life / f.max, 0, 1);
+        const pop = p < 0.14 ? 0.82 + (p / 0.14) * 0.18 : 1;
+        const alpha = p > 0.65 ? clamp((1 - p) / 0.35, 0, 1) : clamp(p / 0.1, 0, 1);
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.scale(pop, pop);
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = 'rgba(10,15,44,.94)';
+        ctx.lineWidth = 3.6;
+        ctx.strokeText(f.text, 0, 0);
+        ctx.fillStyle = f.color;
+        ctx.fillText(f.text, 0, 0);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
     drawRadar();
   }
 
@@ -1198,6 +1381,7 @@ export function openTowerCamp(host) {
     if (held.has('ArrowUp') || held.has('KeyW')) dy -= 1;
     if (held.has('ArrowDown') || held.has('KeyS')) dy += 1;
     const speed = 215;
+    const prevX = player.x, prevY = player.y;
     if (dx || dy) {
       player.target = null; player.pending = null;
       const len = Math.hypot(dx, dy);
@@ -1207,11 +1391,15 @@ export function openTowerCamp(host) {
       player.y = clamp(player.y + player.vy * dt, WORLD_BOUNDS.minY, WORLD_BOUNDS.maxY);
       player.step += dt;
     } else if (player.target) {
-      const beforeX = player.x;
+      const beforeX = player.x, beforeY = player.y;
       const arrived = stepWalker(player, player.target, speed, dt);
+      const invDt = dt > 0.001 ? 1 / dt : 0;
+      player.vx = (player.x - beforeX) * invDt;
+      player.vy = (player.y - beforeY) * invDt;
       if (Math.abs(player.x - beforeX) > 0.2) player.face = player.x > beforeX ? 1 : -1;
       player.step += dt;
       if (arrived) {
+        player.vx = 0; player.vy = 0;
         player.target = null;
         const act = player.pending; player.pending = null;
         if (act) act();
@@ -1219,10 +1407,25 @@ export function openTowerCamp(host) {
     } else {
       player.vx = 0; player.vy = 0;
     }
+    const moved = Math.hypot(player.x - prevX, player.y - prevY);
+    if (moved > 0.4) {
+      stepDustDist += moved;
+      if (stepDustDist >= 26) {
+        stepDustDist = 0;
+        addFootDust(player.x, player.y, (player.x - prevX) / moved, (player.y - prevY) / moved);
+      }
+    } else {
+      stepDustDist = Math.min(stepDustDist, 18);
+    }
 
     const hitStar = state.collectStarAt(player.x, player.y);
     if (hitStar) {
       addSparks(hitStar.star.x, hitStar.star.y, '#ffd166', hitStar.allDone ? 36 : 18);
+      addFloater(hitStar.star.x, hitStar.star.y - 14, hitStar.allDone ? '★ All 12 Stars!' : '★ Star!', '#ffd166');
+      if (hitStar.allDone || hitStar.bonusSparks) {
+        const sp = hitStar.allDone ? 2 : hitStar.bonusSparks;
+        addFloater(hitStar.star.x, hitStar.star.y - 32, `+${sp} Spark${sp === 1 ? '' : 's'}`, '#4cc9ff', 0.18);
+      }
       if (hitStar.allDone) {
         playBell();
         setMood('excited', '★ All 12 stars!', 4.2);
@@ -1247,6 +1450,26 @@ export function openTowerCamp(host) {
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 90 * dt; s.life -= dt;
       if (s.life <= 0) sparks.splice(i, 1);
+    }
+    for (let i = footDust.length - 1; i >= 0; i--) {
+      const d = footDust[i];
+      d.x += d.vx * dt; d.y += d.vy * dt;
+      d.vx *= Math.max(0, 1 - 3.2 * dt);
+      d.vy += (d.spark ? 46 : -4) * dt;
+      d.life -= dt;
+      if (d.life <= 0) footDust.splice(i, 1);
+    }
+    for (let i = tapRings.length - 1; i >= 0; i--) {
+      tapRings[i].life -= dt;
+      if (tapRings[i].life <= 0) tapRings.splice(i, 1);
+    }
+    for (let i = floaters.length - 1; i >= 0; i--) {
+      const f = floaters[i];
+      if (f.delay > 0) { f.delay -= dt; continue; }
+      f.y += f.vy * dt;
+      f.vy *= Math.max(0, 1 - 0.85 * dt);
+      f.life -= dt;
+      if (f.life <= 0) floaters.splice(i, 1);
     }
 
     drawWorld();
@@ -1276,24 +1499,25 @@ export function openTowerCamp(host) {
     const hitMentor = mentors.find(m => dist(p.x, p.y, m.x, m.y) < 38);
     if (hitMentor) {
       if (dist(player.x, player.y, hitMentor.x, hitMentor.y) < 96) openMentorChat(hitMentor.id);
-      else { player.target = { x: hitMentor.x, y: hitMentor.y + 30 }; player.pending = () => openMentorChat(hitMentor.id); }
+      else { player.target = { x: hitMentor.x, y: hitMentor.y + 30 }; player.pending = () => openMentorChat(hitMentor.id); addTapRing(player.target.x, player.target.y); }
       return;
     }
     const hitZone = ZONES.find(z => dist(p.x, p.y, z.x, z.y) < 62);
     if (hitZone) {
       if (dist(player.x, player.y, hitZone.x, hitZone.y) < hitZone.r) enterZone(hitZone.id);
-      else { player.target = { x: hitZone.x, y: hitZone.y + 38 }; player.pending = () => enterZone(hitZone.id); }
+      else { player.target = { x: hitZone.x, y: hitZone.y + 38 }; player.pending = () => enterZone(hitZone.id); addTapRing(player.target.x, player.target.y); }
       return;
     }
     const hitTile = tileAt(p.x, p.y);
     if (hitTile >= 0) {
       const r = tileRect(hitTile);
       if (dist(player.x, player.y, r.x + r.w / 2, r.y + r.h / 2) < 64) doGarden(hitTile);
-      else { player.target = { x: r.x + r.w / 2, y: r.y + r.h / 2 }; player.pending = () => doGarden(hitTile); }
+      else { player.target = { x: r.x + r.w / 2, y: r.y + r.h / 2 }; player.pending = () => doGarden(hitTile); addTapRing(player.target.x, player.target.y); }
       return;
     }
     player.target = p;
     player.pending = null;
+    addTapRing(p.x, p.y);
   });
 
   root.querySelectorAll('[data-seed]').forEach((b, i) => b.addEventListener('click', () => {
@@ -1310,6 +1534,7 @@ export function openTowerCamp(host) {
     const rx = (e.clientX - rect.left) / rect.width, ry = (e.clientY - rect.top) / rect.height;
     player.target = { x: clamp(rx * W, WORLD_BOUNDS.minX, WORLD_BOUNDS.maxX), y: clamp(ry * H, WORLD_BOUNDS.minY, WORLD_BOUNDS.maxY) };
     player.pending = null;
+    addTapRing(player.target.x, player.target.y);
   });
   $('[data-do="talk"]').addEventListener('click', e => openMentorChat(e.currentTarget.dataset.mentor));
   $('[data-quests]').addEventListener('click', openQuestBoard);

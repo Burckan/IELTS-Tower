@@ -115,6 +115,7 @@ export function openTowerDuel(host, opts = null) {
     rival = nextRival;
     match = new TowerDuelMatch(host.items(), { names, rival });
     isSolo = !!match.rival;
+    lastPrompt = null; lastOptions = [];
     pickWrap.hidden = true;
     renderPads();
     syncHud();
@@ -127,9 +128,10 @@ export function openTowerDuel(host, opts = null) {
 
   const tone = (k, n) => host.tone && host.tone(k, n);
   let done = false, raf = 0, last = 0, time = 0, pauseNext = 0, shake = 0, hitStop = 0, bannerTimer = 1.4;
+  let lastPrompt = null, lastOptions = [];
   const anim = [
-    { baseX: 230, lunge: 0, hurt: 0, special: 0, ko: false },
-    { baseX: 670, lunge: 0, hurt: 0, special: 0, ko: false },
+    { baseX: 230, lunge: 0, hurt: 0, special: 0, cast: 0, castColor: '#4cc9ff', ko: false },
+    { baseX: 670, lunge: 0, hurt: 0, special: 0, cast: 0, castColor: '#ff5d73', ko: false },
   ];
   const sparks = [], floats = [], bolts = [], rings = [], embers = [];
   const addSparks = (x, y, color, count = 24) => {
@@ -141,13 +143,18 @@ export function openTowerDuel(host, opts = null) {
   const addFloat = (x, y, text, color) => floats.push({ x, y, text, color, life: 1.05, max: 1.05 });
   const addRing = (x, y, color, maxR = 72) => rings.push({ x, y, color, r: 10, maxR, life: 0.34, max: 0.34 });
   const launchBolt = (fromIdx, toIdx, { special, counter }) => {
-    const sx = anim[fromIdx].baseX + (fromIdx === 0 ? 32 : -32), ex = anim[toIdx].baseX;
+    const dir = fromIdx === 0 ? 1 : -1;
+    const sx = anim[fromIdx].baseX + dir * 32, ex = anim[toIdx].baseX;
+    const boltColor = special ? '#ffd166' : counter ? '#5ee6a8' : fromIdx === 0 ? '#4cc9ff' : '#ff5d73';
+    anim[fromIdx].cast = 1;
+    anim[fromIdx].castColor = boltColor;
+    addSparks(anim[fromIdx].baseX + dir * 114, 168, boltColor, special ? 12 : 7);
     const count = special ? 3 : 1;
     for (let k = 0; k < count; k++) {
       bolts.push({
         sx, sy: 186 - k * 10, ex, ey: 176, t: -k * 0.045, dur: 0.17,
         arc: special ? 72 + k * 16 : 52,
-        color: special ? '#ffd166' : counter ? '#5ee6a8' : fromIdx === 0 ? '#4cc9ff' : '#ff5d73',
+        color: boltColor,
         r: special ? 10 : 7.5,
       });
     }
@@ -179,16 +186,33 @@ export function openTowerDuel(host, opts = null) {
     const p = match.prompt;
     const btns = root.querySelectorAll('.td-pad button');
     if (!p) { btns.forEach(b => { b.disabled = true; }); return; }
+    const fresh = p !== lastPrompt;
+    if (fresh) { lastPrompt = p; lastOptions = p.options.slice(); }
     $('[data-sent]').innerHTML = esc(p.q.q).replace('________', '<span class="td-gap">___</span>');
     $('[data-opts]').innerHTML = p.options.map((o, i) => `<span><b>${i + 1}</b> ${esc(o)}</span>`).join('');
     btns.forEach(b => {
       const pi = Number(b.dataset.p), ci = Number(b.dataset.c);
+      if (fresh) b.classList.remove('is-yes', 'is-no');
       b.disabled = match.fighters[pi].lock > 0 || match.promptTried[pi];
       b.querySelector('span').textContent = p.options[ci];
     });
   }
 
-  function applyOutcome(res) {
+  function highlightChoices({ rightText = '', wrong = null }) {
+    if (wrong && wrong.choice !== undefined) {
+      const wb = root.querySelector(`.td-pad button[data-p="${wrong.player}"][data-c="${wrong.choice}"]`);
+      if (wb) wb.classList.add('is-no');
+    }
+    if (rightText) {
+      const rightIdx = lastOptions.indexOf(rightText);
+      root.querySelectorAll('.td-pad button').forEach(b => {
+        const hit = rightIdx >= 0 ? Number(b.dataset.c) === rightIdx : b.querySelector('span')?.textContent === rightText;
+        if (hit) b.classList.add('is-yes');
+      });
+    }
+  }
+
+  function applyOutcome(res, picked = null) {
     if (!res) return;
     if (res.type === 'hit') {
       if (!res.ko) { $('[data-banner]').hidden = true; bannerTimer = 0; }
@@ -215,12 +239,15 @@ export function openTowerDuel(host, opts = null) {
         pauseNext = 0.9;
       }
       syncHud(); syncPrompt();
+      highlightChoices({ rightText: res.q && res.q.o ? res.q.o[0] : '' });
       if (res.matchWinner >= 0) setTimeout(showVictory, 1850);
     } else if (res.type === 'miss') {
       anim[res.player].hurt = 0.45;
       tone('wrong', 0);
       addFloat(anim[res.player].baseX, 126, 'GUARD OPEN!', '#ff8596');
       syncPrompt();
+      const ci = picked && picked.player === res.player ? picked.choice : res.choice;
+      if (ci !== undefined) highlightChoices({ wrong: { player: res.player, choice: ci } });
     } else if (res.type === 'both-miss') {
       tone('wrong', 0);
       const gapEl = $('.td-gap');
@@ -228,12 +255,13 @@ export function openTowerDuel(host, opts = null) {
       showBanner(`Answer: ${res.right}`, 1.2);
       pauseNext = 1.25;
       syncPrompt();
+      highlightChoices({ rightText: res.right, wrong: picked });
     }
   }
 
   function handlePick(player, choice) {
     if (done || pauseNext > 0 || !pickWrap.hidden) return;
-    applyOutcome(match.pick(player, choice));
+    applyOutcome(match.pick(player, choice), { player, choice });
   }
 
   function showVictory() {
@@ -267,12 +295,32 @@ export function openTowerDuel(host, opts = null) {
   function drawFighter(f, i) {
     const dir = i === 0 ? 1 : -1;
     const hp = match.fighters[i].hp;
+    const armed = !f.ko && match.fighters[i].combo >= 2;
     const dmg = hp <= 35 ? 2 : hp <= 65 ? 1 : 0;
     const x = f.baseX + dir * f.lunge * 84 - dir * f.hurt * 24;
     const y = 198 + (f.ko ? 36 : Math.sin(time * 5 + i * 2) * 4);
     ctx.save(); ctx.translate(x, y);
     if (f.ko) ctx.rotate(-dir * 1.25);
     else if (dmg) ctx.rotate(-dir * dmg * 0.04);
+    // Pulsing golden Band-9 Special Armed aura
+    if (armed) {
+      const pulse = 0.5 + 0.5 * Math.sin(time * 7.5 + i);
+      const auraR = 56 + pulse * 10;
+      const ag = ctx.createRadialGradient(0, -18, 10, 0, -18, auraR);
+      ag.addColorStop(0, `rgba(255,232,138,${(0.36 + pulse * 0.18).toFixed(2)})`);
+      ag.addColorStop(0.55, `rgba(255,209,102,${(0.2 + pulse * 0.12).toFixed(2)})`);
+      ag.addColorStop(1, 'rgba(255,209,102,0)');
+      ctx.fillStyle = ag;
+      ctx.beginPath(); ctx.arc(0, -18, auraR, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = `rgba(255,220,115,${(0.55 + pulse * 0.35).toFixed(2)})`;
+      ctx.lineWidth = 2.5 + pulse * 1.3;
+      ctx.beginPath(); ctx.arc(0, -16, 47 + pulse * 4, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#fff5cc';
+      for (let k = 0; k < 3; k++) {
+        const ang = time * 3.4 * dir + k * (Math.PI * 2 / 3);
+        ctx.beginPath(); ctx.arc(Math.cos(ang) * (47 + pulse * 4), -16 + Math.sin(ang) * (47 + pulse * 4), 3 + pulse * 1.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
     // Stone rune parapet with progressive siege fractures
     ctx.fillStyle = '#334078'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(-52, 22, 104, 24, 6); ctx.fill(); ctx.stroke();
@@ -303,9 +351,11 @@ export function openTowerDuel(host, opts = null) {
     ctx.fillStyle = f.hurt > 0.5 ? '#fff' : i === 0 ? '#2b82c9' : '#c7344b';
     ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.roundRect(-20, -24, 40, 48, 12); ctx.fill(); ctx.stroke();
+    const tipX = dir * (32 + f.lunge * 12), tipY = -22 - f.lunge * 10;
     ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 4; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(dir * 16, -10); ctx.lineTo(dir * (30 + f.lunge * 12), -20 - f.lunge * 10); ctx.stroke();
-    ctx.fillStyle = '#4cc9ff'; ctx.beginPath(); ctx.arc(dir * (32 + f.lunge * 12), -22 - f.lunge * 10, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = f.cast > 0.02 ? '#fff' : armed ? '#ffd166' : '#4cc9ff';
+    ctx.beginPath(); ctx.arc(tipX, tipY, 5 + f.cast * 3, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#f5d2b0'; ctx.beginPath(); ctx.arc(0, -40, 17, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#141a45';
     ctx.beginPath(); ctx.arc(dir * 5, -41, 2.2, 0, Math.PI * 2); ctx.arc(dir * 11, -41, 2.2, 0, Math.PI * 2); ctx.fill();
@@ -318,6 +368,25 @@ export function openTowerDuel(host, opts = null) {
     if (f.lunge > 0.15) {
       ctx.strokeStyle = f.special > 0 ? '#ffd166' : '#4cc9ff'; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.arc(dir * 26, -12, 34, dir > 0 ? -1.1 : Math.PI - 1.1, dir > 0 ? 0.9 : Math.PI + 0.9); ctx.stroke();
+    }
+    if (f.cast > 0.02) {
+      const k = f.cast;
+      const fr = (f.special > 0 ? 44 : 30) * (0.55 + 0.55 * (1 - k));
+      ctx.save(); ctx.translate(tipX, tipY); ctx.globalAlpha = k;
+      const fg = ctx.createRadialGradient(0, 0, 2, 0, 0, fr);
+      fg.addColorStop(0, 'rgba(255,255,255,0.95)');
+      fg.addColorStop(0.4, f.castColor);
+      fg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(0, 0, fr, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * k;
+      const ray = (f.special > 0 ? 34 : 22) * k;
+      ctx.beginPath();
+      ctx.moveTo(-ray, 0); ctx.lineTo(ray, 0);
+      ctx.moveTo(0, -ray); ctx.lineTo(0, ray);
+      ctx.moveTo(-ray * 0.6, -ray * 0.6); ctx.lineTo(ray * 0.6, ray * 0.6);
+      ctx.moveTo(-ray * 0.6, ray * 0.6); ctx.lineTo(ray * 0.6, -ray * 0.6);
+      ctx.stroke();
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -386,11 +455,14 @@ export function openTowerDuel(host, opts = null) {
     if (hitStop > 0) { hitStop = Math.max(0, hitStop - dt); drawArena(); return; }
     shake = Math.max(0, shake - dt * 28);
     if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) $('[data-banner]').hidden = true; }
-    for (const a of anim) { a.lunge = Math.max(0, a.lunge - dt * 3.4); a.hurt = Math.max(0, a.hurt - dt * 2.8); a.special = Math.max(0, a.special - dt * 2.2); }
+    for (const a of anim) { a.lunge = Math.max(0, a.lunge - dt * 3.4); a.hurt = Math.max(0, a.hurt - dt * 2.8); a.special = Math.max(0, a.special - dt * 2.2); a.cast = Math.max(0, a.cast - dt * 4.2); }
     for (const i of [0, 1]) {
       const hp = match.fighters[i].hp;
       if (hp <= 65 && Math.random() < dt * (hp <= 35 ? 10 : 5)) {
         embers.push({ x: anim[i].baseX + (Math.random() - 0.5) * 46, y: 218, vy: -26 - Math.random() * 20, vx: (Math.random() - 0.5) * 18, r: 4 + Math.random() * 4, color: Math.random() < 0.45 ? '#ffd166' : '#8b99c4', life: 0.95, max: 0.95 });
+      }
+      if (!anim[i].ko && match.fighters[i].combo >= 2 && Math.random() < dt * 7) {
+        embers.push({ x: anim[i].baseX + (Math.random() - 0.5) * 68, y: 216 - Math.random() * 34, vy: -36 - Math.random() * 28, vx: (Math.random() - 0.5) * 16, r: 2.6 + Math.random() * 2.4, color: Math.random() < 0.35 ? '#fff5cc' : '#ffd166', life: 0.75, max: 0.75 });
       }
     }
     for (let i = embers.length - 1; i >= 0; i--) { const em = embers[i]; em.x += em.vx * dt; em.y += em.vy * dt; em.life -= dt; if (em.life <= 0) embers.splice(i, 1); }

@@ -451,11 +451,26 @@ export function openTowerRun(host) {
         world.burst(c.s, c.lat, 1.4 + (c.h || 0), '#ffd76a', 9, 3, 0.45);
         $('.tr-score b').textContent = run.score.toLocaleString('en-GB');
       }
-      for (const b of world.books) if (!b.hit && Math.abs(b.s - me.s) < 0.9 && Math.abs(LANES[b.lane] - me.lat) < 1.5 && me.h < 0.7) {
-        world.kick(b); world.shake(0.6); me.v *= 0.35; coinRow = 0; tone('tick'); // books cost time and coins, never a heart
+      for (const b of world.books) if (!b.hit && Math.abs(b.s - me.s) < 0.9 && Math.abs(LANES[b.lane] - me.lat) < 1.5) {
+        if (me.h < 0.7) {
+          if (!b.cleared) { world.kick(b); world.shake(0.6); me.v *= 0.35; coinRow = 0; tone('tick'); } // books cost time and coins, never a heart
+        } else if (!b.cleared) {
+          b.cleared = true; run.score += 15; music.coin(5);
+          $('.tr-score b').textContent = run.score.toLocaleString('en-GB');
+          world.burst(b.s, LANES[b.lane], 1.1 + me.h * 0.4, '#ffd76a', 18, 5, 0.55);
+          flash('CLEAN JUMP! +15');
+        }
       }
-      for (const a of world.arches) if (!a.hit && Math.abs(a.s - me.s) < 0.9 && Math.abs(LANES[a.lane] - me.lat) < 1.45 && me.slide <= 0.02) {
-        world.knockArch(a); world.shake(0.6); me.v *= 0.42; coinRow = 0; tone('tick'); // overhead arches reward sliding, never cost a heart
+      for (const a of world.arches) if (!a.hit && Math.abs(a.s - me.s) < 0.9 && Math.abs(LANES[a.lane] - me.lat) < 1.45) {
+        if (me.slide <= 0.02) {
+          if (!a.cleared) { world.knockArch(a); world.shake(0.6); me.v *= 0.42; coinRow = 0; tone('tick'); } // overhead arches reward sliding, never cost a heart
+        } else if (!a.cleared) {
+          a.cleared = true; run.score += 15; music.coin(5);
+          $('.tr-score b').textContent = run.score.toLocaleString('en-GB');
+          world.burst(a.s, LANES[a.lane], 0.9, '#4cc9ff', 12, 4.5, 0.5);
+          world.burst(a.s, LANES[a.lane], 0.9, '#ffd76a', 12, 4.5, 0.5);
+          flash('CLEAN SLIDE! +15');
+        }
       }
     }
   }

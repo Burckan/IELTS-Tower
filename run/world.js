@@ -249,12 +249,14 @@ function buildClimber() {
   for (let i = 0; i < N - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   scarfGeo.setAttribute('position', new T.BufferAttribute(pos, 3).setUsage(T.DynamicDrawUsage));
   scarfGeo.setIndex(idx);
-  const scarf = new T.Mesh(scarfGeo, new T.MeshLambertMaterial({ color: '#ffc83d', side: T.DoubleSide, emissive: '#8a5a00' }));
+  const scarfBase = new T.Color('#8a5a00'), scarfHot = new T.Color('#ffd95c');
+  const scarfMat = new T.MeshLambertMaterial({ color: '#ffc83d', side: T.DoubleSide, emissive: '#8a5a00' });
+  const scarf = new T.Mesh(scarfGeo, scarfMat);
   scarf.frustumCulled = false;
   chest.add(scarf);
 
   let phase = 0, roll2 = 0, squash = 0, duck = 0;
-  function pose(dt, { speed, pull = 0, air = 0, slide = 0, mode = 'run', time = 0 }) {
+  function pose(dt, { speed, pull = 0, air = 0, slide = 0, fever = 0, mode = 'run', time = 0 }) {
     const k = Math.min(1, speed / 11), run = mode === 'run' ? k : 0;
     duck += ((mode === 'run' && air <= 0 ? slide : 0) - duck) * Math.min(1, dt * 16);
     phase += dt * (mode === 'run' ? (3.2 + speed * 0.72) * (1 - duck * 0.75) : 0);
@@ -296,6 +298,8 @@ function buildClimber() {
     }
     scarfGeo.attributes.position.needsUpdate = true;
     scarfGeo.computeVertexNormals();
+    scarfMat.emissive.copy(scarfBase).lerp(scarfHot, fever);
+    scarfMat.emissiveIntensity = 1 + fever * 0.75;
   }
   return { root, pose, land: () => { squash = 1; } };
 }
@@ -491,8 +495,9 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   const climber = buildClimber(); scene.add(climber.root);
   const glow = new T.Mesh(new T.PlaneGeometry(9, 9), new T.ShaderMaterial({ // the climber's own pool of light on the stairs
     transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    uniforms: { uFever: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'varying vec2 vUv; void main(){ float d = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(vec3(1.0,0.72,0.38) * pow(max(0.0, 1.0 - d), 2.0) * 0.32, 1.0); }',
+    fragmentShader: 'varying vec2 vUv; uniform float uFever; void main(){ float d = length(vUv - 0.5) * 2.0; vec3 col = mix(vec3(1.0,0.72,0.38), vec3(1.0,0.88,0.48), uFever); gl_FragColor = vec4(col * pow(max(0.0, 1.0 - d), mix(2.0, 1.65, uFever)) * mix(0.32, 0.58, uFever), 1.0); }',
   }));
   const glowHold = new T.Group(); glow.rotation.x = -Math.PI / 2 + Math.atan(SLOPE); glowHold.add(glow); scene.add(glowHold);
 
@@ -506,6 +511,33 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   const archPostMat = new T.MeshLambertMaterial({ color: '#454e75' });
   const archBeamMat = new T.MeshLambertMaterial({ color: '#b83244', emissive: '#380b12' });
   const archTrimMat = new T.MeshLambertMaterial({ color: '#ffd166', emissive: '#6e4a00' });
+  const archChevronGeo = (() => {
+    const pos = [], norm = [], idx = [];
+    const tm = new T.Matrix4(), tq = new T.Quaternion(), ts = new T.Vector3(1, 1, 1), tp = new T.Vector3(), zAxis = new T.Vector3(0, 0, 1);
+    const addStrip = (x, y, z, w, h, d, rz) => {
+      const box = new T.BoxGeometry(w, h, d);
+      tm.compose(tp.set(x, y, z), tq.setFromAxisAngle(zAxis, rz), ts);
+      box.applyMatrix4(tm);
+      const base = pos.length / 3, pa = box.attributes.position, na = box.attributes.normal, ia = box.index;
+      for (let i = 0; i < pa.count; i++) { pos.push(pa.getX(i), pa.getY(i), pa.getZ(i)); norm.push(na.getX(i), na.getY(i), na.getZ(i)); }
+      for (let i = 0; i < ia.count; i++) idx.push(base + ia.getX(i));
+      box.dispose();
+    };
+    const addV = (x, y, L, t, ang) => {
+      const cx = (L * 0.5) * Math.cos(ang) - (t * 0.5) * Math.sin(ang);
+      addStrip(x - cx, y, 0.21, L, t, 0.05, -ang);
+      addStrip(x + cx, y, 0.21, L, t, 0.05, ang);
+    };
+    addV(0, 0.13, 0.44, 0.095, 0.62);
+    addV(0, -0.13, 0.44, 0.095, 0.62);
+    addV(-0.82, 0, 0.4, 0.1, 0.65);
+    addV(0.82, 0, 0.4, 0.1, 0.65);
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new T.Float32BufferAttribute(norm, 3));
+    g.setIndex(idx);
+    return g;
+  })();
   function bookStack(s, lane, seed) {
     const g = new T.Group();
     let y = 0;
@@ -518,7 +550,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     }
     place(g, s, LANES[lane], RISE);
     scene.add(g);
-    return { s, lane, g, hit: false };
+    return { s, lane, g, hit: false, cleared: false };
   }
   function archBeam(s, lane) {
     const g = new T.Group();
@@ -539,12 +571,13 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     const trimBot = new T.Mesh(bookGeo, archTrimMat);
     trimBot.scale.set(2.94, 0.13, 0.44);
     trimBot.position.y = -0.42;
-    bar.add(beam, trimTop, trimBot);
+    const chevron = new T.Mesh(archChevronGeo, archTrimMat);
+    bar.add(beam, trimTop, trimBot, chevron);
     bar.position.y = 1.9;
     g.add(bar);
     place(g, s, LANES[lane], RISE);
     scene.add(g);
-    return { s, lane, g, bar, hit: false };
+    return { s, lane, g, bar, hit: false, cleared: false };
   }
 
   // ---------- state ----------
@@ -559,7 +592,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   setMood(1, true);
 
   const gaps = new Map();                 // segment number -> { build: null | time, fall: null | time }
-  let time = 0, camS = 0, camLat = 0, shake = 0, fov = 60, lastSeg = null, dirty = true, inset = { top: 0, bottom: 0 }, W = 1, H = 1, ratio = 1, orbit = 0, gateAt = 0;
+  let time = 0, camS = 0, camLat = 0, shake = 0, fov = 60, feverGlow = 0, lastSeg = null, dirty = true, inset = { top: 0, bottom: 0 }, W = 1, H = 1, ratio = 1, orbit = 0, gateAt = 0;
   const m4 = new T.Matrix4(), q4 = new T.Quaternion(), v3 = new T.Vector3(), one = new T.Vector3(1, 1, 1), up = new T.Vector3(0, 1, 0), e3 = new T.Euler();
   const segMatrix = k => m4.compose(v3.set(0, k * SEG * SLOPE, 0), q4.setFromAxisAngle(up, (k * SEG) / R), one);
 
@@ -699,9 +732,12 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
 
       const { s, lat } = view;
       layRoad(s); moveSlabs();
+      feverGlow += ((view.fever ? 1 : 0) - feverGlow) * Math.min(1, dt * 4);
+      const feverPulse = feverGlow * (reducedMotion ? 1 : 0.92 + Math.sin(time * 6) * 0.08);
       place(climber.root, s, lat, RISE * 0.6 + view.h);
-      climber.pose(dt, { speed: view.speed, pull: view.pull, air: view.h, slide: view.slide || 0, mode: view.mode, time });
+      climber.pose(dt, { speed: view.speed, pull: view.pull, air: view.h, slide: view.slide || 0, fever: feverPulse, mode: view.mode, time });
       place(glowHold, s + 0.6, lat, RISE + 0.12); glow.visible = view.mode !== 'teeter';
+      glow.material.uniforms.uFever.value = feverPulse; glow.scale.setScalar(1 + feverPulse * 0.22);
       if (view.speed > 6 && view.h === 0 && Math.random() < dt * (view.slide > 0.1 || view.fever ? 28 : 14)) this.burst(s - 0.3, lat, 0.25, view.slide > 0.1 || view.fever ? '#ffd76a' : '#8f7f6a', 1, 0.9, 0.5, 1);
       if ((view.sprint || view.fever || view.speed > 17) && !reducedMotion && Math.random() < dt * (view.fever ? 26 : 18)) this.burst(s + 9, lat + (Math.random() - 0.5) * 5.2, 0.7 + Math.random() * 2.6, view.fever ? '#ffea80' : '#ffd76a', 1, 2.0, 0.48, 0);
       if (Math.random() < dt * 3) this.burst(s + 8 + Math.random() * 26, (Math.random() - 0.5) * 12, 1 + Math.random() * 5, '#ffb45a', 1, 0.5, 0.35, -0.4);
@@ -769,6 +805,8 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     },
     dispose() {
       scene.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) { if (m.map) m.map.dispose(); m.dispose(); } });
+      bookGeo.dispose(); archChevronGeo.dispose(); pageMat.dispose(); archPostMat.dispose(); archBeamMat.dispose(); archTrimMat.dispose();
+      covers.forEach(m => m.dispose());
       renderer.dispose(); renderer.forceContextLoss();
     },
   };
