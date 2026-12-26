@@ -11,8 +11,42 @@ export const GRID_ROWS = 3;
 export const MAX_STAMINA = 100;
 export const MAX_ASCENT = 100;
 export const SCRIBE_SPARK_COST = 2;
+export const WORLD_BOUNDS = { minX: 78, maxX: 882, minY: 88, maxY: 562 };
+export const STAR_PICKUP_R = 32;
+
+// 12 optional golden stars across Base Courtyard: 8 along the torchlit pathways & garden edge, 4 on scenic overlooks.
+export const CAMP_STARS = [
+  { id: 0, x: 236, y: 206, kind: 'road' },
+  { id: 1, x: 356, y: 205, kind: 'road' },
+  { id: 2, x: 604, y: 205, kind: 'road' },
+  { id: 3, x: 724, y: 206, kind: 'road' },
+  { id: 4, x: 236, y: 444, kind: 'road' },
+  { id: 5, x: 356, y: 446, kind: 'road' },
+  { id: 6, x: 604, y: 446, kind: 'road' },
+  { id: 7, x: 724, y: 444, kind: 'road' },
+  { id: 8, x: 480, y: 126, kind: 'overlook' },
+  { id: 9, x: 480, y: 526, kind: 'overlook' },
+  { id: 10, x: 122, y: 324, kind: 'overlook' },
+  { id: 11, x: 838, y: 324, kind: 'overlook' },
+];
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export function stepWalker(pos, target, speed, dt) {
+  const tx = target.x - pos.x, ty = target.y - pos.y, d = Math.hypot(tx, ty);
+  const step = speed * Math.max(0, Math.min(0.1, dt));
+  if (d <= step || d < 4) {
+    pos.x = clamp(target.x, WORLD_BOUNDS.minX, WORLD_BOUNDS.maxX);
+    pos.y = clamp(target.y, WORLD_BOUNDS.minY, WORLD_BOUNDS.maxY);
+    pos.vx = 0; pos.vy = 0;
+    return true;
+  }
+  pos.vx = (tx / d) * speed;
+  pos.vy = (ty / d) * speed;
+  pos.x = clamp(pos.x + pos.vx * Math.max(0, Math.min(0.1, dt)), WORLD_BOUNDS.minX, WORLD_BOUNDS.maxX);
+  pos.y = clamp(pos.y + pos.vy * Math.max(0, Math.min(0.1, dt)), WORLD_BOUNDS.minY, WORLD_BOUNDS.maxY);
+  return false;
+}
 
 export const cleanText = t => String(t || '')
   .replace(/İ/g, 'i')
@@ -35,7 +69,7 @@ export function shuffle(list, rng = Math.random) {
 }
 
 export function newCampSave() {
-  return { sparks: 2, leaves: 1, ascent: 0, summited: false, chats: 0, bridges: 0, drafts: 0 };
+  return { sparks: 2, leaves: 1, ascent: 0, summited: false, stars: [], chats: 0, bridges: 0, drafts: 0 };
 }
 
 // ---------- stateful Cohesion Garden + camp economy ----------
@@ -47,6 +81,8 @@ export class CampState {
     this.stamina = MAX_STAMINA;
     this.ascent = clamp(Number(base.ascent) || 0, 0, MAX_ASCENT);
     this.summited = !!base.summited;
+    const savedStars = Array.isArray(base.stars) ? base.stars : [];
+    this.stars = new Set(savedStars.filter(id => Number.isInteger(id) && id >= 0 && id < CAMP_STARS.length));
     this.selectedSeed = 0;
     this.tiles = Array.from({ length: GRID_COLS * GRID_ROWS }, (_, i) => ({
       index: i, stage: 'empty', seed: null, age: 0, grow: 0,
@@ -133,6 +169,37 @@ export class CampState {
     return this.ascent >= MAX_ASCENT || this.summited;
   }
 
+  get starCount() {
+    return this.stars.size;
+  }
+
+  get starCollector() {
+    return this.stars.size >= CAMP_STARS.length;
+  }
+
+  // Smooth 0..1 atmosphere shift: 0 = golden twilight dusk, 1 = starry midnight Citadel.
+  get nightFactor() {
+    const a = this.ascent / MAX_ASCENT;
+    const s = this.stars.size / CAMP_STARS.length;
+    return clamp(a * 0.78 + s * 0.22, 0, 1);
+  }
+
+  collectStarAt(x, y) {
+    for (const s of CAMP_STARS) {
+      if (this.stars.has(s.id)) continue;
+      if (Math.hypot(x - s.x, y - s.y) <= STAR_PICKUP_R) {
+        this.stars.add(s.id);
+        const count = this.stars.size;
+        const allDone = count === CAMP_STARS.length;
+        const bonusSparks = allDone ? 2 : count % 4 === 0 ? 1 : 0;
+        if (bonusSparks) this.sparks += bonusSparks;
+        this.addAscent(2);
+        return { star: s, count, total: CAMP_STARS.length, bonusSparks, allDone };
+      }
+    }
+    return null;
+  }
+
   completeAscent() {
     this.summited = true;
     this.ascent = MAX_ASCENT;
@@ -145,6 +212,7 @@ export class CampState {
     out.leaves = Math.max(0, this.leaves);
     out.ascent = this.ascent;
     out.summited = this.summited;
+    out.stars = [...this.stars].sort((a, b) => a - b);
     return out;
   }
 }

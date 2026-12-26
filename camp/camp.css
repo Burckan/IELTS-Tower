@@ -33,6 +33,13 @@ body.run-open #ambient-backdrop, body.run-open #fx-canvas, body.run-open #milest
 .tc-bar [data-bar="ascent"] { background: var(--gold); }
 .tc-bar em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--soft); min-width: 36px; text-align: right; }
 .tc-bar strong { color: var(--gold); font-variant-numeric: tabular-nums; margin-right: 6px; }
+.tc-star-ic { color: var(--gold); font-size: 14px; line-height: 1; }
+.tc-mood { position: absolute; z-index: 3; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; background: rgba(9, 15, 36, .92); border: 1px solid var(--line); padding: 5px 12px 5px 5px; border-radius: 16px; box-shadow: 0 10px 24px rgba(0, 0, 0, .48); }
+.tc-mood svg { display: block; border-radius: 11px; flex: none; }
+.tc-mood small { font-size: 12.5px; font-weight: 700; color: var(--gold); white-space: nowrap; }
+.tc-radar { position: absolute; z-index: 3; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); width: 94px; height: 94px; padding: 3px; border: 2px solid var(--gold); border-radius: 50%; background: rgba(9, 15, 36, .94); box-shadow: 0 10px 26px rgba(0, 0, 0, .55); display: grid; place-items: center; }
+.tc-radar canvas { width: 100%; height: 100%; border-radius: 50%; display: block; }
+.tc-star-badge { display: inline-block; margin: 10px 0 0; padding: 6px 14px; border-radius: 980px; background: rgba(255, 209, 102, .16); border: 1.5px solid var(--gold); color: var(--gold); font-weight: 800; font-size: 14px; }
 .tc-run-btn { min-height: 44px; padding: 8px 16px; border: 0; border-radius: 14px; background: var(--gold); color: #221803; font-weight: 800; font-size: 14px; box-shadow: 0 4px 0 #b8862a; }
 .tc-toast { position: absolute; z-index: 4; top: calc(max(10px, env(safe-area-inset-top)) + 64px); left: 50%; transform: translateX(-50%); background: rgba(9, 15, 36, .96); border: 1px solid var(--gold); color: var(--ink); padding: 8px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; max-width: min(92vw, 500px); text-align: center; box-shadow: 0 12px 28px rgba(0, 0, 0, .55); }
 
@@ -52,7 +59,7 @@ body.run-open #ambient-backdrop, body.run-open #fx-canvas, body.run-open #milest
 
 /* Modal overlay for mini-games & mentor chat */
 .tc-modal-wrap { position: fixed; inset: 0; z-index: 80; background: rgba(6, 10, 28, .72); display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)); overflow-y: auto; touch-action: pan-y; }
-.tc-modal { position: relative; width: min(100%, 620px); max-height: 90dvh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 20px 20px 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, .72); user-select: text; -webkit-user-select: text; }
+.tc-modal { position: relative; width: min(100%, 620px); max-height: 90dvh; overflow-y: auto; background: radial-gradient(circle at 10% 8%, rgba(255, 209, 102, .1), transparent 48%), var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 20px 20px 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, .72); user-select: text; -webkit-user-select: text; }
 .tc-modal h2 { margin: 0; font-family: var(--font-display, Georgia, serif); font-size: 24px; padding-right: 44px; color: var(--gold); }
 .tc-close { position: absolute; top: 14px; right: 14px; width: 42px; height: 42px; border: 0; border-radius: 12px; background: rgba(150, 175, 230, .16); display: grid; place-items: center; }
 .tc-mhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; padding-right: 46px; }
@@ -99,6 +106,9 @@ body.run-open #ambient-backdrop, body.run-open #fx-canvas, body.run-open #milest
   .tc-keys { display: none; }
   .tc-bars { order: 3; width: 100%; justify-content: center; }
   .tc-bar i { width: 46px; }
+  .tc-mood { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 114px); left: max(10px, env(safe-area-inset-left)); padding: 4px 10px 4px 4px; }
+  .tc-mood svg { width: 36px; height: 36px; }
+  .tc-radar { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 114px); right: max(10px, env(safe-area-inset-right)); width: 72px; height: 72px; }
   .tc-pair { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .tc-clouds { display: none !important; } }

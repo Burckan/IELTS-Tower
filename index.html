@@ -10198,7 +10198,9 @@
       let c = {};
       try { c = JSON.parse(storageGet(CAMP_SAVE_KEY) || '{}') || {}; } catch (_) {}
       const el = document.getElementById('camp-card-status');
-      if (el) el.textContent = c.summited ? 'Band 9 Citadel reached · Sparks: ' + (c.sparks || 0) : c.ascent ? `Citadel Ascent: ${c.ascent}% · Sparks: ${c.sparks || 0}` : 'New · Garden, mini-games & mentors';
+      const stars = Array.isArray(c.stars) ? c.stars.length : 0;
+      const starText = stars >= 12 ? ' · ★ Star Collector' : stars > 0 ? ` · ★ ${stars}/12` : '';
+      if (el) el.textContent = (c.summited ? 'Band 9 Citadel reached · Sparks: ' + (c.sparks || 0) : c.ascent ? `Citadel Ascent: ${c.ascent}% · Sparks: ${c.sparks || 0}` : 'New · Garden, mini-games & mentors') + starText;
     }
     function renderRunCard() {
       let best = 0;
@@ -10267,7 +10269,7 @@
     // ==================== INSTALLABLE APP ====================
     // Offline support (service worker), an "Install app" button, the offline-download progress and the update notice.
     (function installableApp() {
-      const APP_BUILD = '321d56c88a';
+      const APP_BUILD = '962deda851';
       const ua = navigator.userAgent || '';
       const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       const isMacSafari = !isIOS && /Macintosh/.test(ua) && /Version\/\d+.*Safari\//.test(ua) && !/Chrome|Chromium|Edg\/|Firefox|OPR\//.test(ua);

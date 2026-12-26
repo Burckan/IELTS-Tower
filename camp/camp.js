@@ -2,6 +2,7 @@
 // Scribe's Desk, Base Kettle, roaming mentors Beatrice & Bram, and the Band 9 Citadel Sky Ascent finale.
 import {
   SEEDS, GRID_COLS, GRID_ROWS, MAX_ASCENT, SCRIBE_SPARK_COST,
+  WORLD_BOUNDS, CAMP_STARS, stepWalker,
   CampState, BridgeCatchGame, ScribeGame, SkyAscent, playableContext,
 } from './rules.js';
 import { MENTORS, MentorChat } from './npc.js';
@@ -11,6 +12,55 @@ const W = 960, H = 640;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mix = (a, b, t) => Math.round(a + (b - a) * clamp(t, 0, 1));
+const lerpHex = (c1, c2, t) => {
+  const a = [parseInt(c1.slice(1, 3), 16), parseInt(c1.slice(3, 5), 16), parseInt(c1.slice(5, 7), 16)];
+  const b = [parseInt(c2.slice(1, 3), 16), parseInt(c2.slice(3, 5), 16), parseInt(c2.slice(5, 7), 16)];
+  return `rgb(${mix(a[0], b[0], t)},${mix(a[1], b[1], t)},${mix(a[2], b[2], t)})`;
+};
+
+const BRAZIERS = [
+  { x: 280, y: 235 }, { x: 680, y: 235 },
+  { x: 280, y: 415 }, { x: 680, y: 415 },
+  { x: 480, y: 175 }, { x: 480, y: 468 },
+];
+
+const TREES = [
+  { x: 102, y: 256, s: 1.0 }, { x: 96, y: 388, s: 0.9 }, { x: 862, y: 262, s: 1.05 },
+  { x: 866, y: 392, s: 0.92 }, { x: 318, y: 112, s: 0.85 }, { x: 642, y: 112, s: 0.88 },
+  { x: 322, y: 534, s: 0.9 }, { x: 644, y: 534, s: 0.85 },
+];
+
+const SCHOLAR_FACE = mood => {
+  const eyes = mood === 'excited'
+    ? `<path d="M16 24l2-3 2 3-3-2h4zM28 24l2-3 2 3-3-2h4z" fill="#ffd166" stroke="#141a45" stroke-width=".7"/>`
+    : mood === 'proud'
+      ? `<path d="M16.5 24q2.5-3 5 0M26.5 24q2.5-3 5 0" fill="none" stroke="#141a45" stroke-width="2" stroke-linecap="round"/>`
+      : mood === 'oops'
+        ? `<circle cx="19" cy="24" r="2.3" fill="#141a45"/><circle cx="29" cy="24" r="2.3" fill="#141a45"/><path d="M16 20l4 1.5M32 20l-4 1.5" stroke="#141a45" stroke-width="1.4" stroke-linecap="round"/>`
+        : `<circle cx="19" cy="24" r="1.9" fill="#141a45"/><circle cx="29" cy="24" r="1.9" fill="#141a45"/>`;
+  const mouth = mood === 'excited' || mood === 'proud'
+    ? `<path d="M18 29q6 6.5 12 0z" fill="#ff5d73"/>`
+    : mood === 'happy'
+      ? `<path d="M19 29.5q5 4.5 10 0" fill="none" stroke="#141a45" stroke-width="2" stroke-linecap="round"/>`
+      : mood === 'oops'
+        ? `<circle cx="24" cy="31.5" r="2.4" fill="#141a45"/>`
+        : mood === 'thinking'
+          ? `<path d="M20 31h7" stroke="#141a45" stroke-width="2" stroke-linecap="round"/>`
+          : `<path d="M20 30.5q4 2.2 8 0" fill="none" stroke="#141a45" stroke-width="1.8" stroke-linecap="round"/>`;
+  return `<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#243370"/><circle cx="24" cy="26" r="11.5" fill="#f6d5b4"/><path d="M10 17h28l-3-6H13z" fill="#141a45"/><rect x="31" y="16" width="3" height="9" rx="1" fill="#ffd166"/>${eyes}${mouth}</svg>`;
+};
+
+function drawStarShape(ctx, x, y, outer, inner, rot = 0) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? outer : inner;
+    const a = rot - Math.PI / 2 + (i * Math.PI) / 5;
+    if (i === 0) ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    else ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+  }
+  ctx.closePath();
+}
 
 const ZONES = [
   { id: 'bridge', name: 'Bridge Forge', action: 'Linker Catch', x: 165, y: 155, r: 95 },
@@ -77,11 +127,13 @@ export function openTowerCamp(host) {
       <div class="tc-bars" aria-label="Camp status">
         <div class="tc-bar"><span>Stamina</span><i><b data-bar="stamina"></b></i><em data-val="stamina"></em></div>
         <div class="tc-bar"><span>Ascent</span><i><b data-bar="ascent"></b></i><em data-val="ascent"></em></div>
-        <div class="tc-bar"><span>Sparks</span><strong data-val="sparks"></strong><span>Tea</span><strong data-val="leaves"></strong></div>
+        <div class="tc-bar"><span>Sparks</span><strong data-val="sparks"></strong><span>Tea</span><strong data-val="leaves"></strong><span class="tc-star-ic" aria-label="Golden stars">★</span><strong data-val="stars"></strong></div>
       </div>
       <button type="button" class="tc-run-btn" data-run>Tower Run 3D</button>
     </div>
     <div class="tc-toast" role="status" aria-live="polite" hidden></div>
+    <div class="tc-mood" aria-live="polite"><span data-face>${SCHOLAR_FACE('neutral')}</span><small data-mood-text>Golden dusk</small></div>
+    <button type="button" class="tc-radar" data-radar aria-label="Courtyard minimap showing landmarks and stars"><canvas width="112" height="112"></canvas></button>
     <div class="tc-dock">
       <div class="tc-seeds" role="group" aria-label="Cohesion seeds">
         ${SEEDS.map((s, i) => `<button type="button" data-seed="${i}" aria-pressed="${i === 0}"><kbd>${s.key}</kbd><i style="background:${s.bloom}"></i><span>${esc(s.name)}</span></button>`).join('')}
@@ -97,6 +149,7 @@ export function openTowerCamp(host) {
 
   const $ = q => root.querySelector(q);
   const canvas = $('canvas.tc-world'), ctx = canvas.getContext('2d'), modalWrap = $('.tc-modal-wrap');
+  const radarCanvas = $('[data-radar] canvas'), rctx = radarCanvas.getContext('2d');
   document.body.appendChild(root);
   document.body.classList.add('run-open');
   const app = document.getElementById('app-root');
@@ -133,9 +186,28 @@ export function openTowerCamp(host) {
     toastTimer = setTimeout(() => { box.hidden = true; }, 3400);
   }
 
-  let modalTick = null, modalKey = null, done = false, raf = 0, last = 0, time = 0;
+  let modalTick = null, modalKey = null, done = false, raf = 0, last = 0, time = 0, visualNight = state.nightFactor;
+  let moodName = 'neutral', moodHold = 0;
   const held = new Set();
   const tone = (k, n) => host.tone && host.tone(k, n);
+  function playBell() {
+    if (!host.config || !host.config.sound || !host.audio) return;
+    const ac = host.audio();
+    if (!ac || ac.state !== 'running') return;
+    const now = ac.currentTime;
+    [[293.7, 0.08], [587.3, 0.055], [880, 0.032], [1174.7, 0.018]].forEach(([f, v]) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(f, now); o.frequency.exponentialRampToValueAtTime(f * 0.998, now + 1.8);
+      g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(v, now + 0.012); g.gain.exponentialRampToValueAtTime(0.0005, now + 1.85);
+      o.connect(g); g.connect(ac.destination); o.start(now); o.stop(now + 1.9);
+    });
+  }
+  function setMood(next, caption = '', hold = 2.6) {
+    moodName = next;
+    moodHold = hold;
+    $('[data-face]').innerHTML = SCHOLAR_FACE(next);
+    if (caption) $('[data-mood-text]').textContent = caption;
+  }
 
   function updateHud() {
     $('[data-bar="stamina"]').style.width = `${state.stamina}%`;
@@ -144,6 +216,13 @@ export function openTowerCamp(host) {
     $('[data-val="ascent"]').textContent = state.summited ? 'Citadel' : `${state.ascent}%`;
     $('[data-val="sparks"]').textContent = state.sparks;
     $('[data-val="leaves"]').textContent = state.leaves;
+    $('[data-val="stars"]').textContent = `${state.starCount}/${CAMP_STARS.length}`;
+    if (moodHold <= 0) {
+      const skyLabel = state.starCollector ? '★ Star Collector' : state.nightFactor >= 0.72 ? 'Citadel night' : state.nightFactor >= 0.35 ? 'Twilight glow' : 'Golden dusk';
+      const baseMood = state.stamina < 20 ? 'oops' : state.canAscend ? 'proud' : 'neutral';
+      if (baseMood !== moodName) { moodName = baseMood; $('[data-face]').innerHTML = SCHOLAR_FACE(baseMood); }
+      $('[data-mood-text]').textContent = state.stamina < 20 ? 'Need tea!' : skyLabel;
+    }
     root.querySelectorAll('[data-seed]').forEach((b, i) => b.setAttribute('aria-pressed', String(i === state.selectedSeed)));
   }
 
@@ -227,10 +306,12 @@ export function openTowerCamp(host) {
     }
     if (res.action === 'plant') {
       tone('tick');
+      setMood('thinking', 'Growing…', 1.6);
       addSparks(cx, cy, res.seed.color, 10);
       toast(`Planted ${res.seed.name}.`);
     } else {
       tone('correct', 1);
+      setMood('happy', 'Golden bloom!', 2.4);
       addSparks(cx, cy, res.seed.bloom, 20);
       toast(`Harvested ${res.seed.name}: +${res.sparks} sparks, +1 tea leaf, +6% ascent!`);
     }
@@ -496,8 +577,14 @@ export function openTowerCamp(host) {
       state.completeAscent();
       persist();
       tone('victory');
+      playBell();
+      setMood('proud', 'Band 9 Citadel!', 4);
+      const starBadge = state.starCollector
+        ? '<p class="tc-star-badge">★ Gold Star Collector — All 12 courtyard stars found!</p>'
+        : `<p style="color:var(--soft);font-size:14px;margin:8px 0 0">Courtyard stars found: ★ ${state.starCount}/${CAMP_STARS.length} (collect all 12 for the Gold Star Collector badge)</p>`;
       box.innerHTML = `<button type="button" class="tc-close" data-close-modal aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
         <h2>Welcome to the Band 9 Citadel!</h2>
+        ${starBadge}
         <div class="tc-cast">${PORTRAIT('beatrice')}${PORTRAIT('bram')}</div>
         <p class="tc-prompt"><b>Beatrice:</b> “Not a single comma splice between Base Camp and the clouds. Truly Band 9 composure.”</p>
         <p class="tc-prompt"><b>Bram:</b> “GRAND ARRIVAL!! ${flight.ringsCaught} golden thermals caught! You’ve unlocked +3 Cohesion Sparks and LIFETIME VIP STAIR ACCESS!!”</p>
@@ -625,25 +712,35 @@ export function openTowerCamp(host) {
       canvas.width = tw; canvas.height = th;
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#0e1534'; ctx.fillRect(0, 0, cw, ch);
+    const nf = visualNight; // 0 = golden twilight dusk, 1 = starry midnight Citadel
+    const outerBg = lerpHex('#2b244e', '#0c122d', nf);
+    const innerBg = lerpHex('#382b5e', '#11183b', nf);
+    const terraceOuter = lerpHex('#473b73', '#232f5e', nf);
+    const terraceInner = lerpHex('#564982', '#2c3a6e', nf);
+    const pathCol = lerpHex('#776399', '#3f4f8e', nf);
+
+    ctx.fillStyle = outerBg; ctx.fillRect(0, 0, cw, ch);
     ctx.translate(ox, oy); ctx.scale(scale, scale);
 
-    // Night sky background with twinkling stars
-    ctx.fillStyle = '#121a40'; ctx.fillRect(0, 0, W, H);
+    // Twilight-to-midnight sky with twinkling stars
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+    skyGrad.addColorStop(0, innerBg);
+    skyGrad.addColorStop(1, lerpHex('#66456c', '#182452', nf));
+    ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, W, H);
     for (const s of stars) {
-      ctx.globalAlpha = 0.4 + 0.5 * Math.sin(time * 2.5 + s.phase);
+      ctx.globalAlpha = (0.28 + nf * 0.35) + 0.4 * Math.sin(time * 2.5 + s.phase);
       ctx.fillStyle = '#fff4d2'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
 
     // Courtyard stone terrace
-    ctx.fillStyle = '#253162'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
+    ctx.fillStyle = terraceOuter; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.roundRect(52, 56, W - 104, H - 112, 68); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#2e3c72';
+    ctx.fillStyle = terraceInner;
     ctx.beginPath(); ctx.roundRect(78, 82, W - 156, H - 164, 48); ctx.fill();
 
     // Warm torchlit pathways
-    ctx.strokeStyle = '#3f4f8e'; ctx.lineWidth = 34; ctx.lineCap = 'round';
+    ctx.strokeStyle = pathCol; ctx.lineWidth = 34; ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(165, 165); ctx.lineTo(480, 325);
     ctx.moveTo(795, 165); ctx.lineTo(480, 325);
@@ -651,11 +748,33 @@ export function openTowerCamp(host) {
     ctx.moveTo(795, 485); ctx.lineTo(480, 325);
     ctx.stroke();
 
+    // Perimeter hand-crafted cypress trees
+    for (const tr of TREES) {
+      const sway = Math.sin(time * 1.8 + tr.x) * 1.3;
+      ctx.save(); ctx.translate(tr.x, tr.y); ctx.scale(tr.s, tr.s);
+      ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(2, 16, 14, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#5c4230'; ctx.fillRect(-3, 6, 6, 10);
+      ctx.fillStyle = lerpHex('#335c5c', '#1a3846', nf); ctx.strokeStyle = '#0d1430'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-14, 8); ctx.lineTo(sway, -22); ctx.lineTo(14, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    // 6 Brass Courtyard Braziers casting warm amber pools that brighten toward midnight
+    const glowAmt = 0.35 + nf * 0.65;
+    for (const br of BRAZIERS) {
+      const g = ctx.createRadialGradient(br.x, br.y - 6, 4, br.x, br.y - 6, 48 + nf * 26);
+      g.addColorStop(0, `rgba(255,209,102,${(0.45 * glowAmt).toFixed(2)})`);
+      g.addColorStop(1, 'rgba(255,209,102,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(br.x, br.y - 6, 48 + nf * 26, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0e1534'; ctx.fillRect(br.x - 3, br.y - 10, 6, 14);
+      ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(br.x, br.y - 13, 5.5 + Math.sin(time * 7 + br.x) * 0.8, 0, Math.PI * 2); ctx.fill();
+    }
+
     // Five Chapter Constellation Beacons along the top balustrade
     for (let i = 0; i < 5; i++) {
       const bx = 300 + i * 90, by = 72, lit = state.ascent >= (i + 1) * 20;
       if (lit) {
-        ctx.fillStyle = 'rgba(255,209,102,.32)';
+        ctx.fillStyle = 'rgba(255,209,102,.36)';
         ctx.beginPath(); ctx.arc(bx, by, 13 + Math.sin(time * 3 + i) * 2, 0, Math.PI * 2); ctx.fill();
       }
       ctx.fillStyle = lit ? '#ffd166' : '#4a5a99'; ctx.strokeStyle = '#0e1534'; ctx.lineWidth = 1.6;
@@ -692,10 +811,31 @@ export function openTowerCamp(host) {
       }
     }
 
-    // 4 Landmarks
+    // 12 Optional Collectible Golden Stars
+    for (const s of CAMP_STARS) {
+      if (state.stars.has(s.id)) continue;
+      const bob = Math.sin(time * 3.2 + s.id) * 3;
+      const aura = 15 + Math.sin(time * 4.5 + s.id) * 3;
+      ctx.fillStyle = 'rgba(255,209,102,.38)';
+      ctx.beginPath(); ctx.arc(s.x, s.y + bob, aura, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffd166'; ctx.strokeStyle = '#0e1534'; ctx.lineWidth = 1.6;
+      drawStarShape(ctx, s.x, s.y + bob, 11, 5, Math.sin(time * 1.4 + s.id) * 0.25);
+      ctx.fill(); ctx.stroke();
+    }
+
+    const activeGoal = state.canAscend ? 'skylift' : state.stamina < 22 ? 'kettle' : state.sparks >= SCRIBE_SPARK_COST ? 'scribe' : 'bridge';
+
+    // 4 Landmarks (with vertical beacon pillar and illuminated windows)
     for (const z of ZONES) {
       const activeZ = nearZone && nearZone.id === z.id;
       ctx.save(); ctx.translate(z.x, z.y);
+      if (z.id === activeGoal) {
+        const beam = ctx.createLinearGradient(0, -110, 0, 12);
+        beam.addColorStop(0, 'rgba(255,209,102,0)');
+        beam.addColorStop(1, z.id === 'skylift' ? 'rgba(255,209,102,.38)' : 'rgba(76,201,255,.3)');
+        ctx.fillStyle = beam;
+        ctx.fillRect(-16, -110, 32, 122);
+      }
       if (activeZ) {
         ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3.5; ctx.setLineDash([7, 5]);
         ctx.beginPath(); ctx.arc(0, 0, 58, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
@@ -706,8 +846,8 @@ export function openTowerCamp(host) {
         ctx.fillStyle = '#4cc9ff'; ctx.fillRect(-30, -10, 60, 14);
         ctx.fillStyle = '#ffd166'; ctx.fillRect(-12, 8, 24, 14);
       } else if (z.id === 'skylift') {
-        if (state.canAscend) {
-          ctx.fillStyle = 'rgba(255,209,102,.3)';
+        if (state.canAscend || nf > 0.4) {
+          ctx.fillStyle = `rgba(255,209,102,${(0.2 + (state.canAscend ? 0.22 : 0)).toFixed(2)})`;
           ctx.beginPath(); ctx.arc(0, -18, 36 + Math.sin(time * 4) * 5, 0, Math.PI * 2); ctx.fill();
         }
         ctx.fillStyle = '#ffd166'; ctx.strokeStyle = '#0e1534'; ctx.lineWidth = 2;
@@ -718,13 +858,16 @@ export function openTowerCamp(host) {
         ctx.fillStyle = '#2d4769'; ctx.strokeStyle = '#5ee6a8'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.roundRect(-42, -20, 84, 50, 10); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#5ee6a8'; ctx.beginPath(); ctx.moveTo(-48, -18); ctx.lineTo(0, -46); ctx.lineTo(48, -18); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(-26, -3, 14, 14); ctx.fillRect(12, -3, 14, 14);
         ctx.strokeStyle = 'rgba(255,255,255,.78)'; ctx.lineWidth = 2.4;
         ctx.beginPath(); ctx.moveTo(16, -36); ctx.quadraticCurveTo(22 + Math.sin(time * 3) * 4, -50, 16, -62); ctx.stroke();
       } else {
         ctx.fillStyle = '#3a2d66'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.roundRect(-44, -22, 88, 52, 10); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#f6f3ea'; ctx.fillRect(-20, -8, 40, 24);
-        ctx.fillStyle = '#ff5d73'; ctx.fillRect(-14, 0, 28, 3); ctx.fillRect(-14, 7, 20, 3);
+        ctx.fillStyle = '#ffd166'; ctx.fillRect(-35, -8, 10, 14); ctx.fillRect(25, -8, 10, 14);
+        ctx.fillStyle = '#f6f3ea'; ctx.fillRect(-18, -8, 36, 24);
+        ctx.fillStyle = '#ff5d73'; ctx.fillRect(-12, 0, 24, 3); ctx.fillRect(-12, 7, 18, 3);
       }
       ctx.fillStyle = '#0a0f2c';
       ctx.beginPath(); ctx.roundRect(-64, 34, 128, 22, 11); ctx.fill();
@@ -771,11 +914,43 @@ export function openTowerCamp(host) {
       ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(s.x, s.y, 4, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
+    drawRadar();
+  }
+
+  function drawRadar() {
+    const rw = radarCanvas.width, rh = radarCanvas.height;
+    rctx.clearRect(0, 0, rw, rh);
+    rctx.fillStyle = '#121a40';
+    rctx.beginPath(); rctx.arc(rw / 2, rh / 2, rw / 2 - 2, 0, Math.PI * 2); rctx.fill();
+    const sx = (rw - 20) / W, sy = (rh - 20) / H, ox = 10, oy = 10;
+    rctx.fillStyle = '#2d3b72';
+    rctx.beginPath(); rctx.roundRect(ox + 52 * sx, oy + 56 * sy, (W - 104) * sx, (H - 112) * sy, 10); rctx.fill();
+    for (const z of ZONES) {
+      rctx.fillStyle = z.id === 'skylift' ? '#ffd166' : z.id === 'kettle' ? '#5ee6a8' : '#4cc9ff';
+      rctx.fillRect(ox + z.x * sx - 3.5, oy + z.y * sy - 3.5, 7, 7);
+    }
+    const blink = 0.65 + 0.35 * Math.sin(time * 6);
+    rctx.fillStyle = `rgba(255,209,102,${blink.toFixed(2)})`;
+    for (const s of CAMP_STARS) {
+      if (state.stars.has(s.id)) continue;
+      rctx.beginPath(); rctx.arc(ox + s.x * sx, oy + s.y * sy, 2.8, 0, Math.PI * 2); rctx.fill();
+    }
+    rctx.fillStyle = '#ff8596';
+    for (const m of mentors) {
+      rctx.beginPath(); rctx.arc(ox + m.x * sx, oy + m.y * sy, 2.5, 0, Math.PI * 2); rctx.fill();
+    }
+    rctx.fillStyle = '#4cc9ff'; rctx.strokeStyle = '#fff'; rctx.lineWidth = 1.6;
+    rctx.beginPath(); rctx.arc(ox + player.x * sx, oy + player.y * sy, 4.2, 0, Math.PI * 2); rctx.fill(); rctx.stroke();
   }
 
   function step(dt) {
     time += dt;
     state.tick(dt);
+    visualNight += (state.nightFactor - visualNight) * Math.min(1, dt * 1.4);
+    if (moodHold > 0) {
+      moodHold -= dt;
+      if (moodHold <= 0) updateHud();
+    }
     if (!modalWrap.hidden) {
       if (modalTick) modalTick(dt);
       return;
@@ -792,23 +967,41 @@ export function openTowerCamp(host) {
       const len = Math.hypot(dx, dy);
       player.vx = (dx / len) * speed; player.vy = (dy / len) * speed;
       if (dx) player.face = dx > 0 ? 1 : -1;
+      player.x = clamp(player.x + player.vx * dt, WORLD_BOUNDS.minX, WORLD_BOUNDS.maxX);
+      player.y = clamp(player.y + player.vy * dt, WORLD_BOUNDS.minY, WORLD_BOUNDS.maxY);
       player.step += dt;
     } else if (player.target) {
-      const tx = player.target.x - player.x, ty = player.target.y - player.y, d = Math.hypot(tx, ty);
-      if (d < 8) {
-        player.target = null; player.vx = 0; player.vy = 0;
+      const beforeX = player.x;
+      const arrived = stepWalker(player, player.target, speed, dt);
+      if (Math.abs(player.x - beforeX) > 0.2) player.face = player.x > beforeX ? 1 : -1;
+      player.step += dt;
+      if (arrived) {
+        player.target = null;
         const act = player.pending; player.pending = null;
         if (act) act();
-      } else {
-        player.vx = (tx / d) * speed; player.vy = (ty / d) * speed;
-        if (Math.abs(tx) > 3) player.face = tx > 0 ? 1 : -1;
-        player.step += dt;
       }
     } else {
       player.vx = 0; player.vy = 0;
     }
-    player.x = clamp(player.x + player.vx * dt, 78, W - 78);
-    player.y = clamp(player.y + player.vy * dt, 88, H - 78);
+
+    const hitStar = state.collectStarAt(player.x, player.y);
+    if (hitStar) {
+      addSparks(hitStar.star.x, hitStar.star.y, '#ffd166', hitStar.allDone ? 36 : 18);
+      if (hitStar.allDone) {
+        playBell();
+        setMood('excited', '★ All 12 stars!', 4.2);
+        toast('★ Star Collector! All 12 courtyard stars found (+2 sparks)!');
+      } else {
+        tone('correct', hitStar.count % 5);
+        if (hitStar.bonusSparks) playBell();
+        setMood('excited', `★ ${hitStar.count}/${hitStar.total}!`, 2.2);
+        toast(hitStar.bonusSparks
+          ? `★ Golden star ${hitStar.count}/${hitStar.total}! Milestone bonus: +${hitStar.bonusSparks} spark!`
+          : `★ Golden star ${hitStar.count}/${hitStar.total}!`);
+      }
+      persist();
+      updateHud();
+    }
 
     for (const m of mentors) {
       m.t += dt;
@@ -875,6 +1068,13 @@ export function openTowerCamp(host) {
     if (b.dataset.kind === 'zone') enterZone(b.dataset.id);
     else if (b.dataset.kind === 'tile') doGarden(Number(b.dataset.id));
   });
+  $('[data-radar]').addEventListener('click', e => {
+    if (!modalWrap.hidden) return;
+    const rect = radarCanvas.getBoundingClientRect();
+    const rx = (e.clientX - rect.left) / rect.width, ry = (e.clientY - rect.top) / rect.height;
+    player.target = { x: clamp(rx * W, WORLD_BOUNDS.minX, WORLD_BOUNDS.maxX), y: clamp(ry * H, WORLD_BOUNDS.minY, WORLD_BOUNDS.maxY) };
+    player.pending = null;
+  });
   $('[data-do="talk"]').addEventListener('click', e => openMentorChat(e.currentTarget.dataset.mentor));
   $('[data-leave]').addEventListener('click', () => close('lobby'));
   $('[data-run]').addEventListener('click', () => close('run'));
@@ -933,7 +1133,7 @@ export function openTowerCamp(host) {
   last = performance.now();
   raf = requestAnimationFrame(loop);
 
-  active = { state, openBridgeCatch, openScribeDesk, openKettle, openSkyAscent, openMentorChat, doGarden, close };
+  active = { state, updateHud, openBridgeCatch, openScribeDesk, openKettle, openSkyAscent, openMentorChat, doGarden, close };
   window.__camp = active;
   return active;
 }

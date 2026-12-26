@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SEEDS, SCRIBE_SPARK_COST, CampState, BridgeCatchGame, ScribeGame, SkyAscent,
+  SEEDS, SCRIBE_SPARK_COST, WORLD_BOUNDS, CAMP_STARS, stepWalker,
+  CampState, BridgeCatchGame, ScribeGame, SkyAscent,
 } from '../camp/rules.js';
 import { MENTORS, MentorChat, evaluateLinkerSentence } from '../camp/npc.js';
 
@@ -119,4 +120,35 @@ test('mentor dialogue: catches IELTS linker traps, comma polish and rewards vali
   for (const m of Object.values(MENTORS)) {
     assert.ok(![m.name, m.role, m.greeting].some(t => /[İı]/.test(t)), m.id);
   }
+});
+
+test('autopilot reachability: real walker collects all 12 courtyard stars in one run and unlocks Star Collector', () => {
+  assert.equal(CAMP_STARS.length, 12);
+  const c = new CampState({ sparks: 0 });
+  const duskStart = c.nightFactor;
+  const pos = { x: 480, y: 458, vx: 0, vy: 0 };
+  let bonusTotal = 0;
+
+  for (const star of CAMP_STARS) {
+    assert.ok(star.x >= WORLD_BOUNDS.minX && star.x <= WORLD_BOUNDS.maxX, `star ${star.id} x in bounds`);
+    assert.ok(star.y >= WORLD_BOUNDS.minY && star.y <= WORLD_BOUNDS.maxY, `star ${star.id} y in bounds`);
+    let arrived = false, picked = false;
+    for (let tick = 0; tick < 200 && !picked; tick++) {
+      arrived = stepWalker(pos, star, 215, 0.05);
+      const hit = c.collectStarAt(pos.x, pos.y);
+      if (hit) { picked = true; bonusTotal += hit.bonusSparks; }
+      if (arrived && !picked) break;
+    }
+    assert.equal(picked, true, `star ${star.id} must be reachable by the real walker`);
+  }
+
+  assert.equal(c.starCount, 12);
+  assert.equal(c.starCollector, true);
+  assert.equal(bonusTotal, 4);
+  assert.equal(c.sparks, 4);
+  assert.ok(c.nightFactor > duskStart);
+  const saved = c.exportTo();
+  assert.equal(saved.stars.length, 12);
+  const reloaded = new CampState(saved);
+  assert.equal(reloaded.starCollector, true);
 });
