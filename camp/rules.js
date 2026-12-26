@@ -69,12 +69,24 @@ export function shuffle(list, rng = Math.random) {
 }
 
 export function newCampSave() {
-  return { sparks: 2, leaves: 1, ascent: 0, summited: false, stars: [], chats: 0, bridges: 0, drafts: 0 };
+  return { sparks: 2, leaves: 1, ascent: 0, summited: false, stars: [], chats: 0, bridges: 0, drafts: 0, duelWins: 0, dailyStreak: 0, daily: null };
 }
+
+export const DAILY_QUESTS = [
+  { id: 'harvest', label: 'Harvest 2 cohesion blooms', goal: 2 },
+  { id: 'chat', label: 'Write 1 live sentence with Beatrice or Bram', goal: 1 },
+  { id: 'zone', label: 'Finish Bridge Forge or Scribe’s Desk', goal: 1 },
+];
+
+const localToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 // ---------- stateful Cohesion Garden + camp economy ----------
 export class CampState {
-  constructor(saved = null) {
+  constructor(saved = null, { today = localToday() } = {}) {
+    this.today = today;
     const base = { ...newCampSave(), ...(saved || {}) };
     this.sparks = Math.max(0, Number(base.sparks) || 0);
     this.leaves = Math.max(0, Number(base.leaves) || 0);
@@ -83,6 +95,17 @@ export class CampState {
     this.summited = !!base.summited;
     const savedStars = Array.isArray(base.stars) ? base.stars : [];
     this.stars = new Set(savedStars.filter(id => Number.isInteger(id) && id >= 0 && id < CAMP_STARS.length));
+    this.dailyStreak = Math.max(0, Number(base.dailyStreak) || 0);
+    const d = base.daily && base.daily.day === today ? base.daily : null;
+    this.daily = {
+      day: today,
+      progress: {
+        harvest: Math.min(2, Number(d && d.progress && d.progress.harvest) || 0),
+        chat: Math.min(1, Number(d && d.progress && d.progress.chat) || 0),
+        zone: Math.min(1, Number(d && d.progress && d.progress.zone) || 0),
+      },
+      claimed: !!(d && d.claimed),
+    };
     this.selectedSeed = 0;
     this.tiles = Array.from({ length: GRID_COLS * GRID_ROWS }, (_, i) => ({
       index: i, stage: 'empty', seed: null, age: 0, grow: 0,
@@ -200,6 +223,24 @@ export class CampState {
     return null;
   }
 
+  get questsDone() {
+    return DAILY_QUESTS.filter(q => (this.daily.progress[q.id] || 0) >= q.goal).length;
+  }
+
+  recordQuest(id, amount = 1) {
+    const q = DAILY_QUESTS.find(x => x.id === id);
+    if (!q) return { completedAll: false };
+    this.daily.progress[id] = Math.min(q.goal, (this.daily.progress[id] || 0) + Math.max(1, amount));
+    if (!this.daily.claimed && this.questsDone === DAILY_QUESTS.length) {
+      this.daily.claimed = true;
+      this.dailyStreak += 1;
+      this.sparks += 3;
+      this.addAscent(25);
+      return { completedAll: true, streak: this.dailyStreak };
+    }
+    return { completedAll: false, done: this.questsDone, total: DAILY_QUESTS.length };
+  }
+
   completeAscent() {
     this.summited = true;
     this.ascent = MAX_ASCENT;
@@ -213,6 +254,8 @@ export class CampState {
     out.ascent = this.ascent;
     out.summited = this.summited;
     out.stars = [...this.stars].sort((a, b) => a - b);
+    out.dailyStreak = this.dailyStreak;
+    out.daily = { day: this.daily.day, progress: { ...this.daily.progress }, claimed: this.daily.claimed };
     return out;
   }
 }

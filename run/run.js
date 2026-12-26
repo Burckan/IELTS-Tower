@@ -86,7 +86,7 @@ export function openTowerRun(host) {
     $('.tr-climb b').textContent = run.passed >= SUMMIT_GATES ? 'Above the Citadel' : host.chapters[c - 1].name;
     $('.tr-climb i span').style.width = `${(inChapter / GATES_PER_CHAPTER) * 100}%`;
     $('.tr-score b').textContent = run.score.toLocaleString('en-GB');
-    $('.tr-score span').textContent = run.streak > 1 ? `${run.streak} in a row` : '';
+    $('.tr-score span').textContent = run.fever ? `★ FEVER ${run.streak}× · 2× COINS` : run.streak > 1 ? `${run.streak} in a row` : '';
   }
   function drawSentence(filled, look = '') {
     textEl.innerHTML = host.sentence(gate.q, filled);
@@ -188,8 +188,9 @@ export function openTowerRun(host) {
         for (let i = 0; i < 9; i++) world.burst(gapEnd + 6 + i * 9, LANES[i % 3] * 1.3, 5 + (i % 4) * 1.4, ['#ffd76a', '#ffffff', ...LANE_COLORS][i % 5], 30, 8, 1.5 + i * 0.25);
       }
       else if (res.newChapter) flash(host.chapters[res.newChapter - 1].name, `Chapter ${host.chapters[res.newChapter - 1].numeral}`);
+      else if (res.feverStart) flash('BAND 9 FEVER!', '5 in a row · 2× coins on every stair');
       else if (res.heartBack) flash('You won a heart back', `+${res.points}`);
-      else if (bonus) flash(`${run.streak} in a row`, 'Bonus stairs: jump over books (↑) and slide under arches (↓)');
+      else if (bonus) flash(`${run.streak} in a row`, 'Bonus gauntlet: jump over books (↑) and slide under arches (↓)');
       else flash(`+${res.points}`, swift ? 'Fast answer' : '');
       if (res.newChapter) { world.setMood(res.newChapter); chapterShown = res.newChapter; }
       drawBar(res.heartBack);
@@ -217,13 +218,18 @@ export function openTowerRun(host) {
         for (let i = 0; i < 4; i++) coins.push({ s: s + i * 2, lat: LANES[lane] });
         if (part < 3) {
           if (part % 2 === 0) {
-            books.push({ s: s + 13, lane });
-            for (let i = 0; i < 3; i++) coins.push({ s: s + 11 + i * 2, lat: LANES[lane], h: i === 1 ? 1.75 : 1.3 });
-            books.push({ s: s + 13, lane: (lane + 1) % 3 });
+            books.push({ s: s + 11, lane });
+            for (let i = 0; i < 3; i++) coins.push({ s: s + 9 + i * 2, lat: LANES[lane], h: i === 1 ? 1.75 : 1.3 });
+            books.push({ s: s + 11, lane: (lane + 1) % 3 });
+            // Quick combo follow-up: overhead arch right after landing on Fever / part 2!
+            if (part === 2) {
+              arches.push({ s: s + 18, lane });
+              coins.push({ s: s + 18, lat: LANES[lane], h: 0 });
+            }
           } else {
-            arches.push({ s: s + 13, lane });
-            for (let i = 0; i < 3; i++) coins.push({ s: s + 11 + i * 2, lat: LANES[lane], h: 0 });
-            arches.push({ s: s + 13, lane: (lane + 2) % 3 });
+            arches.push({ s: s + 12, lane });
+            for (let i = 0; i < 3; i++) coins.push({ s: s + 10 + i * 2, lat: LANES[lane], h: 0 });
+            arches.push({ s: s + 12, lane: (lane + 2) % 3 });
           }
         }
         lane = (lane + 1 + Math.floor(Math.random() * 2)) % 3;
@@ -461,7 +467,7 @@ export function openTowerRun(host) {
     inset.top += (topInset * it - inset.top) * Math.min(1, dt * 5);
     inset.bottom += ((it ? bottomInset : titleInset) - inset.bottom) * Math.min(1, dt * 5);
     world.setInset(inset.top, inset.bottom);
-    world.update(dt, { s: me.s, lat: me.lat, h: me.h, slide: me.slide > 0 ? Math.min(1, me.slide / 0.14) : 0, speed: me.v, pull: me.pull || 0, mode: me.mode, title: phase === 'title', sprint: sprint && phase === 'approach' });
+    world.update(dt, { s: me.s, lat: me.lat, h: me.h, slide: me.slide > 0 ? Math.min(1, me.slide / 0.14) : 0, speed: me.v, pull: me.pull || 0, mode: me.mode, title: phase === 'title', sprint: sprint && phase === 'approach', fever: !!(run && run.fever) });
   }
   function frame(t) {
     raf = requestAnimationFrame(frame);

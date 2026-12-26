@@ -2,7 +2,7 @@
 // Scribe's Desk, Base Kettle, roaming mentors Beatrice & Bram, and the Band 9 Citadel Sky Ascent finale.
 import {
   SEEDS, GRID_COLS, GRID_ROWS, MAX_ASCENT, SCRIBE_SPARK_COST,
-  WORLD_BOUNDS, CAMP_STARS, stepWalker,
+  WORLD_BOUNDS, CAMP_STARS, DAILY_QUESTS, stepWalker,
   CampState, BridgeCatchGame, ScribeGame, SkyAscent, playableContext,
 } from './rules.js';
 import { MENTORS, MentorChat } from './npc.js';
@@ -40,6 +40,18 @@ const VINE_CORNERS = [
   { x: 420, y: 218, c: '#ffd166' }, { x: 540, y: 218, c: '#4cc9ff' },
   { x: 420, y: 424, c: '#5ee6a8' }, { x: 540, y: 424, c: '#ffd166' },
 ];
+const AMBIENT_QUIPS = {
+  beatrice: [
+    '“Despite of” is strictly banned on this terrace.',
+    'Follow “However” with a crisp comma.',
+    '“Although” loves a clause — never pair it with “but”!',
+  ],
+  bram: [
+    'Need sharp contrast? “Whereas” links two clauses!',
+    'Fresh Band 9 Orchids yield triple Cohesion Sparks!',
+    'Try the IELTS Duel Arena — I rarely lose!',
+  ],
+};
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -158,6 +170,7 @@ export function openTowerCamp(host) {
         <div class="tc-bar"><span>Stamina</span><i><b data-bar="stamina"></b></i><em data-val="stamina"></em></div>
         <div class="tc-bar"><span>Ascent</span><i><b data-bar="ascent"></b></i><em data-val="ascent"></em></div>
         <div class="tc-bar"><span>Sparks</span><strong data-val="sparks"></strong><span>Tea</span><strong data-val="leaves"></strong><span class="tc-star-ic" aria-label="Golden stars">★</span><strong data-val="stars"></strong></div>
+        <button type="button" class="tc-bar is-quest" data-quests aria-label="Daily quests">Quests <strong data-val="quests">0/3</strong></button>
       </div>
       <button type="button" class="tc-run-btn" data-run>Tower Run 3D</button>
     </div>
@@ -255,6 +268,11 @@ export function openTowerCamp(host) {
     $('[data-val="sparks"]').textContent = state.sparks;
     $('[data-val="leaves"]').textContent = state.leaves;
     $('[data-val="stars"]').textContent = `${state.starCount}/${CAMP_STARS.length}`;
+    const qBtn = $('[data-quests]');
+    if (qBtn) {
+      $('[data-val="quests"]').textContent = `${state.questsDone}/${DAILY_QUESTS.length}`;
+      qBtn.classList.toggle('is-done', state.daily.claimed);
+    }
     if (moodHold <= 0) {
       const skyLabel = state.starCollector ? '★ Star Collector' : state.nightFactor >= 0.72 ? 'Citadel night' : state.nightFactor >= 0.35 ? 'Twilight glow' : 'Golden dusk';
       const baseMood = state.stamina < 20 ? 'oops' : state.canAscend ? 'proud' : 'neutral';
@@ -332,6 +350,29 @@ export function openTowerCamp(host) {
 
   modalWrap.addEventListener('click', e => { if (e.target === modalWrap) closeModal(); });
 
+  function noteQuest(kind) {
+    const q = state.recordQuest(kind);
+    if (q.completedAll) {
+      playBell();
+      setMood('proud', `★ Daily Seal (${q.streak}d)!`, 3.8);
+      toast(`★ All 3 Daily Quests complete! +3 Sparks, +25% Ascent · Streak: ${q.streak}`);
+    }
+  }
+
+  function openQuestBoard() {
+    const box = openModal(`
+      <h2>Daily Camp Quests</h2>
+      <p class="tc-prompt">Complete all 3 tasks today for a <b>Golden Seal</b> (+3 Cohesion Sparks, +25% Citadel Ascent).${state.dailyStreak ? ` Current streak: <b>${state.dailyStreak} day${state.dailyStreak === 1 ? '' : 's'}</b>.` : ''}</p>
+      <ul class="tc-qlist">${DAILY_QUESTS.map(q => {
+        const cur = state.daily.progress[q.id] || 0, doneQ = cur >= q.goal;
+        return `<li class="${doneQ ? 'is-done' : ''}"><span>${doneQ ? '✓' : '○'} ${esc(q.label)}</span><b>${cur}/${q.goal}</b></li>`;
+      }).join('')}</ul>
+      ${state.daily.claimed ? '<p class="tc-star-badge">★ Today’s Golden Seal claimed!</p>' : ''}
+      <div class="tc-row"><button type="button" class="tc-go" data-first data-done>Back to courtyard</button></div>
+    `);
+    box.querySelector('[data-done]').addEventListener('click', closeModal);
+  }
+
   // ---------- Garden (SPACE) ----------
   function doGarden(tileIndex = nearby().nearTile) {
     if (tileIndex < 0) { toast('Walk to the central Cohesion Garden to plant or harvest.'); return; }
@@ -352,6 +393,7 @@ export function openTowerCamp(host) {
       setMood('happy', 'Golden bloom!', 2.4);
       addSparks(cx, cy, res.seed.bloom, 20);
       toast(`Harvested ${res.seed.name}: +${res.sparks} sparks, +1 tea leaf, +6% ascent!`);
+      noteQuest('harvest');
     }
     persist();
     updateHud();
@@ -392,6 +434,7 @@ export function openTowerCamp(host) {
       const gainSparks = game.caught >= 3 ? 2 : 1;
       state.addAscent(gainAscent);
       state.sparks += gainSparks;
+      noteQuest('zone');
       persist({ bridges: 1 });
       tone('chapter');
       box.innerHTML = `<button type="button" class="tc-close" data-close-modal aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
@@ -497,6 +540,7 @@ export function openTowerCamp(host) {
       if (!t || game.over) {
         const gainAscent = 16 + game.perfect * 4;
         state.addAscent(gainAscent);
+        noteQuest('zone');
         persist({ drafts: 1 });
         tone('chapter');
         box.innerHTML = `<button type="button" class="tc-close" data-close-modal aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
@@ -706,6 +750,7 @@ export function openTowerCamp(host) {
       if (res && res.rewarded) {
         state.sparks += 2;
         state.addAscent(18);
+        noteQuest('chat');
         persist({ chats: 1 });
         tone('correct', 2);
         if (res.model && host.speak) host.speak(res.model);
@@ -1000,38 +1045,86 @@ export function openTowerCamp(host) {
       ctx.beginPath(); ctx.arc(player.target.x, player.target.y, 10 + Math.sin(time * 8) * 3, 0, Math.PI * 2); ctx.stroke();
     }
 
-    // Roaming Mentors
+    // Roaming Mentors (hand-crafted silhouettes, spectacles/scrolls, warm rune aura & ambient IELTS quips)
     for (const m of mentors) {
-      const def = MENTORS[m.id], bob = Math.abs(Math.sin(time * 5 + m.t)) * 3;
+      const def = MENTORS[m.id], walkSwing = Math.sin(time * 5 + m.t), bob = Math.abs(walkSwing) * 2.8;
       const isNear = nearMentor && nearMentor.id === m.id;
+      const closeEnough = dist(player.x, player.y, m.x, m.y) < 165;
       ctx.save(); ctx.translate(m.x, m.y - bob);
-      ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(0, 18 + bob, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = def.robe; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.roundRect(-11, -4, 22, 20, 6); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#f4cfa8'; ctx.beginPath(); ctx.arc(0, -13, 10, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = isNear ? '#ffd166' : '#0a0f2c';
-      ctx.beginPath(); ctx.roundRect(-38, -44, 76, 18, 9); ctx.fill();
+      const lg = ctx.createRadialGradient(13, 3, 2, 13, 3, 28 + nf * 22);
+      lg.addColorStop(0, m.id === 'beatrice' ? 'rgba(76,201,255,.36)' : 'rgba(255,209,102,.42)'); lg.addColorStop(1, 'rgba(255,209,102,0)');
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(13, 3, 28 + nf * 22, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(0, 20 + bob, 14, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+      // Animated stride legs
+      ctx.fillStyle = '#0e1534';
+      ctx.fillRect(-6, 13, 4.5, 6 + walkSwing * 2); ctx.fillRect(1.5, 13, 4.5, 6 - walkSwing * 2);
+      // Embroidered scholar cloak
+      ctx.fillStyle = def.robe; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.9;
+      ctx.beginPath(); ctx.roundRect(-12, -5, 24, 21, 7); ctx.fill(); ctx.stroke();
+      // Signature prop: crimson fountain pen (Beatrice) or glowing scroll bundle (Bram)
+      if (m.id === 'beatrice') {
+        ctx.strokeStyle = '#ff5d73'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(10, 8); ctx.lineTo(17, -4); ctx.stroke();
+        ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(17, -5, 2.2, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = '#f6e7c1'; ctx.strokeStyle = '#8d5b32'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.roundRect(8, -2, 8, 12, 3); ctx.fill(); ctx.stroke();
+      }
+      // Head, spectacles / cap
+      ctx.fillStyle = '#f4cfa8'; ctx.beginPath(); ctx.arc(0, -14, 10.5, 0, Math.PI * 2); ctx.fill();
+      if (m.id === 'beatrice') {
+        ctx.fillStyle = '#2d213d'; ctx.beginPath(); ctx.arc(0, -17, 10.5, Math.PI, 0); ctx.fill();
+        ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(-3.8, -14, 3.1, 0, Math.PI * 2); ctx.arc(3.8, -14, 3.1, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#1b2038'; ctx.beginPath(); ctx.roundRect(-12, -25, 24, 7.5, 4); ctx.fill();
+        ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(7, -21, 2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#141a45'; ctx.beginPath(); ctx.arc(-3.8, -14, 1.4, 0, Math.PI * 2); ctx.arc(3.8, -14, 1.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = isNear ? '#ffd166' : 'rgba(10,15,44,.94)';
+      ctx.beginPath(); ctx.roundRect(-40, -47, 80, 18, 9); ctx.fill();
       ctx.fillStyle = isNear ? '#141a45' : '#f6f3ea'; ctx.font = '700 10.5px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(isNear ? `${def.name} (T)` : def.name, 0, -35);
+      ctx.fillText(isNear ? `${def.name} (T)` : def.name, 0, -38);
+      if (closeEnough && modalWrap.hidden) {
+        const list = AMBIENT_QUIPS[m.id] || [];
+        const line = list[Math.floor(time / 6.5) % list.length];
+        if (line) {
+          ctx.font = '600 10.5px -apple-system, sans-serif';
+          const tw = Math.min(240, ctx.measureText(line).width + 18);
+          ctx.fillStyle = 'rgba(12,19,45,.95)'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.roundRect(-tw / 2, -74, tw, 22, 9); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#f6f3ea'; ctx.fillText(line, 0, -63, tw - 12);
+        }
+      }
       ctx.restore();
     }
 
-    // Player Scholar (+ Golden Star Crown halo when 12/12 stars collected)
-    const pbob = (Math.abs(player.vx) + Math.abs(player.vy) > 5) ? Math.abs(Math.sin(player.step * 10)) * 3.5 : 0;
+    // Player Scholar (animated stride, gold-trimmed cloak, mortarboard + personal glowing brass lantern)
+    const moving = Math.abs(player.vx) + Math.abs(player.vy) > 5;
+    const stride = moving ? Math.sin(player.step * 12) : 0;
+    const pbob = moving ? Math.abs(stride) * 3.5 : 0;
     ctx.save(); ctx.translate(player.x, player.y - pbob);
+    const plx = player.face * 15, ply = 5 + stride * 1.5;
+    const pg = ctx.createRadialGradient(plx, ply, 4, plx, ply, 48 + nf * 40);
+    pg.addColorStop(0, `rgba(255,209,102,${(0.32 + nf * 0.44).toFixed(2)})`); pg.addColorStop(1, 'rgba(255,209,102,0)');
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(plx, ply, 48 + nf * 40, 0, Math.PI * 2); ctx.fill();
     if (state.starCollector) {
-      ctx.strokeStyle = 'rgba(255,209,102,.72)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, -4, 24 + Math.sin(time * 4) * 2, 0, Math.PI * 2); ctx.stroke();
-      drawStarShape(ctx, 0, -34, 6.5, 3, time * 1.4);
+      ctx.strokeStyle = 'rgba(255,209,102,.76)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, -4, 25 + Math.sin(time * 4) * 2, 0, Math.PI * 2); ctx.stroke();
+      drawStarShape(ctx, 0, -35, 6.5, 3, time * 1.4);
       ctx.fillStyle = '#ffd166'; ctx.fill();
     }
-    ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(0, 19 + pbob, 14, 5.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#4cc9ff'; ctx.strokeStyle = '#0a0f2c'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(-12, -5, 24, 22, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#f6d5b4'; ctx.beginPath(); ctx.arc(0, -14, 10.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#141a45'; ctx.beginPath(); ctx.roundRect(-12, -25, 24, 7, 3); ctx.fill();
-    ctx.fillStyle = '#ffd166'; ctx.fillRect(8, -22, 3, 9);
-    ctx.fillStyle = '#141a45'; ctx.beginPath(); ctx.arc(-3.5 + player.face * 1.5, -14, 1.6, 0, Math.PI * 2); ctx.arc(3.5 + player.face * 1.5, -14, 1.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.34)'; ctx.beginPath(); ctx.ellipse(0, 21 + pbob, 15, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0e1534';
+    ctx.fillRect(-6.5, 14, 5, 6.5 + stride * 3); ctx.fillRect(1.5, 14, 5, 6.5 - stride * 3);
+    ctx.fillStyle = '#3b9be0'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(-13, -5, 26, 22, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(-2, -4, 4, 20);
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(player.face * 12, -1); ctx.lineTo(plx, ply - 2); ctx.stroke();
+    ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(plx, ply + 1, 4.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f6d5b4'; ctx.beginPath(); ctx.arc(0, -14, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#141a45'; ctx.beginPath(); ctx.roundRect(-13, -26, 26, 7, 3); ctx.fill();
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(9, -22, 3, 10 + stride * 1.5);
+    ctx.fillStyle = '#141a45'; ctx.beginPath(); ctx.arc(-3.5 + player.face * 1.5, -14, 1.7, 0, Math.PI * 2); ctx.arc(3.5 + player.face * 1.5, -14, 1.7, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
     for (const s of sparks) {
@@ -1218,6 +1311,7 @@ export function openTowerCamp(host) {
     player.pending = null;
   });
   $('[data-do="talk"]').addEventListener('click', e => openMentorChat(e.currentTarget.dataset.mentor));
+  $('[data-quests]').addEventListener('click', openQuestBoard);
   $('[data-leave]').addEventListener('click', () => close('lobby'));
   $('[data-run]').addEventListener('click', () => close('run'));
 
@@ -1275,7 +1369,7 @@ export function openTowerCamp(host) {
   last = performance.now();
   raf = requestAnimationFrame(loop);
 
-  active = { state, updateHud, openBridgeCatch, openScribeDesk, openKettle, openSkyAscent, openMentorChat, doGarden, close };
+  active = { state, updateHud, openBridgeCatch, openScribeDesk, openKettle, openSkyAscent, openMentorChat, openQuestBoard, doGarden, close };
   window.__camp = active;
   return active;
 }

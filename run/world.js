@@ -702,8 +702,8 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       place(climber.root, s, lat, RISE * 0.6 + view.h);
       climber.pose(dt, { speed: view.speed, pull: view.pull, air: view.h, slide: view.slide || 0, mode: view.mode, time });
       place(glowHold, s + 0.6, lat, RISE + 0.12); glow.visible = view.mode !== 'teeter';
-      if (view.speed > 6 && view.h === 0 && Math.random() < dt * (view.slide > 0.1 ? 26 : 14)) this.burst(s - 0.3, lat, 0.25, view.slide > 0.1 ? '#ffd76a' : '#8f7f6a', 1, 0.9, 0.5, 1);
-      if ((view.sprint || view.speed > 17) && !reducedMotion && Math.random() < dt * 18) this.burst(s + 9, lat + (Math.random() - 0.5) * 5.2, 0.7 + Math.random() * 2.6, '#ffd76a', 1, 1.8, 0.42, 0);
+      if (view.speed > 6 && view.h === 0 && Math.random() < dt * (view.slide > 0.1 || view.fever ? 28 : 14)) this.burst(s - 0.3, lat, 0.25, view.slide > 0.1 || view.fever ? '#ffd76a' : '#8f7f6a', 1, 0.9, 0.5, 1);
+      if ((view.sprint || view.fever || view.speed > 17) && !reducedMotion && Math.random() < dt * (view.fever ? 26 : 18)) this.burst(s + 9, lat + (Math.random() - 0.5) * 5.2, 0.7 + Math.random() * 2.6, view.fever ? '#ffea80' : '#ffd76a', 1, 2.0, 0.48, 0);
       if (Math.random() < dt * 3) this.burst(s + 8 + Math.random() * 26, (Math.random() - 0.5) * 12, 1 + Math.random() * 5, '#ffb45a', 1, 0.5, 0.35, -0.4);
 
       // gates (gone before a pillar can fill the picture)
@@ -752,7 +752,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       const j = shake * shake * 0.5;
       camera.position.set(eye[0] + (Math.random() - 0.5) * j, eye[1] + (Math.random() - 0.5) * j, eye[2] + (Math.random() - 0.5) * j);
       camera.lookAt(look[0], look[1], look[2]);
-      const wantFov = (tall ? 72 : 56) + (reducedMotion ? 0 : view.sprint ? 16 : Math.max(0, view.speed - 11) * 0.85);
+      const wantFov = (tall ? 72 : 56) + (reducedMotion ? 0 : view.sprint ? 16 : (view.fever ? 5 : 0) + Math.max(0, view.speed - 11) * 0.85);
       fov += (wantFov - fov) * Math.min(1, dt * 5);
       camera.fov = fov;
       // Shift the picture so the climber stays in the free space between the sentence and the buttons.

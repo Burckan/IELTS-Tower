@@ -75,3 +75,17 @@ test('TowerDuelMatch: best-of-3 KO flow and sudden death timeout', () => {
   assert.equal(m.over, true);
   assert.equal(m.winner, 1);
 });
+
+test('TowerDuelMatch: solo Rival AI charges telegraph bar and fires after delay', () => {
+  const m = new TowerDuelMatch(MOCK_ITEMS, { names: ['Elif'], rival: 'master', rng: () => 0.2 });
+  assert.ok(m.rival);
+  assert.equal(m.fighters[1].name, 'Citadel Examiner (Band 9)');
+  let res = null;
+  for (let i = 0; i < 10 && !res; i++) res = m.stepAI(0.1);
+  assert.equal(res, null);
+  assert.ok(m.aiProgress > 0.3 && m.aiProgress < 1);
+  for (let i = 0; i < 40 && !res; i++) res = m.stepAI(0.1);
+  assert.ok(res && res.type === 'hit' && res.attacker === 1);
+  assert.equal(m.fighters[0].hp, MAX_HP - BASE_DMG);
+});
+

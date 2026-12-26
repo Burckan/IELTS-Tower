@@ -2,6 +2,7 @@
 // A run is a chain of gates. Each gate is one sentence with a gap; three lanes carry three linkers.
 
 export const HEARTS = 3;
+export const FEVER_STREAK = 5;
 export const GATES_PER_CHAPTER = 5;
 export const SUMMIT_GATES = GATES_PER_CHAPTER * 5;
 export const RETRY_AFTER = 3;            // other gates in between, so the player remembers the linker, not the lane
@@ -66,6 +67,7 @@ export class Run {
   }
 
   get chapter() { return Math.min(5, 1 + Math.floor(this.passed / GATES_PER_CHAPTER)); }
+  get fever() { return this.streak >= FEVER_STREAK; }
   get over() { return this.hearts <= 0; }
 
   nextGate() {
@@ -121,7 +123,7 @@ export class Run {
       this.score += points;
       const heartBack = !!g.retryOf && this.hearts < HEARTS;
       if (heartBack) this.hearts += 1;
-      return { ok: true, points, swift, heartBack, newChapter: this.chapter > before ? this.chapter : 0, summit: this.passed === SUMMIT_GATES, bonus: this.streak % 3 === 0 };
+      return { ok: true, points, swift, heartBack, newChapter: this.chapter > before ? this.chapter : 0, summit: this.passed === SUMMIT_GATES, bonus: this.streak % 3 === 0, fever: this.fever, feverStart: this.streak === FEVER_STREAK };
     }
     const hadStreak = this.streak;
     this.streak = 0;
@@ -134,5 +136,5 @@ export class Run {
     return { ok: false, chosen, hadStreak, comesBack, over: this.over };
   }
 
-  coin() { this.coins += 1; this.score += 5; }
+  coin() { this.coins += 1; this.score += this.fever ? 10 : 5; }
 }

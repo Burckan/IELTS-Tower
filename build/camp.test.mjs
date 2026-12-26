@@ -152,3 +152,21 @@ test('autopilot reachability: real walker collects all 12 courtyard stars in one
   const reloaded = new CampState(saved);
   assert.equal(reloaded.starCollector, true);
 });
+
+test('daily quests: tracks 3 daily goals, awards seal once per day, resets next day', () => {
+  const c = new CampState({ sparks: 1 }, { today: '2026-12-26' });
+  assert.equal(c.questsDone, 0);
+  assert.equal(c.recordQuest('harvest').completedAll, false);
+  assert.equal(c.recordQuest('harvest').completedAll, false);
+  assert.equal(c.recordQuest('chat').completedAll, false);
+  const done = c.recordQuest('zone');
+  assert.equal(done.completedAll, true);
+  assert.equal(c.dailyStreak, 1);
+  assert.equal(c.sparks, 4);
+  assert.equal(c.recordQuest('zone').completedAll, false);
+
+  const nextDay = new CampState(c.exportTo(), { today: '2026-12-27' });
+  assert.equal(nextDay.questsDone, 0);
+  assert.equal(nextDay.dailyStreak, 1);
+});
+

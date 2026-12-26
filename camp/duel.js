@@ -1,9 +1,11 @@
 // Tower of Cohesion — 2-Player IELTS Duel Arena (same keyboard or classroom smartboard).
 // Player 1: A / S / D (left touch pad) · Player 2: J / K / L (right touch pad).
-import { TowerDuelMatch, WINS_NEEDED } from './duel-rules.js';
+import { TowerDuelMatch, RIVALS, WINS_NEEDED } from './duel-rules.js';
 
 const P1_KEYS = { a: 0, s: 1, d: 2 };
+const P1_SOLO_KEYS = { a: 0, s: 1, d: 2, 1: 0, 2: 1, 3: 2 };
 const P2_KEYS = { j: 0, k: 1, l: 2 };
+const CAMP_SAVE_KEY = 'ielts_tower_camp_v1';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let towerDuelBg = null, towerDuelBgReady = false;
 function ensureTowerDuelBg() {
@@ -16,11 +18,16 @@ function ensureTowerDuelBg() {
 
 let active = null;
 
-export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
+export function openTowerDuel(host, opts = null) {
   if (active) return active;
   ensureTowerDuelBg();
   const esc = host.esc;
-  const match = new TowerDuelMatch(host.items(), { names });
+  const conf = Array.isArray(opts) ? { mode: '2p', names: opts } : (opts || {});
+  const autoStart = !!(conf.mode || conf.rival);
+  let rival = conf.rival || null;
+  let names = conf.names || ['Scholar 1', 'Scholar 2'];
+  let match = new TowerDuelMatch(host.items(), { names, rival });
+  let isSolo = !!match.rival;
   const backTo = document.activeElement;
   const root = document.createElement('div');
   root.id = 'tower-duel';
@@ -30,9 +37,9 @@ export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
   root.innerHTML = `
     <div class="td-top">
       <div class="td-f is-p1">
-        <div class="td-fn"><b>${esc(match.fighters[0].name)}</b><span class="td-pips" data-pips="0"></span></div>
+        <div class="td-fn"><b data-name="0">${esc(match.fighters[0].name)}</b><span class="td-pips" data-pips="0"></span></div>
         <div class="td-hp"><i data-hp="0"></i></div>
-        <div class="td-meta"><span data-combo="0"></span><span class="td-ktag">A · S · D</span></div>
+        <div class="td-meta"><span data-combo="0"></span><span class="td-ktag" data-ktag="0">${isSolo ? 'A·S·D / 1·2·3' : 'A · S · D'}</span></div>
       </div>
       <div class="td-clock">
         <span data-round>ROUND 1</span>
@@ -40,9 +47,9 @@ export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
         <button type="button" class="td-exit" data-leave>Exit</button>
       </div>
       <div class="td-f is-p2">
-        <div class="td-fn"><span class="td-pips" data-pips="1"></span><b>${esc(match.fighters[1].name)}</b></div>
+        <div class="td-fn"><span class="td-pips" data-pips="1"></span><b data-name="1">${esc(match.fighters[1].name)}</b></div>
         <div class="td-hp"><i data-hp="1"></i></div>
-        <div class="td-meta"><span class="td-ktag">J · K · L</span><span data-combo="1"></span></div>
+        <div class="td-meta"><span class="td-ktag" data-ktag="1">${isSolo ? 'RIVAL AI' : 'J · K · L'}</span><span data-combo="1"></span></div>
       </div>
     </div>
 
@@ -56,23 +63,67 @@ export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
       <div class="td-opts" data-opts></div>
     </section>
 
-    <div class="td-pads">
-      <div class="td-pad is-p1" role="group" aria-label="${esc(match.fighters[0].name)} choices">
-        ${['A', 'S', 'D'].map((k, i) => `<button type="button" data-p="0" data-c="${i}"><kbd>${k}</kbd><span></span></button>`).join('')}
-      </div>
-      <div class="td-pad is-p2" role="group" aria-label="${esc(match.fighters[1].name)} choices">
-        ${['J', 'K', 'L'].map((k, i) => `<button type="button" data-p="1" data-c="${i}"><kbd>${k}</kbd><span></span></button>`).join('')}
+    <div class="td-pads" data-pads></div>
+    <div class="td-pick-wrap" ${autoStart ? 'hidden' : ''}>
+      <div class="td-card td-picker">
+        <h2>IELTS Duel Arena</h2>
+        <p style="color:var(--soft);margin:0 0 14px">Challenge a Citadel Rival solo or battle 2-player on one keyboard / smartboard.</p>
+        <div class="td-mode-grid">
+          ${Object.values(RIVALS).map(r => `<button type="button" class="td-mode-btn" data-start-rival="${r.id}">
+            <img src="art/npc-${r.portrait}.jpg" alt="" width="44" height="44">
+            <span><b>Solo vs ${esc(r.name)}</b><small>Beat the rival’s casting bar · Keys A/S/D or 1/2/3</small></span>
+          </button>`).join('')}
+          <button type="button" class="td-mode-btn is-2p" data-start-2p>
+            <span class="td-2p-badge">2P</span>
+            <span><b>2 Players (Keyboard / Smartboard)</b><small>Scholar 1: A / S / D · Scholar 2: J / K / L · Best of 3</small></span>
+          </button>
+        </div>
+        <div class="td-erow"><button type="button" class="td-alt" data-cancel-pick>Back to Lobby</button></div>
       </div>
     </div>
     <div class="td-end" hidden></div>
   `;
 
   const $ = q => root.querySelector(q);
-  const canvas = $('canvas'), ctx = canvas.getContext('2d'), endWrap = $('.td-end');
+  const canvas = $('canvas'), ctx = canvas.getContext('2d'), endWrap = $('.td-end'), pickWrap = $('.td-pick-wrap'), padsWrap = $('[data-pads]');
   document.body.appendChild(root);
   document.body.classList.add('run-open');
   const app = document.getElementById('app-root');
   if (app) app.inert = true;
+
+  function renderPads() {
+    padsWrap.innerHTML = `<div class="td-pad is-p1" role="group" aria-label="${esc(match.fighters[0].name)} choices">
+        ${['A', 'S', 'D'].map((k, i) => `<button type="button" data-p="0" data-c="${i}"><kbd>${k}</kbd><span></span></button>`).join('')}
+      </div>
+      ${isSolo ? `<div class="td-ai-box" aria-live="polite">
+        <img class="td-ai-face" src="art/npc-${match.rival.portrait}.jpg" alt="" width="48" height="48">
+        <div class="td-ai-info">
+          <div class="td-ai-head"><b>${esc(match.rival.name)}</b><span data-ai-state>Channeling linker…</span></div>
+          <div class="td-ai-meter"><i data-ai-bar></i></div>
+        </div>
+      </div>` : `<div class="td-pad is-p2" role="group" aria-label="${esc(match.fighters[1].name)} choices">
+        ${['J', 'K', 'L'].map((k, i) => `<button type="button" data-p="1" data-c="${i}"><kbd>${k}</kbd><span></span></button>`).join('')}
+      </div>`}`;
+    padsWrap.querySelectorAll('.td-pad button').forEach(b => b.addEventListener('click', () => handlePick(Number(b.dataset.p), Number(b.dataset.c))));
+    $('[data-name="0"]').textContent = match.fighters[0].name;
+    $('[data-name="1"]').textContent = match.fighters[1].name;
+    $('[data-ktag="0"]').textContent = isSolo ? 'A·S·D / 1·2·3' : 'A · S · D';
+    $('[data-ktag="1"]').textContent = isSolo ? 'RIVAL AI' : 'J · K · L';
+  }
+
+  function startMode(nextRival) {
+    rival = nextRival;
+    match = new TowerDuelMatch(host.items(), { names, rival });
+    isSolo = !!match.rival;
+    pickWrap.hidden = true;
+    renderPads();
+    syncHud();
+    syncPrompt();
+    showBanner('ROUND 1 — FIGHT!', 1.4);
+  }
+  pickWrap.querySelectorAll('[data-start-rival]').forEach(b => b.addEventListener('click', () => startMode(b.dataset.startRival)));
+  pickWrap.querySelector('[data-start-2p]').addEventListener('click', () => startMode(null));
+  pickWrap.querySelector('[data-cancel-pick]').addEventListener('click', close);
 
   const tone = (k, n) => host.tone && host.tone(k, n);
   let done = false, raf = 0, last = 0, time = 0, pauseNext = 0, shake = 0, hitStop = 0, bannerTimer = 1.4;
@@ -137,9 +188,7 @@ export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
     });
   }
 
-  function handlePick(player, choice) {
-    if (done || pauseNext > 0) return;
-    const res = match.pick(player, choice);
+  function applyOutcome(res) {
     if (!res) return;
     if (res.type === 'hit') {
       if (!res.ko) { $('[data-banner]').hidden = true; bannerTimer = 0; }
@@ -151,7 +200,7 @@ export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
       launchBolt(res.attacker, res.defender, res);
       addRing(def.baseX, 170, res.special ? '#ffd166' : '#ffffff', res.special ? 105 : 64);
       addSparks(def.baseX, 170, res.special ? '#ffd166' : res.attacker === 0 ? '#4cc9ff' : '#ff5d73', res.special ? 46 : 26);
-      addSparks(def.baseX, 206, '#90a4d4', res.special ? 14 : 7); // stone pedestal chips!
+      addSparks(def.baseX, 206, '#90a4d4', res.special ? 14 : 7);
       addFloat(def.baseX, 122, `${res.special ? 'BAND 9 SPECIAL! ' : res.counter ? 'COUNTER! ' : ''}-${res.dmg}`, res.special ? '#ffd166' : '#fff');
       tone(res.special ? 'chapter' : 'correct', res.combo);
       if (host.speak && host.label) host.speak(`${host.label(res.q.o[0])}.`);
@@ -178,8 +227,20 @@ export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
     }
   }
 
+  function handlePick(player, choice) {
+    if (done || pauseNext > 0 || !pickWrap.hidden) return;
+    applyOutcome(match.pick(player, choice));
+  }
+
   function showVictory() {
     if (done) return;
+    if (!isSolo || match.winner === 0) {
+      try {
+        const saved = JSON.parse(host.load(CAMP_SAVE_KEY) || '{}') || {};
+        saved.duelWins = (saved.duelWins || 0) + 1;
+        host.save(CAMP_SAVE_KEY, JSON.stringify(saved));
+      } catch (_) {}
+    }
     const win = match.fighters[match.winner] || match.fighters[0];
     const [a, b] = match.fighters;
     endWrap.innerHTML = `<div class="td-card">
@@ -190,7 +251,7 @@ export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
       <div class="td-erow"><button type="button" class="td-go" data-again>Rematch</button><button type="button" class="td-alt" data-back>Lobby</button></div>
     </div>`;
     endWrap.hidden = false;
-    endWrap.querySelector('[data-again]').addEventListener('click', () => { close(); openTowerDuel(host, names); });
+    endWrap.querySelector('[data-again]').addEventListener('click', () => { close(); openTowerDuel(host, { mode: isSolo ? 'solo' : '2p', rival, names }); });
     endWrap.querySelector('[data-back]').addEventListener('click', close);
   }
 
@@ -226,12 +287,23 @@ export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
       g.addColorStop(0, 'rgba(255,209,102,.95)'); g.addColorStop(1, 'rgba(255,209,102,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(dir > 0 ? 18 : -18 - w, -26, w, 40, 20); ctx.fill();
     }
+    // Flowing embroidered cloak + glowing fountain-quill staff
+    const capeWave = Math.sin(time * 7 + i) * 5;
+    ctx.fillStyle = i === 0 ? '#ffd166' : '#3a2c6b';
+    ctx.beginPath(); ctx.moveTo(-dir * 16, -20); ctx.quadraticCurveTo(-dir * 35, -14 + capeWave, -dir * 42, -2 + capeWave); ctx.lineTo(-dir * 18, -6); ctx.closePath(); ctx.fill();
     ctx.fillStyle = f.hurt > 0.5 ? '#fff' : i === 0 ? '#2b82c9' : '#c7344b';
     ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.roundRect(-20, -24, 40, 48, 12); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(dir * 16, -10); ctx.lineTo(dir * (30 + f.lunge * 12), -20 - f.lunge * 10); ctx.stroke();
+    ctx.fillStyle = '#4cc9ff'; ctx.beginPath(); ctx.arc(dir * (32 + f.lunge * 12), -22 - f.lunge * 10, 5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#f5d2b0'; ctx.beginPath(); ctx.arc(0, -40, 17, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#141a45';
     ctx.beginPath(); ctx.arc(dir * 5, -41, 2.2, 0, Math.PI * 2); ctx.arc(dir * 11, -41, 2.2, 0, Math.PI * 2); ctx.fill();
+    if (i === 1 && match.rival && match.rival.portrait === 'beatrice') {
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(dir * 5, -41, 4.2, 0, Math.PI * 2); ctx.arc(dir * 11, -41, 4.2, 0, Math.PI * 2); ctx.stroke();
+    }
     ctx.fillStyle = '#141a45'; ctx.beginPath(); ctx.roundRect(-22, -59, 44, 11, 4); ctx.fill();
     ctx.fillStyle = '#ffd166'; ctx.fillRect(dir * 14, -52, 4, 14);
     if (f.lunge > 0.15) {
@@ -325,12 +397,19 @@ export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
         else match.nextPrompt();
         syncHud(); syncPrompt();
       }
-    } else if (!match.over) {
+    } else if (!match.over && pickWrap.hidden) {
       const beforeLock = [match.fighters[0].lock > 0, match.fighters[1].lock > 0];
       const ev = match.tick(dt);
       const afterLock = [match.fighters[0].lock > 0, match.fighters[1].lock > 0];
       if (beforeLock[0] !== afterLock[0] || beforeLock[1] !== afterLock[1]) syncPrompt();
       $('[data-clock]').textContent = String(Math.ceil(match.clock));
+      if (isSolo) {
+        const aiBar = $('[data-ai-bar]'), aiState = $('[data-ai-state]');
+        if (aiBar) aiBar.style.width = `${Math.round(match.aiProgress * 100)}%`;
+        if (aiState) aiState.textContent = match.promptTried[1] ? 'GUARD OPEN — COUNTER!' : match.aiProgress > 0.72 ? 'CASTING SOON!' : 'Channeling linker…';
+        const aiRes = match.stepAI(dt);
+        if (aiRes) applyOutcome(aiRes);
+      }
       if (ev) {
         if (ev.type === 'sudden-death') { showBanner('SUDDEN DEATH! +15s', 1.6); tone('chapter'); }
         else if (ev.type === 'timeout') {
@@ -346,16 +425,16 @@ export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
 
   function loop(t) { raf = requestAnimationFrame(loop); if (!last) { last = t; return; } const dt = Math.min(0.05, (t - last) / 1000); last = t; if (!done) step(dt); }
 
-  root.querySelectorAll('.td-pad button').forEach(b => b.addEventListener('click', () => handlePick(Number(b.dataset.p), Number(b.dataset.c))));
   $('[data-leave]').addEventListener('click', close);
 
   function onKey(e) {
-    if (done || e.metaKey || e.ctrlKey || e.altKey || e.repeat || !endWrap.hidden) return;
+    if (done || e.metaKey || e.ctrlKey || e.altKey || e.repeat || !endWrap.hidden || !pickWrap.hidden) return;
     e.stopPropagation();
     if (e.key === 'Escape') { e.preventDefault(); return close(); }
     const k = e.key.toLowerCase();
-    if (k in P1_KEYS) { e.preventDefault(); handlePick(0, P1_KEYS[k]); }
-    else if (k in P2_KEYS) { e.preventDefault(); handlePick(1, P2_KEYS[k]); }
+    const p1Map = isSolo ? P1_SOLO_KEYS : P1_KEYS;
+    if (k in p1Map) { e.preventDefault(); handlePick(0, p1Map[k]); }
+    else if (!isSolo && k in P2_KEYS) { e.preventDefault(); handlePick(1, P2_KEYS[k]); }
   }
   window.addEventListener('keydown', onKey, true);
 
@@ -370,9 +449,9 @@ export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
     if (backTo && backTo.focus) backTo.focus({ preventScroll: true });
   }
 
-  syncHud(); syncPrompt(); drawArena();
+  renderPads(); syncHud(); syncPrompt(); drawArena();
   last = performance.now(); raf = requestAnimationFrame(loop);
-  active = { match, handlePick, close };
+  active = { get match() { return match; }, handlePick, startMode, close };
   window.__towerDuel = active;
   return active;
 }

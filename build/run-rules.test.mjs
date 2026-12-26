@@ -111,3 +111,17 @@ test('a very long run never runs dry', () => {
   const run = newRun({ level: 'hard' });
   for (let i = 0; i < 600; i++) { const g = run.nextGate(); assert.ok(g.q); run.answer(g.right); }
 });
+
+test('five in a row triggers Band 9 Fever with double coin points', () => {
+  const run = newRun();
+  run.coin();
+  assert.equal(run.score, 5);
+  let last = null;
+  for (let i = 0; i < R.FEVER_STREAK; i++) { const g = run.nextGate(); last = run.answer(g.right); }
+  assert.equal(last.feverStart, true);
+  assert.equal(run.fever, true);
+  const before = run.score;
+  run.coin();
+  assert.equal(run.score, before + 10);
+});
+

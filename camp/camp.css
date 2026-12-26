@@ -33,6 +33,13 @@ body.run-open #ambient-backdrop, body.run-open #fx-canvas, body.run-open #milest
 .tc-bar [data-bar="ascent"] { background: var(--gold); }
 .tc-bar em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--soft); min-width: 36px; text-align: right; }
 .tc-bar strong { color: var(--gold); font-variant-numeric: tabular-nums; margin-right: 6px; }
+.tc-bar.is-quest { border: 1.5px solid rgba(255, 209, 102, .38); }
+.tc-bar.is-quest strong { margin-right: 0; }
+.tc-bar.is-quest.is-done { background: rgba(255, 209, 102, .22); border-color: var(--gold); color: var(--gold); }
+.tc-qlist { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.tc-qlist li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 13px; border-radius: 12px; background: rgba(255, 255, 255, .05); border: 1.5px solid var(--line); font-weight: 600; font-size: 14.5px; }
+.tc-qlist li b { color: var(--gold); font-variant-numeric: tabular-nums; }
+.tc-qlist li.is-done { border-color: var(--good); background: rgba(94, 230, 168, .12); color: var(--good); }
 .tc-star-ic { color: var(--gold); font-size: 14px; line-height: 1; }
 .tc-mood { position: absolute; z-index: 3; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; background: rgba(9, 15, 36, .92); border: 1px solid var(--line); padding: 5px 12px 5px 5px; border-radius: 16px; box-shadow: 0 10px 24px rgba(0, 0, 0, .48); }
 .tc-mood svg { display: block; border-radius: 11px; flex: none; }
@@ -150,6 +157,23 @@ body.run-open #ambient-backdrop, body.run-open #fx-canvas, body.run-open #milest
 .td-pad button:disabled { opacity: .34; cursor: not-allowed; }
 .td-pad kbd { display: inline-block; padding: 1px 6px; border-radius: 5px; background: rgba(0, 0, 0, .34); font: 800 11.5px inherit; letter-spacing: .04em; }
 .td-pad button span { display: block; overflow-wrap: anywhere; }
+.td-ai-box { display: flex; align-items: center; gap: 12px; padding: 9px 13px; border-radius: 14px; background: rgba(255, 255, 255, .07); border: 2px solid rgba(255, 93, 115, .52); }
+.td-ai-face { width: 50px; height: 50px; border-radius: 12px; object-fit: cover; border: 2px solid var(--gold); flex: none; }
+.td-ai-info { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.td-ai-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 13.5px; }
+.td-ai-head b { color: #fff; }
+.td-ai-head span { color: var(--gold); font-weight: 700; font-size: 12.5px; }
+.td-ai-meter { height: 10px; border-radius: 99px; background: rgba(255, 255, 255, .15); overflow: hidden; }
+.td-ai-meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold), var(--bad)); transition: width .09s linear; }
+.td-pick-wrap { position: fixed; inset: 0; z-index: 81; background: rgba(6, 10, 28, .82); display: grid; place-items: center; padding: 16px; overflow-y: auto; }
+.td-mode-grid { display: grid; gap: 9px; }
+.td-mode-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, .06); text-align: left; color: var(--ink); transition: border-color .14s, background .14s; }
+.td-mode-btn:hover { border-color: var(--gold); background: rgba(255, 209, 102, .12); }
+.td-mode-btn img { width: 46px; height: 46px; border-radius: 11px; object-fit: cover; border: 2px solid var(--gold); flex: none; }
+.td-mode-btn span { display: grid; gap: 2px; }
+.td-mode-btn b { font-size: 15px; color: #fff; }
+.td-mode-btn small { font-size: 12.5px; color: var(--soft); }
+.td-2p-badge { width: 46px; height: 46px; border-radius: 11px; background: var(--bad); color: #fff; font-weight: 900; font-size: 16px; display: grid; place-items: center; flex: none; }
 .td-end { position: fixed; inset: 0; z-index: 82; background: rgba(6, 10, 28, .78); display: grid; place-items: center; padding: 16px; overflow-y: auto; }
 .td-card { width: min(100%, 560px); background: rgba(12, 19, 45, .98); border: 1.5px solid var(--gold); border-radius: 22px; padding: 22px; box-shadow: 0 24px 60px rgba(0, 0, 0, .75); user-select: text; -webkit-user-select: text; }
 .td-card h2 { margin: 0 0 8px; font-family: var(--font-display, Georgia, serif); font-size: 26px; color: var(--gold); }
