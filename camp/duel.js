@@ -5,11 +5,20 @@ import { TowerDuelMatch, WINS_NEEDED } from './duel-rules.js';
 const P1_KEYS = { a: 0, s: 1, d: 2 };
 const P2_KEYS = { j: 0, k: 1, l: 2 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let towerDuelBg = null, towerDuelBgReady = false;
+function ensureTowerDuelBg() {
+  if (towerDuelBg) return;
+  towerDuelBg = new Image();
+  towerDuelBg.decoding = 'async';
+  towerDuelBg.onload = () => { towerDuelBgReady = true; };
+  towerDuelBg.src = 'art/reunion-citadel.jpg';
+}
 
 let active = null;
 
 export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
   if (active) return active;
+  ensureTowerDuelBg();
   const esc = host.esc;
   const match = new TowerDuelMatch(host.items(), { names });
   const backTo = document.activeElement;
@@ -66,19 +75,32 @@ export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
   if (app) app.inert = true;
 
   const tone = (k, n) => host.tone && host.tone(k, n);
-  let done = false, raf = 0, last = 0, time = 0, pauseNext = 0, shake = 0, bannerTimer = 1.4;
+  let done = false, raf = 0, last = 0, time = 0, pauseNext = 0, shake = 0, hitStop = 0, bannerTimer = 1.4;
   const anim = [
-    { baseX: 250, lunge: 0, hurt: 0, special: 0, ko: false },
-    { baseX: 650, lunge: 0, hurt: 0, special: 0, ko: false },
+    { baseX: 230, lunge: 0, hurt: 0, special: 0, ko: false },
+    { baseX: 670, lunge: 0, hurt: 0, special: 0, ko: false },
   ];
-  const sparks = [], floats = [];
+  const sparks = [], floats = [], bolts = [], rings = [], embers = [];
   const addSparks = (x, y, color, count = 24) => {
     for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 190;
-      sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.65, max: 0.65, color });
+      const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 210;
+      sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 50, life: 0.65, max: 0.65, color });
     }
   };
   const addFloat = (x, y, text, color) => floats.push({ x, y, text, color, life: 1.05, max: 1.05 });
+  const addRing = (x, y, color, maxR = 72) => rings.push({ x, y, color, r: 10, maxR, life: 0.34, max: 0.34 });
+  const launchBolt = (fromIdx, toIdx, { special, counter }) => {
+    const sx = anim[fromIdx].baseX + (fromIdx === 0 ? 32 : -32), ex = anim[toIdx].baseX;
+    const count = special ? 3 : 1;
+    for (let k = 0; k < count; k++) {
+      bolts.push({
+        sx, sy: 186 - k * 10, ex, ey: 176, t: -k * 0.045, dur: 0.17,
+        arc: special ? 72 + k * 16 : 52,
+        color: special ? '#ffd166' : counter ? '#5ee6a8' : fromIdx === 0 ? '#4cc9ff' : '#ff5d73',
+        r: special ? 10 : 7.5,
+      });
+    }
+  };
 
   function showBanner(text, sec = 1.4) {
     const b = $('[data-banner]');
@@ -95,7 +117,9 @@ export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
       $(`[data-hp="${i}"]`).style.width = `${f.hp}%`;
       $(`[data-pips="${i}"]`).innerHTML = Array.from({ length: WINS_NEEDED }, (_, k) => `<b class="${k < f.wins ? 'is-won' : ''}"></b>`).join('');
       const el = $(`[data-combo="${i}"]`);
-      el.textContent = f.combo >= 2 ? `${f.combo} HITS — SPECIAL NEXT!` : f.combo === 1 ? '1 HIT' : '';
+      const charge = Array.from({ length: 3 }, (_, k) => `<i class="td-cpip${k < f.combo ? ' is-on' : ''}"></i>`).join('');
+      const label = f.combo >= 2 ? 'SPECIAL NEXT!' : f.combo === 1 ? '1 HIT' : '';
+      el.innerHTML = `<span class="td-charge" aria-label="Special charge ${f.combo} of 3">${charge}</span>${label ? ` <b>${label}</b>` : ''}`;
       el.className = f.combo >= 2 ? 'is-hot' : '';
     }
   }
@@ -122,8 +146,12 @@ export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
       const att = anim[res.attacker], def = anim[res.defender];
       att.lunge = 1; def.hurt = 1;
       if (res.special) att.special = 1;
-      shake = res.special ? 14 : 7;
-      addSparks(def.baseX, 170, res.special ? '#ffd166' : res.attacker === 0 ? '#4cc9ff' : '#ff5d73', res.special ? 42 : 24);
+      hitStop = res.special ? 0.085 : 0.055;
+      shake = res.special ? 16 : 8;
+      launchBolt(res.attacker, res.defender, res);
+      addRing(def.baseX, 170, res.special ? '#ffd166' : '#ffffff', res.special ? 105 : 64);
+      addSparks(def.baseX, 170, res.special ? '#ffd166' : res.attacker === 0 ? '#4cc9ff' : '#ff5d73', res.special ? 46 : 26);
+      addSparks(def.baseX, 206, '#90a4d4', res.special ? 14 : 7); // stone pedestal chips!
       addFloat(def.baseX, 122, `${res.special ? 'BAND 9 SPECIAL! ' : res.counter ? 'COUNTER! ' : ''}-${res.dmg}`, res.special ? '#ffd166' : '#fff');
       tone(res.special ? 'chapter' : 'correct', res.combo);
       if (host.speak && host.label) host.speak(`${host.label(res.q.o[0])}.`);
@@ -168,16 +196,35 @@ export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
 
   function drawFighter(f, i) {
     const dir = i === 0 ? 1 : -1;
-    const x = f.baseX + dir * f.lunge * 115 - dir * f.hurt * 24;
-    const y = 204 + (f.ko ? 36 : Math.sin(time * 5 + i * 2) * 4);
+    const hp = match.fighters[i].hp;
+    const dmg = hp <= 35 ? 2 : hp <= 65 ? 1 : 0;
+    const x = f.baseX + dir * f.lunge * 84 - dir * f.hurt * 24;
+    const y = 198 + (f.ko ? 36 : Math.sin(time * 5 + i * 2) * 4);
     ctx.save(); ctx.translate(x, y);
     if (f.ko) ctx.rotate(-dir * 1.25);
-    ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.ellipse(0, 38, 30, 9, 0, 0, Math.PI * 2); ctx.fill();
+    else if (dmg) ctx.rotate(-dir * dmg * 0.04);
+    // Stone rune parapet with progressive siege fractures
+    ctx.fillStyle = '#334078'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(-52, 22, 104, 24, 6); ctx.fill(); ctx.stroke();
+    // Protective cohesion ward aura (flickers when damaged)
+    if (!f.ko && (dmg < 2 || Math.sin(time * 18) > -0.2)) {
+      ctx.strokeStyle = i === 0 ? `rgba(76,201,255,${0.48 - dmg * 0.14})` : `rgba(255,93,115,${0.48 - dmg * 0.14})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, -10, 44, -Math.PI * 0.85, -Math.PI * 0.15); ctx.stroke();
+    }
+    if (dmg >= 1) {
+      ctx.strokeStyle = '#0a0f2c'; ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.moveTo(dir * 16, 22); ctx.lineTo(dir * 26, 33); ctx.lineTo(dir * 14, 44); ctx.stroke();
+    }
+    if (dmg >= 2) {
+      ctx.strokeStyle = '#ff8596'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(-dir * 22, 23); ctx.lineTo(-dir * 10, 35); ctx.lineTo(-dir * 20, 45); ctx.stroke();
+    }
     if (f.special > 0) {
-      const w = (1 - f.special) * 350 + 40;
+      const w = (1 - f.special) * 410 + 48;
       const g = ctx.createLinearGradient(0, 0, dir * w, 0);
       g.addColorStop(0, 'rgba(255,209,102,.95)'); g.addColorStop(1, 'rgba(255,209,102,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(dir > 0 ? 14 : -14 - w, -26, w, 40, 20); ctx.fill();
+      ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(dir > 0 ? 18 : -18 - w, -26, w, 40, 20); ctx.fill();
     }
     ctx.fillStyle = f.hurt > 0.5 ? '#fff' : i === 0 ? '#2b82c9' : '#c7344b';
     ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5;
@@ -200,22 +247,52 @@ export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
     const sky = ctx.createLinearGradient(0, 0, 0, 310);
     sky.addColorStop(0, '#0a0f2c'); sky.addColorStop(0.65, '#1d2b64'); sky.addColorStop(1, '#362e66');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, 900, 310);
+    if (towerDuelBgReady) {
+      ctx.save(); ctx.globalAlpha = 0.28;
+      ctx.drawImage(towerDuelBg, 0, -44, 900, 506);
+      ctx.restore();
+      const veil = ctx.createLinearGradient(0, 0, 0, 310);
+      veil.addColorStop(0, 'rgba(10,15,44,.6)'); veil.addColorStop(1, 'rgba(20,27,72,.52)');
+      ctx.fillStyle = veil; ctx.fillRect(0, 0, 900, 310);
+    }
     ctx.fillStyle = 'rgba(255,244,210,.78)';
     for (let i = 0; i < 28; i++) ctx.fillRect((i * 113) % 880 + 10, 12 + (i * 37) % 135, 2.2, 2.2);
     // Distant Citadel spire
     ctx.fillStyle = 'rgba(255,209,102,.16)'; ctx.beginPath(); ctx.arc(450, 88, 66, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#222f66'; ctx.fillRect(426, 92, 48, 138);
     ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.moveTo(418, 92); ctx.lineTo(450, 48); ctx.lineTo(482, 92); ctx.closePath(); ctx.fill();
-    // Stone bridge floor
-    ctx.fillStyle = '#293568'; ctx.fillRect(0, 230, 900, 80);
-    ctx.fillStyle = '#ffd166'; ctx.fillRect(0, 230, 900, 4);
+    // Stone bridge floor with luminous golden seam
+    ctx.fillStyle = '#263264'; ctx.fillRect(0, 232, 900, 78);
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(0, 232, 900, 4);
     for (const bx of [135, 450, 765]) {
       const g = ctx.createRadialGradient(bx, 148, 4, bx, 148, 64);
       g.addColorStop(0, 'rgba(255,209,102,.4)'); g.addColorStop(1, 'rgba(255,209,102,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, 148, 64, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(bx, 148, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(bx, 148, 6, 0, Math.PI * 2); ctx.fill();
     }
+    for (const em of embers) {
+      ctx.globalAlpha = clamp(em.life / em.max, 0, 1) * 0.65;
+      ctx.fillStyle = em.color;
+      ctx.beginPath(); ctx.arc(em.x, em.y, em.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     drawFighter(anim[0], 0); drawFighter(anim[1], 1);
+    for (const b of bolts) {
+      if (b.t < 0) continue;
+      const p = clamp(b.t / b.dur, 0, 1);
+      const px = b.sx + (b.ex - b.sx) * p;
+      const py = b.sy + (b.ey - b.sy) * p - Math.sin(p * Math.PI) * b.arc;
+      ctx.fillStyle = b.color;
+      ctx.beginPath(); ctx.arc(px, py, b.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(px, py, b.r * 0.45, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const rg of rings) {
+      ctx.globalAlpha = clamp(rg.life / rg.max, 0, 1);
+      ctx.strokeStyle = rg.color; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
     for (const s of sparks) { ctx.globalAlpha = clamp(s.life / s.max, 0, 1); ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(s.x, s.y, 4.5, 0, Math.PI * 2); ctx.fill(); }
     ctx.globalAlpha = 1;
     for (const fl of floats) { ctx.globalAlpha = clamp(fl.life / fl.max, 0, 1); ctx.fillStyle = fl.color; ctx.font = '800 22px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(fl.text, fl.x, fl.y); }
@@ -225,9 +302,19 @@ export function openTowerDuel(host, names = ['Scholar 1', 'Scholar 2']) {
 
   function step(dt) {
     time += dt;
+    if (hitStop > 0) { hitStop = Math.max(0, hitStop - dt); drawArena(); return; }
     shake = Math.max(0, shake - dt * 28);
     if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) $('[data-banner]').hidden = true; }
     for (const a of anim) { a.lunge = Math.max(0, a.lunge - dt * 3.4); a.hurt = Math.max(0, a.hurt - dt * 2.8); a.special = Math.max(0, a.special - dt * 2.2); }
+    for (const i of [0, 1]) {
+      const hp = match.fighters[i].hp;
+      if (hp <= 65 && Math.random() < dt * (hp <= 35 ? 10 : 5)) {
+        embers.push({ x: anim[i].baseX + (Math.random() - 0.5) * 46, y: 218, vy: -26 - Math.random() * 20, vx: (Math.random() - 0.5) * 18, r: 4 + Math.random() * 4, color: Math.random() < 0.45 ? '#ffd166' : '#8b99c4', life: 0.95, max: 0.95 });
+      }
+    }
+    for (let i = embers.length - 1; i >= 0; i--) { const em = embers[i]; em.x += em.vx * dt; em.y += em.vy * dt; em.life -= dt; if (em.life <= 0) embers.splice(i, 1); }
+    for (let i = bolts.length - 1; i >= 0; i--) { const b = bolts[i]; b.t += dt; if (b.t >= b.dur) bolts.splice(i, 1); }
+    for (let i = rings.length - 1; i >= 0; i--) { const rg = rings[i]; rg.life -= dt; rg.r = 10 + (1 - rg.life / rg.max) * rg.maxR; if (rg.life <= 0) rings.splice(i, 1); }
     for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 260 * dt; s.life -= dt; if (s.life <= 0) sparks.splice(i, 1); }
     for (let i = floats.length - 1; i >= 0; i--) { const fl = floats[i]; fl.y -= 42 * dt; fl.life -= dt; if (fl.life <= 0) floats.splice(i, 1); }
 

@@ -27,6 +27,19 @@ const PAINTED_TORCHES = [
   { x: 806, y: 476, r: 58, color: '255,209,102' },
   { x: 156, y: 474, r: 54, color: '94,230,168' },
 ];
+const CHAPTER_AURAS = [
+  { tint: 'rgba(76,201,255,.06)',  mote: '#ffd166', label: 'Band 6 Foundation' },
+  { tint: 'rgba(56,189,248,.09)',  mote: '#7dd3fc', label: 'Band 7 Contrast' },
+  { tint: 'rgba(94,230,168,.09)',  mote: '#6ee7b7', label: 'Band 7.5 Consequence' },
+  { tint: 'rgba(192,132,252,.10)', mote: '#e9d5ff', label: 'Band 8 Synthesis' },
+  { tint: 'rgba(255,209,102,.10)', mote: '#fde047', label: 'Band 9 Citadel' },
+];
+const VINE_CORNERS = [
+  { x: 344, y: 242, c: '#5ee6a8' }, { x: 616, y: 242, c: '#4cc9ff' },
+  { x: 344, y: 398, c: '#ffd166' }, { x: 616, y: 398, c: '#5ee6a8' },
+  { x: 420, y: 218, c: '#ffd166' }, { x: 540, y: 218, c: '#4cc9ff' },
+  { x: 420, y: 424, c: '#5ee6a8' }, { x: 540, y: 424, c: '#ffd166' },
+];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -187,6 +200,14 @@ export function openTowerCamp(host) {
     r: 1.5 + (i % 3) * 0.7,
   }));
   const sparks = [];
+  const motes = Array.from({ length: 18 }, (_, i) => ({
+    x: 84 + (i * 167) % (W - 168), y: 84 + (i * 91) % (H - 168),
+    vy: -6 - (i % 4) * 2.5, phase: i * 1.15, r: 1.8 + (i % 3) * 0.9,
+  }));
+  const skyLanterns = Array.from({ length: 6 }, (_, i) => ({
+    x: i < 3 ? 22 + i * 16 : W - 54 + (i - 3) * 16,
+    y: (i * 117) % H, sp: 11 + (i % 3) * 4, phase: i * 1.4,
+  }));
   const addSparks = (x, y, color, n = 14) => {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, sp = 28 + Math.random() * 68;
@@ -745,13 +766,26 @@ export function openTowerCamp(host) {
       ctx.save();
       ctx.beginPath(); ctx.roundRect(0, 0, W, H, 18); ctx.clip();
       ctx.drawImage(campBgImg, 0, 0, W, H);
+      // Dynamic chapter-tier atmospheric wash (evolves from Band 6 Foundation -> Band 9 Citadel)
+      const chIdx = careerSummits > 0 || state.summited ? 4 : Math.min(4, Math.floor(state.ascent / 20));
+      const aura = CHAPTER_AURAS[chIdx];
+      ctx.fillStyle = aura.tint;
+      ctx.fillRect(0, 0, W, H);
       if (nf < 0.45) {
-        ctx.fillStyle = `rgba(255,194,112,${((1 - nf / 0.45) * 0.13).toFixed(3)})`;
+        ctx.fillStyle = `rgba(255,194,112,${((1 - nf / 0.45) * 0.12).toFixed(3)})`;
         ctx.fillRect(0, 0, W, H);
       }
       if (nf > 0.01) {
         ctx.fillStyle = `rgba(8,14,38,${(nf * 0.36).toFixed(3)})`;
         ctx.fillRect(0, 0, W, H);
+      }
+      // Expanding golden aurora pulse around Sky Lift at 75%+ Ascent
+      const diorama = Math.max(state.ascent, careerSummits > 0 ? 100 : 0);
+      if (diorama >= 75) {
+        const p = (time * 0.45) % 1;
+        ctx.strokeStyle = `rgba(255,209,102,${((1 - p) * 0.5).toFixed(2)})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(804, 164, 34 + p * 74, 0, Math.PI * 2); ctx.stroke();
       }
       // Subtle twinkling night stars in the outer sky border
       for (const s of stars) {
@@ -858,6 +892,35 @@ export function openTowerCamp(host) {
         ctx.strokeStyle = '#5ee6a8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, cy + 14); ctx.lineTo(cx, cy - 4); ctx.stroke();
         ctx.fillStyle = s.bloom; ctx.strokeStyle = '#0e1534'; ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.arc(cx, cy - 6, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Orbiting golden wisp over ready cohesion bloom
+        const wx = cx + Math.cos(time * 3.4 + t.index * 1.9) * 14, wy = cy - 10 + Math.sin(time * 5.2 + t.index) * 4;
+        ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(wx, wy, 2.8, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Progressive "Cloud Gardens" diorama growth tied to real Camp Ascent & Summits
+    const diorama = Math.max(state.ascent, careerSummits > 0 ? 100 : 0);
+    if (diorama >= 25) {
+      for (const gy of [GARDEN.y - 4, GARDEN.y + GARDEN.h + 4]) {
+        ctx.strokeStyle = 'rgba(255,209,102,.48)'; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(GARDEN.x - 4, gy);
+        ctx.quadraticCurveTo(GARDEN.x + GARDEN.w / 2, gy + 7, GARDEN.x + GARDEN.w + 4, gy);
+        ctx.stroke();
+        for (let i = 1; i <= 7; i++) {
+          const u = i / 8, lx = GARDEN.x - 4 + (GARDEN.w + 8) * u, ly = gy + Math.sin(u * Math.PI) * 5.5;
+          ctx.fillStyle = i % 2 ? '#ffd166' : '#4cc9ff';
+          ctx.beginPath(); ctx.arc(lx, ly, 3.1 + Math.sin(time * 4 + i) * 0.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+    if (diorama >= 50) {
+      for (let i = 0; i < VINE_CORNERS.length; i++) {
+        const v = VINE_CORNERS[i], sway = Math.sin(time * 2.3 + i) * 1.3;
+        ctx.fillStyle = 'rgba(94,230,168,.28)';
+        ctx.beginPath(); ctx.arc(v.x, v.y, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = v.c;
+        ctx.beginPath(); ctx.arc(v.x - 3 + sway, v.y - 1, 3.2, 0, Math.PI * 2); ctx.arc(v.x + 3 + sway, v.y + 1, 2.9, 0, Math.PI * 2); ctx.fill();
       }
     }
 
@@ -953,9 +1016,15 @@ export function openTowerCamp(host) {
       ctx.restore();
     }
 
-    // Player Scholar
+    // Player Scholar (+ Golden Star Crown halo when 12/12 stars collected)
     const pbob = (Math.abs(player.vx) + Math.abs(player.vy) > 5) ? Math.abs(Math.sin(player.step * 10)) * 3.5 : 0;
     ctx.save(); ctx.translate(player.x, player.y - pbob);
+    if (state.starCollector) {
+      ctx.strokeStyle = 'rgba(255,209,102,.72)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, -4, 24 + Math.sin(time * 4) * 2, 0, Math.PI * 2); ctx.stroke();
+      drawStarShape(ctx, 0, -34, 6.5, 3, time * 1.4);
+      ctx.fillStyle = '#ffd166'; ctx.fill();
+    }
     ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(0, 19 + pbob, 14, 5.5, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#4cc9ff'; ctx.strokeStyle = '#0a0f2c'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(-12, -5, 24, 22, 7); ctx.fill(); ctx.stroke();
@@ -968,6 +1037,23 @@ export function openTowerCamp(host) {
     for (const s of sparks) {
       ctx.globalAlpha = clamp(s.life / s.max, 0, 1);
       ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(s.x, s.y, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    // Ambient chapter-colored starlight wisps
+    const moteCol = CHAPTER_AURAS[careerSummits > 0 || state.summited ? 4 : Math.min(4, Math.floor(state.ascent / 20))].mote;
+    for (const m of motes) {
+      const mx = m.x + Math.sin(time * 1.3 + m.phase) * 14;
+      const my = ((m.y + time * m.vy) % (H - 120) + (H - 120)) % (H - 120) + 60;
+      ctx.globalAlpha = 0.28 + 0.45 * (0.5 + 0.5 * Math.sin(time * 3.1 + m.phase));
+      ctx.fillStyle = moteCol;
+      ctx.beginPath(); ctx.arc(mx, my, m.r, 0, Math.PI * 2); ctx.fill();
+    }
+    // Rising golden sky lanterns in the outer clouds
+    for (const l of skyLanterns) {
+      const lx = l.x + Math.sin(time * 0.9 + l.phase) * 7;
+      const ly = ((l.y - time * l.sp) % H + H) % H;
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = 'rgba(255,209,102,.32)'; ctx.beginPath(); ctx.arc(lx, ly, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.roundRect(lx - 3.5, ly - 5, 7, 9, 2.5); ctx.fill();
     }
     ctx.globalAlpha = 1;
     drawRadar();
