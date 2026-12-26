@@ -98,7 +98,7 @@ test('a saved copy that updates itself decides when to change over, so a game in
 // ---------- one version, never two ----------
 test('sw.js lists the game files and recordings with their sums', () => {
   const inFolder = d => fs.readdirSync(new URL(d, root)).filter(f => !f.startsWith('.')).map(f => d + f);
-  assert.deepEqual(Object.keys(SHELL).sort(), ['index.html', 'manifest.webmanifest', ...inFolder('icons/'), ...inFolder('run/')].sort());
+  assert.deepEqual(Object.keys(SHELL).sort(), ['index.html', 'manifest.webmanifest', ...inFolder('icons/'), ...inFolder('run/'), ...inFolder('camp/')].sort());
   assert.deepEqual(Object.keys(VOICE).map(k => `voice/${k}.mp3`).sort(), inFolder('voice/').sort());
   for (const [f, s] of Object.entries(SHELL)) assert.equal(sum(file(f), 12), s, f);
   for (const [k, s] of Object.entries(VOICE)) assert.equal(sum(file(`voice/${k}.mp3`), 8), s, k);
@@ -110,7 +110,7 @@ test('the whole game is saved when every file matches', async () => {
   assert.deepEqual([...d.stores.get(SHELL_CACHE).keys()].sort(), ['index.html', 'manifest.webmanifest', ...Object.keys(SHELL).filter(f => f.includes('/'))].map(f => SCOPE + f).sort());
 });
 
-for (const f of ['index.html', 'run/rules.js']) {
+for (const f of ['index.html', 'run/rules.js', 'camp/rules.js']) {
   test(`${f} of another version stops the update and saves nothing`, async () => {
     const d = device({ online: { [f]: 'another version' }, saved: { 'ielts-tower-shell-now': page(html) } });
     await assert.rejects(d.run('install'), /another version/);

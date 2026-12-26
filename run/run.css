@@ -101,4 +101,10 @@ body.projector-mode .tr-text, #tower-run.is-big .tr-text { font-size: clamp(22px
 @keyframes tr-pop { 0% { transform: scale(.3); } 55% { transform: scale(1.5); } }
 @keyframes tr-up { from { transform: translateY(26px); opacity: 0; } }
 @keyframes tr-rise { 0% { transform: translateY(16px) scale(.85); opacity: 0; } 12%, 74% { transform: none; opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { #tower-run *, #tower-run { animation-duration: .01s !important; transition: none !important; } .tr-flash { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #tower-run *, #tower-run { animation-duration: .01s !important; transition: none !important; } .tr-flash { animation: none; } .tr-clouds { display: none !important; } }
+.tr-clouds { position: fixed; inset: 0; z-index: 75; pointer-events: none; overflow: hidden; }
+.tr-clouds i { position: absolute; top: -10%; bottom: -10%; width: 62%; background: radial-gradient(circle at 50% 45%, #dbe6ff 0%, #6f86b8 55%, rgba(20, 26, 69, 0) 100%); transition: transform .85s cubic-bezier(.22, .82, .32, 1), opacity .85s ease; }
+.tr-clouds .tr-cl { left: -8%; }
+.tr-clouds .tr-cr { right: -8%; }
+.tr-clouds.is-open .tr-cl { transform: translateX(-105%); opacity: 0; }
+.tr-clouds.is-open .tr-cr { transform: translateX(105%); opacity: 0; }

@@ -1,0 +1,939 @@
+// Tower Camp: cozy interactive 2D courtyard for IELTS Tower of Cohesion — stateful Cohesion Garden, Bridge Forge,
+// Scribe's Desk, Base Kettle, roaming mentors Beatrice & Bram, and the Band 9 Citadel Sky Ascent finale.
+import {
+  SEEDS, GRID_COLS, GRID_ROWS, MAX_ASCENT, SCRIBE_SPARK_COST,
+  CampState, BridgeCatchGame, ScribeGame, SkyAscent, playableContext,
+} from './rules.js';
+import { MENTORS, MentorChat } from './npc.js';
+
+const SAVE_KEY = 'ielts_tower_camp_v1';
+const W = 960, H = 640;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const ZONES = [
+  { id: 'bridge', name: 'Bridge Forge', action: 'Linker Catch', x: 165, y: 155, r: 95 },
+  { id: 'skylift', name: 'Citadel Sky Lift', action: 'Sky Ascent', x: 795, y: 150, r: 98 },
+  { id: 'kettle', name: 'Base Kettle', action: 'Rest & Review', x: 165, y: 490, r: 92 },
+  { id: 'scribe', name: 'Scribe’s Desk', action: 'Essay Surgery', x: 795, y: 490, r: 96 },
+];
+
+const GARDEN = { x: 356, y: 238, w: 248, h: 174, pad: 8 };
+function tileRect(index) {
+  const col = index % GRID_COLS, row = Math.floor(index / GRID_COLS);
+  const cw = (GARDEN.w - GARDEN.pad * (GRID_COLS + 1)) / GRID_COLS;
+  const ch = (GARDEN.h - GARDEN.pad * (GRID_ROWS + 1)) / GRID_ROWS;
+  return {
+    x: GARDEN.x + GARDEN.pad + col * (cw + GARDEN.pad),
+    y: GARDEN.y + GARDEN.pad + row * (ch + GARDEN.pad),
+    w: cw, h: ch,
+  };
+}
+function tileAt(x, y) {
+  for (let i = 0; i < GRID_COLS * GRID_ROWS; i++) {
+    const r = tileRect(i);
+    if (x >= r.x - 4 && x <= r.x + r.w + 4 && y >= r.y - 4 && y <= r.y + r.h + 4) return i;
+  }
+  return -1;
+}
+
+const PORTRAIT = id => id === 'beatrice'
+  ? `<svg class="tc-face" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#273469"/><circle cx="24" cy="26" r="11" fill="#f3d2b3"/><path d="M13 21c2-9 20-9 22 0" fill="#3a2c4a"/><circle cx="20" cy="25" r="3.4" fill="none" stroke="#ffd166" stroke-width="1.6"/><circle cx="28" cy="25" r="3.4" fill="none" stroke="#ffd166" stroke-width="1.6"/><path d="M23.4 25h1.2M20 31h8" stroke="#141a45" stroke-width="1.6" stroke-linecap="round"/></svg>`
+  : `<svg class="tc-face" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#b83244"/><circle cx="24" cy="26" r="11" fill="#f5cca8"/><path d="M12 18h24l-3-7H15z" fill="#141a45"/><path d="M12 18h24" stroke="#ffd166" stroke-width="2.5"/><circle cx="20" cy="24" r="1.9" fill="#141a45"/><circle cx="28" cy="24" r="1.9" fill="#141a45"/><path d="M19 30q5 5 10 0" fill="none" stroke="#141a45" stroke-width="2" stroke-linecap="round"/></svg>`;
+
+let active = null;
+
+export function openTowerCamp(host) {
+  if (active) return active;
+  const esc = host.esc;
+  const saved = (() => { try { return JSON.parse(host.load(SAVE_KEY)) || {}; } catch (_) { return {}; } })();
+  const state = new CampState(saved);
+  const allItems = host.items();
+  const dueIds = host.due ? host.due() : [];
+  const careerSummits = host.summits ? host.summits() : 0;
+  if (careerSummits > 0) state.addAscent(MAX_ASCENT);
+
+  const persist = (extra = {}) => {
+    const out = state.exportTo(saved);
+    for (const [k, v] of Object.entries(extra)) out[k] = (out[k] || 0) + v;
+    Object.assign(saved, out);
+    host.save(SAVE_KEY, JSON.stringify(out));
+  };
+  persist();
+
+  const backTo = document.activeElement;
+  const root = document.createElement('div');
+  root.id = 'tower-camp';
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-modal', 'true');
+  root.setAttribute('aria-label', 'Tower Camp');
+  root.innerHTML = `
+    <div class="tc-clouds" aria-hidden="true"><i class="tc-cl"></i><i class="tc-cr"></i></div>
+    <canvas class="tc-world" aria-label="Tower Camp courtyard"></canvas>
+    <div class="tc-hud">
+      <button type="button" class="tc-icon" data-leave aria-label="Back to lobby"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="tc-title"><b>Tower Camp</b><span>Base Courtyard · ${dueIds.length ? `${dueIds.length} due for review` : 'Band 6 → 9'}</span></div>
+      <div class="tc-bars" aria-label="Camp status">
+        <div class="tc-bar"><span>Stamina</span><i><b data-bar="stamina"></b></i><em data-val="stamina"></em></div>
+        <div class="tc-bar"><span>Ascent</span><i><b data-bar="ascent"></b></i><em data-val="ascent"></em></div>
+        <div class="tc-bar"><span>Sparks</span><strong data-val="sparks"></strong><span>Tea</span><strong data-val="leaves"></strong></div>
+      </div>
+      <button type="button" class="tc-run-btn" data-run>Tower Run 3D</button>
+    </div>
+    <div class="tc-toast" role="status" aria-live="polite" hidden></div>
+    <div class="tc-dock">
+      <div class="tc-seeds" role="group" aria-label="Cohesion seeds">
+        ${SEEDS.map((s, i) => `<button type="button" data-seed="${i}" aria-pressed="${i === 0}"><kbd>${s.key}</kbd><i style="background:${s.bloom}"></i><span>${esc(s.name)}</span></button>`).join('')}
+      </div>
+      <div class="tc-actions">
+        <button type="button" class="tc-act is-primary" data-do="primary" hidden></button>
+        <button type="button" class="tc-act is-talk" data-do="talk" hidden></button>
+      </div>
+      <p class="tc-keys">Move: WASD / Arrows or tap courtyard · Garden: Space · Zone: E · Talk: T</p>
+    </div>
+    <div class="tc-modal-wrap" hidden></div>
+  `;
+
+  const $ = q => root.querySelector(q);
+  const canvas = $('canvas.tc-world'), ctx = canvas.getContext('2d'), modalWrap = $('.tc-modal-wrap');
+  document.body.appendChild(root);
+  document.body.classList.add('run-open');
+  const app = document.getElementById('app-root');
+  if (app) app.inert = true;
+
+  if (!reduced()) setTimeout(() => root.querySelector('.tc-clouds')?.classList.add('is-open'), 40);
+  else root.querySelector('.tc-clouds')?.remove();
+
+  const player = { x: 480, y: 458, vx: 0, vy: 0, face: 1, step: 0, target: null, pending: null };
+  const mentors = [
+    { id: 'beatrice', x: 645, y: 215, homeX: 650, homeY: 215, t: 0 },
+    { id: 'bram', x: 295, y: 315, homeX: 285, homeY: 325, t: 1.9 },
+  ];
+  const stars = Array.from({ length: 34 }, (_, i) => ({
+    x: 24 + ((i * 197) % (W - 48)),
+    y: 20 + ((i * 89) % (H - 40)),
+    phase: i * 0.65,
+    r: 1.5 + (i % 3) * 0.7,
+  }));
+  const sparks = [];
+  const addSparks = (x, y, color, n = 14) => {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 28 + Math.random() * 68;
+      sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 24, life: 0.75, max: 0.75, color });
+    }
+  };
+
+  let toastTimer = 0;
+  function toast(msg) {
+    const box = $('.tc-toast');
+    box.textContent = msg;
+    box.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { box.hidden = true; }, 3400);
+  }
+
+  let modalTick = null, modalKey = null, done = false, raf = 0, last = 0, time = 0;
+  const held = new Set();
+  const tone = (k, n) => host.tone && host.tone(k, n);
+
+  function updateHud() {
+    $('[data-bar="stamina"]').style.width = `${state.stamina}%`;
+    $('[data-val="stamina"]').textContent = `${state.stamina}%`;
+    $('[data-bar="ascent"]').style.width = `${state.ascent}%`;
+    $('[data-val="ascent"]').textContent = state.summited ? 'Citadel' : `${state.ascent}%`;
+    $('[data-val="sparks"]').textContent = state.sparks;
+    $('[data-val="leaves"]').textContent = state.leaves;
+    root.querySelectorAll('[data-seed]').forEach((b, i) => b.setAttribute('aria-pressed', String(i === state.selectedSeed)));
+  }
+
+  function nearby() {
+    const nearZone = ZONES.find(z => dist(player.x, player.y, z.x, z.y) < z.r);
+    const nearMentor = mentors.find(m => dist(player.x, player.y, m.x, m.y) < 88);
+    let nearTile = tileAt(player.x, player.y);
+    if (nearTile < 0) {
+      let best = -1, bestD = 58;
+      for (let i = 0; i < GRID_COLS * GRID_ROWS; i++) {
+        const r = tileRect(i), d = dist(player.x, player.y, r.x + r.w / 2, r.y + r.h / 2);
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      nearTile = best;
+    }
+    return { nearZone, nearMentor, nearTile };
+  }
+
+  function updateActionButtons() {
+    const { nearZone, nearMentor, nearTile } = nearby();
+    const pri = $('[data-do="primary"]'), talk = $('[data-do="talk"]');
+    if (nearZone) {
+      const locked = nearZone.id === 'skylift' && !state.canAscend;
+      pri.hidden = false;
+      pri.textContent = locked ? `Sky Lift (${state.ascent}% ready)` : `${nearZone.action} (E)`;
+      pri.dataset.kind = 'zone';
+      pri.dataset.id = nearZone.id;
+    } else if (nearTile >= 0) {
+      const t = state.tiles[nearTile];
+      pri.hidden = false;
+      pri.textContent = t.stage === 'empty'
+        ? `Plant ${SEEDS[state.selectedSeed].name} (Space)`
+        : t.stage === 'ready' ? 'Harvest bloom (Space)' : 'Growing…';
+      pri.dataset.kind = 'tile';
+      pri.dataset.id = String(nearTile);
+    } else {
+      pri.hidden = true;
+    }
+    if (nearMentor) {
+      talk.hidden = false;
+      talk.textContent = `Talk to ${MENTORS[nearMentor.id].name} (T)`;
+      talk.dataset.mentor = nearMentor.id;
+    } else {
+      talk.hidden = true;
+    }
+  }
+
+  function openModal(html, { tick = null, onKey = null } = {}) {
+    held.clear();
+    player.target = null;
+    modalTick = tick;
+    modalKey = onKey;
+    modalWrap.innerHTML = `<div class="tc-modal" role="dialog" aria-modal="true"><button type="button" class="tc-close" data-close-modal aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>${html}</div>`;
+    modalWrap.hidden = false;
+    modalWrap.querySelector('[data-close-modal]').addEventListener('click', closeModal);
+    const first = modalWrap.querySelector('[data-first]') || modalWrap.querySelector('[data-close-modal]');
+    if (first) first.focus({ preventScroll: true });
+    return modalWrap.firstElementChild;
+  }
+
+  function closeModal() {
+    modalWrap.hidden = true;
+    modalWrap.innerHTML = '';
+    modalTick = null;
+    modalKey = null;
+    if (host.hush) host.hush();
+    updateHud();
+  }
+
+  modalWrap.addEventListener('click', e => { if (e.target === modalWrap) closeModal(); });
+
+  // ---------- Garden (SPACE) ----------
+  function doGarden(tileIndex = nearby().nearTile) {
+    if (tileIndex < 0) { toast('Walk to the central Cohesion Garden to plant or harvest.'); return; }
+    const res = state.interactTile(tileIndex);
+    const r = tileRect(tileIndex), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    if (!res.ok) {
+      if (res.reason === 'tired') toast('Low stamina — visit the Base Kettle (bottom-left) to brew tea.');
+      else if (res.reason === 'growing') toast(`Still growing… ready in ${Math.ceil(res.left)}s.`);
+      return;
+    }
+    if (res.action === 'plant') {
+      tone('tick');
+      addSparks(cx, cy, res.seed.color, 10);
+      toast(`Planted ${res.seed.name}.`);
+    } else {
+      tone('correct', 1);
+      addSparks(cx, cy, res.seed.bloom, 20);
+      toast(`Harvested ${res.seed.name}: +${res.sparks} sparks, +1 tea leaf, +6% ascent!`);
+    }
+    persist();
+    updateHud();
+  }
+
+  // ---------- Zone 1: Bridge Forge (Linker Catch) ----------
+  function openBridgeCatch() {
+    if (!state.spendStamina(14)) { toast('Need 14% stamina for Bridge Forge. Rest at the Base Kettle first.'); return; }
+    persist(); updateHud();
+    const game = new BridgeCatchGame(allItems, { rounds: 5 });
+    const box = openModal(`
+      <div class="tc-mhead"><h2>Bridge Forge</h2><span class="tc-mstat" data-stat>Wave 1/5 · 0 pts</span></div>
+      <p class="tc-prompt" data-prompt></p>
+      <div class="tc-mcanvas-wrap"><canvas class="tc-mcanvas" width="540" height="260"></canvas></div>
+      <div class="tc-lanes" role="group" aria-label="Cart lane">${[0, 1, 2].map(i => `<button type="button" data-lane="${i}"></button>`).join('')}</div>
+      <p class="tc-fb" data-fb role="status">Steer with ← → or tap a lane to catch the linker stone that bridges the gap.</p>
+    `);
+    const mc = box.querySelector('canvas'), mctx = mc.getContext('2d');
+    const promptEl = box.querySelector('[data-prompt]'), statEl = box.querySelector('[data-stat]'), fbEl = box.querySelector('[data-fb]');
+    const laneBtns = [...box.querySelectorAll('[data-lane]')];
+    let pauseTimer = 0, lastRes = null, finished = false;
+
+    function syncWave() {
+      const w = game.wave;
+      if (!w) return finishBridge();
+      statEl.textContent = `Wave ${w.round}/${w.total} · ${game.score} pts`;
+      promptEl.innerHTML = esc(w.q.q).replace('________', '<span class="tc-gap">___</span>');
+      laneBtns.forEach((b, i) => {
+        b.textContent = w.stones[i].text;
+        b.classList.toggle('is-active', game.lane === i);
+      });
+    }
+
+    function finishBridge() {
+      if (finished) return;
+      finished = true;
+      const gainAscent = 12 + game.caught * 4;
+      const gainSparks = game.caught >= 3 ? 2 : 1;
+      state.addAscent(gainAscent);
+      state.sparks += gainSparks;
+      persist({ bridges: 1 });
+      tone('chapter');
+      box.innerHTML = `<button type="button" class="tc-close" data-close-modal aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+        <h2>Bridge forged</h2>
+        <p class="tc-prompt">Caught <b>${game.caught} of ${game.pool.length}</b> linker stones · ${game.score} points.</p>
+        <p class="tc-reward">+${gainSparks} Cohesion Sparks · +${gainAscent}% Citadel Ascent</p>
+        <div class="tc-row"><button type="button" class="tc-go" data-first data-done>Back to courtyard</button></div>`;
+      box.querySelector('[data-close-modal]').addEventListener('click', closeModal);
+      box.querySelector('[data-done]').addEventListener('click', closeModal);
+    }
+
+    function onResolve(res) {
+      lastRes = res;
+      pauseTimer = 1.25;
+      if (res.ok) {
+        tone('correct', game.streak);
+        fbEl.className = 'tc-fb is-good';
+        fbEl.textContent = `Bridged with “${res.right}”!`;
+        if (host.speak && host.label) host.speak(`${host.label(res.right)}.`);
+      } else {
+        tone('wrong', 0);
+        fbEl.className = 'tc-fb is-bad';
+        fbEl.textContent = `Crumbled — caught “${res.chosen}”, wanted “${res.right}”.`;
+      }
+      if (game.over) setTimeout(finishBridge, 1150);
+    }
+
+    laneBtns.forEach((b, i) => b.addEventListener('click', () => {
+      if (pauseTimer > 0 || finished) return;
+      game.setLane(i); tone('tick');
+      laneBtns.forEach((x, k) => x.classList.toggle('is-active', k === i));
+    }));
+
+    function drawBridge(dt) {
+      if (finished) return;
+      if (pauseTimer > 0) {
+        pauseTimer -= dt;
+        if (pauseTimer <= 0 && !game.over) {
+          game.nextWave(); lastRes = null;
+          fbEl.className = 'tc-fb';
+          fbEl.textContent = 'Steer to catch the matching linker stone.';
+          syncWave();
+        }
+      } else {
+        const res = game.step(dt);
+        if (res) onResolve(res);
+      }
+      mctx.clearRect(0, 0, mc.width, mc.height);
+      const grad = mctx.createLinearGradient(0, 0, 0, mc.height);
+      grad.addColorStop(0, '#141a45'); grad.addColorStop(1, '#24306b');
+      mctx.fillStyle = grad; mctx.fillRect(0, 0, mc.width, mc.height);
+      for (let i = 1; i < 3; i++) {
+        mctx.strokeStyle = 'rgba(255,255,255,.16)'; mctx.setLineDash([6, 6]);
+        mctx.beginPath(); mctx.moveTo(i * 180, 0); mctx.lineTo(i * 180, mc.height); mctx.stroke();
+      }
+      mctx.setLineDash([]);
+      if (game.wave) {
+        const cy = 28 + game.wave.y * 166;
+        for (const s of game.wave.stones) {
+          const cx = s.lane * 180 + 90;
+          mctx.fillStyle = lastRes ? (s.right ? '#5ee6a8' : s.lane === game.lane ? '#ff8596' : '#2a3775') : '#2a3775';
+          mctx.strokeStyle = '#ffd166'; mctx.lineWidth = 2;
+          mctx.beginPath(); mctx.roundRect(cx - 78, cy - 22, 156, 44, 10); mctx.fill(); mctx.stroke();
+          mctx.fillStyle = lastRes && (s.right || s.lane === game.lane) ? '#0b1230' : '#f6f3ea';
+          mctx.font = '700 13px -apple-system, sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
+          const label = s.text.length > 22 ? s.text.slice(0, 21) + '…' : s.text;
+          mctx.fillText(label, cx, cy);
+        }
+      }
+      const bx = game.lane * 180 + 90, by = 228;
+      mctx.fillStyle = '#ffd166'; mctx.beginPath(); mctx.roundRect(bx - 34, by - 8, 68, 20, 8); mctx.fill();
+      mctx.fillStyle = '#141a45'; mctx.beginPath(); mctx.arc(bx - 18, by + 13, 6, 0, Math.PI * 2); mctx.arc(bx + 18, by + 13, 6, 0, Math.PI * 2); mctx.fill();
+    }
+
+    syncWave();
+    modalTick = drawBridge;
+    modalKey = e => {
+      if (pauseTimer > 0 || finished) return;
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); game.steer(-1); tone('tick'); laneBtns.forEach((x, k) => x.classList.toggle('is-active', k === game.lane)); }
+      else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); game.steer(1); tone('tick'); laneBtns.forEach((x, k) => x.classList.toggle('is-active', k === game.lane)); }
+      else if (/^[1-3]$/.test(e.key)) { e.preventDefault(); game.setLane(Number(e.key) - 1); tone('tick'); laneBtns.forEach((x, k) => x.classList.toggle('is-active', k === game.lane)); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const res = game.resolve(game.lane); if (res) onResolve(res); }
+    };
+  }
+
+  // ---------- Zone 2: Scribe's Desk (Deep Work Rhythm) ----------
+  function openScribeDesk() {
+    if (state.sparks < SCRIBE_SPARK_COST) { toast(`Need ${SCRIBE_SPARK_COST} Cohesion Sparks. Harvest the garden or play Bridge Forge.`); return; }
+    if (!state.spendStamina(16)) { toast('Low stamina — rest at the Base Kettle first.'); return; }
+    state.spendSparks(SCRIBE_SPARK_COST);
+    persist(); updateHud();
+    const game = new ScribeGame(allItems, { rounds: 4 });
+    const box = openModal(`
+      <div class="tc-mhead"><h2>Scribe’s Desk</h2><span class="tc-mstat" data-stat></span></div>
+      <p class="tc-prompt" data-prompt></p>
+      <div data-stage></div>
+      <p class="tc-fb" data-fb role="status"></p>
+    `);
+    const statEl = box.querySelector('[data-stat]'), promptEl = box.querySelector('[data-prompt]'), stageEl = box.querySelector('[data-stage]'), fbEl = box.querySelector('[data-fb]');
+
+    function renderScribe() {
+      const t = game.task;
+      if (!t || game.over) {
+        const gainAscent = 16 + game.perfect * 4;
+        state.addAscent(gainAscent);
+        persist({ drafts: 1 });
+        tone('chapter');
+        box.innerHTML = `<button type="button" class="tc-close" data-close-modal aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+          <h2>Draft polished</h2>
+          <p class="tc-prompt">Repaired ${game.pool.length} academic sentences (${game.perfect} flawless) · ${game.score} points.</p>
+          <p class="tc-reward">+${gainAscent}% Citadel Ascent</p>
+          <div class="tc-row"><button type="button" class="tc-go" data-first data-done>Back to courtyard</button></div>`;
+        box.querySelector('[data-close-modal]').addEventListener('click', closeModal);
+        box.querySelector('[data-done]').addEventListener('click', closeModal);
+        return;
+      }
+      statEl.textContent = `Draft ${t.round}/${t.total} · ${game.score} pts`;
+      const sentenceHtml = esc(t.q.q).replace('________', '<span class="tc-gap">___</span>');
+      if (t.step === 'diagnose') {
+        promptEl.innerHTML = `<b>Step 1 — Spot the weak linker (Q / 1 / 2):</b> cross out the option that does <u>not</u> fit:<br>${sentenceHtml}`;
+        stageEl.innerHTML = `<div class="tc-pair">${t.pair.map((o, i) => `<button type="button" class="tc-pick" data-pick="${i}"><kbd>${i + 1}</kbd><span>${esc(o.text)}</span></button>`).join('')}</div>`;
+        stageEl.querySelectorAll('[data-pick]').forEach((b, i) => b.addEventListener('click', () => doDiagnose(i)));
+      } else {
+        const left = t.needStrokes - t.strokes;
+        promptEl.innerHTML = `<b>Step 2 — Inscribe (R / tap):</b> write <b>${esc(t.q.o[0])}</b> cleanly (${left} stroke${left === 1 ? '' : 's'} left).`;
+        const pct = Math.round((t.strokes / t.needStrokes) * 100);
+        stageEl.innerHTML = `<div class="tc-anvil">
+          <div class="tc-pbar"><i style="width:${pct}%"></i></div>
+          <button type="button" class="tc-go" data-stroke>Inscribe “${esc(t.q.o[0])}” (${t.strokes}/${t.needStrokes})</button>
+        </div>`;
+        stageEl.querySelector('[data-stroke]').addEventListener('click', doStroke);
+      }
+    }
+
+    function doDiagnose(idx) {
+      const r = game.diagnose(idx);
+      if (!r) return;
+      if (r.ok) {
+        tone('tick');
+        fbEl.className = 'tc-fb is-good';
+        fbEl.textContent = `Crossed out “${r.wrong}”! Now press R (or tap Inscribe) 3 times.`;
+        renderScribe();
+      } else {
+        tone('wrong', 0);
+        fbEl.className = 'tc-fb is-bad';
+        fbEl.textContent = r.message;
+      }
+    }
+
+    function doStroke() {
+      const r = game.inscribe();
+      if (!r) return;
+      tone('correct', r.strokes || 2);
+      if (r.done) {
+        fbEl.className = 'tc-fb is-good';
+        fbEl.textContent = `Inscribed “${r.q.o[0]}” (+${r.points} pts)!`;
+        if (host.speak && host.spoken) host.speak(host.spoken(r.q, true));
+        if (!r.finished) game.nextTask();
+      }
+      renderScribe();
+    }
+
+    renderScribe();
+    modalKey = e => {
+      if (game.over || !game.task) return;
+      if (game.task.step === 'diagnose') {
+        if (e.key === '1' || e.key === 'q' || e.key === 'Q') { e.preventDefault(); doDiagnose(0); }
+        else if (e.key === '2' || e.key === 'w' || e.key === 'W') { e.preventDefault(); doDiagnose(1); }
+      } else if (e.key === 'r' || e.key === 'R' || e.key === 'e' || e.key === 'E') {
+        if (!e.repeat) { e.preventDefault(); doStroke(); }
+      }
+    };
+  }
+
+  // ---------- Zone 3: Base Kettle (Rest + Spoken Review) ----------
+  function openKettle() {
+    const res = state.rest();
+    persist(); updateHud();
+    tone('correct', 1);
+    const pool = playableContext(allItems);
+    const q = (dueIds.length && pool.find(x => dueIds.includes(x.id))) || pool[Math.floor(Math.random() * pool.length)];
+    const full = q.q.replace('________', q.o[0]);
+    const box = openModal(`
+      <h2>Base Kettle</h2>
+      <p class="tc-prompt">${res.brewed ? 'Brewed golden garden tea — Stamina restored to 100%.' : 'A calm breather by the kettle (+35% stamina). Harvest garden blooms for tea leaves.'}</p>
+      <div class="tc-kettle">
+        <b>${esc(q.o[0])}</b>
+        <p>${esc(full)}</p>
+        <p style="color:var(--soft);font-size:14px;margin-top:6px">${esc(String(q.g || '').replace(/`([^`]+)`/g, '“$1”'))}</p>
+      </div>
+      <div class="tc-row">
+        <button type="button" class="tc-alt" data-hear>Listen</button>
+        <button type="button" class="tc-go" data-first data-done>Back to courtyard</button>
+      </div>
+    `);
+    box.querySelector('[data-hear]').addEventListener('click', () => host.speak && host.speak(host.spoken ? host.spoken(q, true) : full, true));
+    box.querySelector('[data-done]').addEventListener('click', closeModal);
+  }
+
+  // ---------- Zone 4: Band 9 Citadel Sky Ascent Finale ----------
+  function openSkyAscent() {
+    if (!state.canAscend) {
+      toast(`Sky Lift needs 100% Ascent (now ${state.ascent}%). Tend the garden, forge bridges, polish drafts, or chat with mentors!`);
+      return;
+    }
+    const flight = new SkyAscent();
+    const box = openModal(`
+      <div class="tc-mhead"><h2>Band 9 Sky Ascent</h2><span class="tc-mstat" data-stat>0% to Citadel</span></div>
+      <p class="tc-prompt">Tap or press <b>Space</b> to ride the golden thermals up to the Band 9.0 Citadel Terrace!</p>
+      <div class="tc-mcanvas-wrap"><canvas class="tc-mcanvas" width="540" height="260"></canvas></div>
+      <div class="tc-row"><button type="button" class="tc-go" data-flap data-first>Lift balloon (Space)</button></div>
+    `);
+    const fc = box.querySelector('canvas'), fctx = fc.getContext('2d'), statEl = box.querySelector('[data-stat]');
+    let ended = false;
+    const lift = () => { if (!ended) { flight.lift(); tone('tick'); } };
+    box.querySelector('[data-flap]').addEventListener('click', lift);
+    fc.addEventListener('pointerdown', lift);
+
+    function showCitadelReunion() {
+      ended = true;
+      state.completeAscent();
+      persist();
+      tone('victory');
+      box.innerHTML = `<button type="button" class="tc-close" data-close-modal aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+        <h2>Welcome to the Band 9 Citadel!</h2>
+        <div class="tc-cast">${PORTRAIT('beatrice')}${PORTRAIT('bram')}</div>
+        <p class="tc-prompt"><b>Beatrice:</b> “Not a single comma splice between Base Camp and the clouds. Truly Band 9 composure.”</p>
+        <p class="tc-prompt"><b>Bram:</b> “GRAND ARRIVAL!! ${flight.ringsCaught} golden thermals caught! You’ve unlocked +3 Cohesion Sparks and LIFETIME VIP STAIR ACCESS!!”</p>
+        <div class="tc-row">
+          <button type="button" class="tc-go" data-first data-run-now>Play Tower Run 3D</button>
+          <button type="button" class="tc-alt" data-done>Stay in Camp</button>
+        </div>`;
+      box.querySelector('[data-close-modal]').addEventListener('click', closeModal);
+      box.querySelector('[data-done]').addEventListener('click', closeModal);
+      box.querySelector('[data-run-now]').addEventListener('click', () => { closeModal(); close('run'); });
+    }
+
+    modalTick = dt => {
+      if (ended) return;
+      const reached = flight.step(dt);
+      statEl.textContent = `${Math.round(flight.progress)}% to Citadel · ${flight.ringsCaught} thermals`;
+      const grad = fctx.createLinearGradient(0, 0, 0, fc.height);
+      grad.addColorStop(0, '#0a0f2c'); grad.addColorStop(0.65, '#1e2c64'); grad.addColorStop(1, '#584c82');
+      fctx.fillStyle = grad; fctx.fillRect(0, 0, fc.width, fc.height);
+      fctx.fillStyle = 'rgba(255,244,210,.78)';
+      for (let i = 0; i < 20; i++) fctx.fillRect(((i * 97 - flight.progress * 2) % fc.width + fc.width) % fc.width, 14 + (i * 29) % 130, 2, 2);
+      // Cloud floor
+      fctx.fillStyle = 'rgba(210,224,255,.28)';
+      fctx.fillRect(0, fc.height - 24, fc.width, 24);
+      // Citadel silhouette ahead
+      const cx = 480 + (100 - flight.progress) * 3.6;
+      if (cx < fc.width + 60) {
+        fctx.fillStyle = '#263472'; fctx.fillRect(cx - 26, 78, 52, 160);
+        fctx.fillStyle = '#ffd166'; fctx.beginPath(); fctx.moveTo(cx - 32, 78); fctx.lineTo(cx, 38); fctx.lineTo(cx + 32, 78); fctx.closePath(); fctx.fill();
+      }
+      // Thermal rings
+      for (const r of flight.rings) {
+        const rx = 120 + (r.at - flight.progress) * 5.2, ry = r.y * fc.height;
+        if (rx < -20 || rx > fc.width + 20) continue;
+        fctx.strokeStyle = r.taken ? 'rgba(94,230,168,.45)' : '#ffd166'; fctx.lineWidth = 4;
+        fctx.beginPath(); fctx.ellipse(rx, ry, 10, 26, 0, 0, Math.PI * 2); fctx.stroke();
+      }
+      // Scholar hot-air balloon
+      const by = flight.y * fc.height;
+      fctx.fillStyle = '#ffd166'; fctx.beginPath(); fctx.arc(120, by - 10, 16, 0, Math.PI * 2); fctx.fill();
+      fctx.fillStyle = '#ff5d73'; fctx.fillRect(114, by - 25, 12, 30);
+      fctx.strokeStyle = '#dbe6ff'; fctx.lineWidth = 1.5;
+      fctx.beginPath(); fctx.moveTo(114, by + 5); fctx.lineTo(115, by + 15); fctx.moveTo(126, by + 5); fctx.lineTo(125, by + 15); fctx.stroke();
+      fctx.fillStyle = '#8d5b32'; fctx.fillRect(112, by + 15, 16, 10);
+      if (reached) showCitadelReunion();
+    };
+    modalKey = e => { if ((e.key === ' ' || e.key === 'ArrowUp' || e.key === 'f' || e.key === 'F') && !e.repeat) { e.preventDefault(); lift(); } };
+  }
+
+  // ---------- Mentor Chat (T) ----------
+  function openMentorChat(mentorId) {
+    const chat = new MentorChat(mentorId, { items: allItems, due: dueIds });
+    const m = chat.mentor;
+    const box = openModal(`
+      <div class="tc-nhead">${PORTRAIT(m.id)}<div><h2>${esc(m.name)}</h2><p>${esc(m.role)} · Live Cohesion Practice</p></div></div>
+      <div class="tc-nlog" role="log" aria-live="polite"></div>
+      <form class="tc-nform">
+        <input id="tc-chat-input" type="text" autocomplete="off" placeholder="Write a sentence using “${esc(chat.linker)}”…" aria-label="Reply to ${esc(m.name)}">
+        <button type="submit" class="tc-go">Send</button>
+      </form>
+      <div class="tc-row">
+        <button type="button" class="tc-alt" data-hint>Show example</button>
+        <button type="button" class="tc-alt" data-skip>Different linker</button>
+      </div>
+    `);
+    const logEl = box.querySelector('.tc-nlog'), input = box.querySelector('#tc-chat-input');
+
+    function renderLog() {
+      logEl.innerHTML = chat.messages.map(msg => `<div class="tc-nmsg is-${msg.who}${msg.good ? ' is-good' : ''}"><p>${esc(msg.text)}</p></div>`).join('');
+      logEl.scrollTop = logEl.scrollHeight;
+      input.placeholder = `Write a sentence using “${chat.linker}”…`;
+    }
+
+    box.querySelector('.tc-nform').addEventListener('submit', async e => {
+      e.preventDefault();
+      const val = input.value.trim();
+      if (!val) return;
+      input.value = '';
+      const res = await chat.send(val);
+      if (res && res.rewarded) {
+        state.sparks += 2;
+        state.addAscent(18);
+        persist({ chats: 1 });
+        tone('correct', 2);
+        if (res.model && host.speak) host.speak(res.model);
+      } else if (res) {
+        tone('tick');
+      }
+      renderLog();
+      input.focus({ preventScroll: true });
+    });
+    box.querySelector('[data-hint]').addEventListener('click', () => { chat.hint(); tone('tick'); renderLog(); input.focus({ preventScroll: true }); });
+    box.querySelector('[data-skip]').addEventListener('click', () => { chat.nextChallenge(); tone('tick'); renderLog(); input.focus({ preventScroll: true }); });
+    renderLog();
+    setTimeout(() => input.focus({ preventScroll: true }), 40);
+  }
+
+  function enterZone(id) {
+    if (id === 'bridge') openBridgeCatch();
+    else if (id === 'scribe') openScribeDesk();
+    else if (id === 'kettle') openKettle();
+    else if (id === 'skylift') openSkyAscent();
+  }
+
+  // ---------- Courtyard renderer ----------
+  function worldLayout() {
+    const cw = canvas.clientWidth || innerWidth, ch = canvas.clientHeight || innerHeight;
+    const hudRect = $('.tc-hud').getBoundingClientRect();
+    const dockRect = $('.tc-dock').getBoundingClientRect();
+    const topPad = Math.max(8, hudRect.bottom + 8);
+    const botPad = Math.max(8, ch - dockRect.top + 8);
+    const availW = Math.max(240, cw - 16);
+    const availH = Math.max(200, ch - topPad - botPad);
+    const scale = Math.min(availW / W, availH / H);
+    const ox = (cw - W * scale) / 2;
+    const oy = topPad + (availH - H * scale) / 2;
+    return { cw, ch, scale, ox, oy };
+  }
+
+  function drawWorld() {
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const { cw, ch, scale, ox, oy } = worldLayout();
+    const tw = Math.round(cw * dpr), th = Math.round(ch * dpr);
+    if (canvas.width !== tw || canvas.height !== th) {
+      canvas.width = tw; canvas.height = th;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#0e1534'; ctx.fillRect(0, 0, cw, ch);
+    ctx.translate(ox, oy); ctx.scale(scale, scale);
+
+    // Night sky background with twinkling stars
+    ctx.fillStyle = '#121a40'; ctx.fillRect(0, 0, W, H);
+    for (const s of stars) {
+      ctx.globalAlpha = 0.4 + 0.5 * Math.sin(time * 2.5 + s.phase);
+      ctx.fillStyle = '#fff4d2'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Courtyard stone terrace
+    ctx.fillStyle = '#253162'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(52, 56, W - 104, H - 112, 68); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#2e3c72';
+    ctx.beginPath(); ctx.roundRect(78, 82, W - 156, H - 164, 48); ctx.fill();
+
+    // Warm torchlit pathways
+    ctx.strokeStyle = '#3f4f8e'; ctx.lineWidth = 34; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(165, 165); ctx.lineTo(480, 325);
+    ctx.moveTo(795, 165); ctx.lineTo(480, 325);
+    ctx.moveTo(165, 485); ctx.lineTo(480, 325);
+    ctx.moveTo(795, 485); ctx.lineTo(480, 325);
+    ctx.stroke();
+
+    // Five Chapter Constellation Beacons along the top balustrade
+    for (let i = 0; i < 5; i++) {
+      const bx = 300 + i * 90, by = 72, lit = state.ascent >= (i + 1) * 20;
+      if (lit) {
+        ctx.fillStyle = 'rgba(255,209,102,.32)';
+        ctx.beginPath(); ctx.arc(bx, by, 13 + Math.sin(time * 3 + i) * 2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = lit ? '#ffd166' : '#4a5a99'; ctx.strokeStyle = '#0e1534'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(bx, by, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+
+    // Central Cohesion Garden
+    ctx.fillStyle = '#1b2652'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(GARDEN.x - 8, GARDEN.y - 8, GARDEN.w + 16, GARDEN.h + 16, 14); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffd166'; ctx.font = '700 12px -apple-system, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('COHESION GARDEN (SPACE)', GARDEN.x + GARDEN.w / 2, GARDEN.y - 16);
+
+    const { nearZone, nearMentor, nearTile } = nearby();
+    for (const t of state.tiles) {
+      const r = tileRect(t.index), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+      ctx.fillStyle = t.stage === 'empty' ? '#2c3a6e' : '#1f2b57';
+      ctx.strokeStyle = nearTile === t.index ? '#ffd166' : '#4b5c9b';
+      ctx.lineWidth = nearTile === t.index ? 3 : 1.5;
+      ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 8); ctx.fill(); ctx.stroke();
+      const s = SEEDS.find(x => x.id === t.seed);
+      if (t.stage === 'planted' && s) {
+        ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(cx, cy + 4, 5, 0, Math.PI * 2); ctx.fill();
+      } else if (t.stage === 'growing' && s) {
+        const p = clamp(t.age / t.grow, 0.2, 1);
+        ctx.strokeStyle = '#5ee6a8'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(cx, cy + 12); ctx.lineTo(cx, cy + 12 - 18 * p); ctx.stroke();
+        ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(cx, cy + 10 - 18 * p, 5 + 3 * p, 0, Math.PI * 2); ctx.fill();
+      } else if (t.stage === 'ready' && s) {
+        const glow = 13 + Math.sin(time * 5 + t.index) * 2.5;
+        ctx.fillStyle = 'rgba(255,209,102,.38)'; ctx.beginPath(); ctx.arc(cx, cy - 2, glow, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#5ee6a8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, cy + 14); ctx.lineTo(cx, cy - 4); ctx.stroke();
+        ctx.fillStyle = s.bloom; ctx.strokeStyle = '#0e1534'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(cx, cy - 6, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    }
+
+    // 4 Landmarks
+    for (const z of ZONES) {
+      const activeZ = nearZone && nearZone.id === z.id;
+      ctx.save(); ctx.translate(z.x, z.y);
+      if (activeZ) {
+        ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3.5; ctx.setLineDash([7, 5]);
+        ctx.beginPath(); ctx.arc(0, 0, 58, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      }
+      if (z.id === 'bridge') {
+        ctx.fillStyle = '#364685'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-48, -26, 96, 54, 10); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#4cc9ff'; ctx.fillRect(-30, -10, 60, 14);
+        ctx.fillStyle = '#ffd166'; ctx.fillRect(-12, 8, 24, 14);
+      } else if (z.id === 'skylift') {
+        if (state.canAscend) {
+          ctx.fillStyle = 'rgba(255,209,102,.3)';
+          ctx.beginPath(); ctx.arc(0, -18, 36 + Math.sin(time * 4) * 5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = '#ffd166'; ctx.strokeStyle = '#0e1534'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, -24, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ff5d73'; ctx.fillRect(-8, -45, 16, 42);
+        ctx.fillStyle = '#8d5b32'; ctx.fillRect(-12, 10, 24, 16); ctx.strokeRect(-12, 10, 24, 16);
+      } else if (z.id === 'kettle') {
+        ctx.fillStyle = '#2d4769'; ctx.strokeStyle = '#5ee6a8'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-42, -20, 84, 50, 10); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#5ee6a8'; ctx.beginPath(); ctx.moveTo(-48, -18); ctx.lineTo(0, -46); ctx.lineTo(48, -18); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,.78)'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(16, -36); ctx.quadraticCurveTo(22 + Math.sin(time * 3) * 4, -50, 16, -62); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#3a2d66'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-44, -22, 88, 52, 10); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f6f3ea'; ctx.fillRect(-20, -8, 40, 24);
+        ctx.fillStyle = '#ff5d73'; ctx.fillRect(-14, 0, 28, 3); ctx.fillRect(-14, 7, 20, 3);
+      }
+      ctx.fillStyle = '#0a0f2c';
+      ctx.beginPath(); ctx.roundRect(-64, 34, 128, 22, 11); ctx.fill();
+      ctx.fillStyle = '#ffd166'; ctx.font = '700 11.5px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(z.name, 0, 45);
+      ctx.restore();
+    }
+
+    if (player.target) {
+      ctx.strokeStyle = 'rgba(255,209,102,.65)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(player.target.x, player.target.y, 10 + Math.sin(time * 8) * 3, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // Roaming Mentors
+    for (const m of mentors) {
+      const def = MENTORS[m.id], bob = Math.abs(Math.sin(time * 5 + m.t)) * 3;
+      const isNear = nearMentor && nearMentor.id === m.id;
+      ctx.save(); ctx.translate(m.x, m.y - bob);
+      ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(0, 18 + bob, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = def.robe; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.roundRect(-11, -4, 22, 20, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f4cfa8'; ctx.beginPath(); ctx.arc(0, -13, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = isNear ? '#ffd166' : '#0a0f2c';
+      ctx.beginPath(); ctx.roundRect(-38, -44, 76, 18, 9); ctx.fill();
+      ctx.fillStyle = isNear ? '#141a45' : '#f6f3ea'; ctx.font = '700 10.5px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(isNear ? `${def.name} (T)` : def.name, 0, -35);
+      ctx.restore();
+    }
+
+    // Player Scholar
+    const pbob = (Math.abs(player.vx) + Math.abs(player.vy) > 5) ? Math.abs(Math.sin(player.step * 10)) * 3.5 : 0;
+    ctx.save(); ctx.translate(player.x, player.y - pbob);
+    ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(0, 19 + pbob, 14, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#4cc9ff'; ctx.strokeStyle = '#0a0f2c'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(-12, -5, 24, 22, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f6d5b4'; ctx.beginPath(); ctx.arc(0, -14, 10.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#141a45'; ctx.beginPath(); ctx.roundRect(-12, -25, 24, 7, 3); ctx.fill();
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(8, -22, 3, 9);
+    ctx.fillStyle = '#141a45'; ctx.beginPath(); ctx.arc(-3.5 + player.face * 1.5, -14, 1.6, 0, Math.PI * 2); ctx.arc(3.5 + player.face * 1.5, -14, 1.6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    for (const s of sparks) {
+      ctx.globalAlpha = clamp(s.life / s.max, 0, 1);
+      ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(s.x, s.y, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function step(dt) {
+    time += dt;
+    state.tick(dt);
+    if (!modalWrap.hidden) {
+      if (modalTick) modalTick(dt);
+      return;
+    }
+
+    let dx = 0, dy = 0;
+    if (held.has('ArrowLeft') || held.has('KeyA')) dx -= 1;
+    if (held.has('ArrowRight') || held.has('KeyD')) dx += 1;
+    if (held.has('ArrowUp') || held.has('KeyW')) dy -= 1;
+    if (held.has('ArrowDown') || held.has('KeyS')) dy += 1;
+    const speed = 215;
+    if (dx || dy) {
+      player.target = null; player.pending = null;
+      const len = Math.hypot(dx, dy);
+      player.vx = (dx / len) * speed; player.vy = (dy / len) * speed;
+      if (dx) player.face = dx > 0 ? 1 : -1;
+      player.step += dt;
+    } else if (player.target) {
+      const tx = player.target.x - player.x, ty = player.target.y - player.y, d = Math.hypot(tx, ty);
+      if (d < 8) {
+        player.target = null; player.vx = 0; player.vy = 0;
+        const act = player.pending; player.pending = null;
+        if (act) act();
+      } else {
+        player.vx = (tx / d) * speed; player.vy = (ty / d) * speed;
+        if (Math.abs(tx) > 3) player.face = tx > 0 ? 1 : -1;
+        player.step += dt;
+      }
+    } else {
+      player.vx = 0; player.vy = 0;
+    }
+    player.x = clamp(player.x + player.vx * dt, 78, W - 78);
+    player.y = clamp(player.y + player.vy * dt, 88, H - 78);
+
+    for (const m of mentors) {
+      m.t += dt;
+      m.x = m.homeX + Math.sin(m.t * 0.55) * 44;
+      m.y = m.homeY + Math.cos(m.t * 0.4) * 18;
+    }
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 90 * dt; s.life -= dt;
+      if (s.life <= 0) sparks.splice(i, 1);
+    }
+
+    drawWorld();
+    updateActionButtons();
+  }
+
+  function loop(t) {
+    raf = requestAnimationFrame(loop);
+    if (!last) { last = t; return; }
+    const dt = Math.min(0.05, (t - last) / 1000);
+    last = t;
+    if (!done) step(dt);
+  }
+
+  function worldPoint(e) {
+    const rect = canvas.getBoundingClientRect();
+    const { scale, ox, oy } = worldLayout();
+    return {
+      x: clamp((e.clientX - rect.left - ox) / scale, 78, W - 78),
+      y: clamp((e.clientY - rect.top - oy) / scale, 88, H - 78),
+    };
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    if (!modalWrap.hidden) return;
+    const p = worldPoint(e);
+    const hitMentor = mentors.find(m => dist(p.x, p.y, m.x, m.y) < 38);
+    if (hitMentor) {
+      if (dist(player.x, player.y, hitMentor.x, hitMentor.y) < 96) openMentorChat(hitMentor.id);
+      else { player.target = { x: hitMentor.x, y: hitMentor.y + 30 }; player.pending = () => openMentorChat(hitMentor.id); }
+      return;
+    }
+    const hitZone = ZONES.find(z => dist(p.x, p.y, z.x, z.y) < 62);
+    if (hitZone) {
+      if (dist(player.x, player.y, hitZone.x, hitZone.y) < hitZone.r) enterZone(hitZone.id);
+      else { player.target = { x: hitZone.x, y: hitZone.y + 38 }; player.pending = () => enterZone(hitZone.id); }
+      return;
+    }
+    const hitTile = tileAt(p.x, p.y);
+    if (hitTile >= 0) {
+      const r = tileRect(hitTile);
+      if (dist(player.x, player.y, r.x + r.w / 2, r.y + r.h / 2) < 64) doGarden(hitTile);
+      else { player.target = { x: r.x + r.w / 2, y: r.y + r.h / 2 }; player.pending = () => doGarden(hitTile); }
+      return;
+    }
+    player.target = p;
+    player.pending = null;
+  });
+
+  root.querySelectorAll('[data-seed]').forEach((b, i) => b.addEventListener('click', () => {
+    state.selectSeed(i); tone('tick'); updateHud(); updateActionButtons();
+  }));
+  $('[data-do="primary"]').addEventListener('click', e => {
+    const b = e.currentTarget;
+    if (b.dataset.kind === 'zone') enterZone(b.dataset.id);
+    else if (b.dataset.kind === 'tile') doGarden(Number(b.dataset.id));
+  });
+  $('[data-do="talk"]').addEventListener('click', e => openMentorChat(e.currentTarget.dataset.mentor));
+  $('[data-leave]').addEventListener('click', () => close('lobby'));
+  $('[data-run]').addEventListener('click', () => close('run'));
+
+  function onKeyDown(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    e.stopPropagation();
+    if (!modalWrap.hidden) {
+      if (e.key === 'Escape') { e.preventDefault(); closeModal(); return; }
+      if (modalKey && !(e.target && e.target.matches && e.target.matches('input,textarea'))) modalKey(e);
+      return;
+    }
+    if (e.key === 'Escape') { e.preventDefault(); return close('lobby'); }
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
+      e.preventDefault(); held.add(e.code); return;
+    }
+    if (e.repeat) return;
+    if (/^[1-3]$/.test(e.key)) { e.preventDefault(); state.selectSeed(Number(e.key) - 1); tone('tick'); updateHud(); updateActionButtons(); }
+    else if (e.key === ' ') { e.preventDefault(); doGarden(); }
+    else if (e.key === 'e' || e.key === 'E') {
+      e.preventDefault();
+      const { nearZone } = nearby();
+      if (nearZone) enterZone(nearZone.id);
+      else toast('Walk near a landmark (Bridge Forge, Scribe’s Desk, Base Kettle, or Sky Lift) and press E.');
+    } else if (e.key === 't' || e.key === 'T') {
+      e.preventDefault();
+      const { nearMentor } = nearby();
+      openMentorChat(nearMentor ? nearMentor.id : 'beatrice');
+    }
+  }
+  function onKeyUp(e) { held.delete(e.code); }
+  window.addEventListener('keydown', onKeyDown, true);
+  window.addEventListener('keyup', onKeyUp, true);
+
+  function close(next = 'lobby') {
+    if (done) return;
+    done = true;
+    cancelAnimationFrame(raf);
+    window.removeEventListener('keydown', onKeyDown, true);
+    window.removeEventListener('keyup', onKeyUp, true);
+    if (host.hush) host.hush();
+    persist();
+    root.remove();
+    document.body.classList.remove('run-open');
+    if (app) app.inert = false;
+    active = null;
+    delete window.__camp;
+    if (host.closed) host.closed();
+    if (next === 'run' && host.openRun) host.openRun();
+    else if (backTo && backTo.focus) backTo.focus({ preventScroll: true });
+  }
+
+  updateHud();
+  drawWorld();
+  updateActionButtons();
+  last = performance.now();
+  raf = requestAnimationFrame(loop);
+
+  active = { state, openBridgeCatch, openScribeDesk, openKettle, openSkyAscent, openMentorChat, doGarden, close };
+  window.__camp = active;
+  return active;
+}

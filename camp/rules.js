@@ -1,0 +1,348 @@
+// Pure rules for Tower Camp: stateful Cohesion Garden, resource tradeoffs, Bridge Forge catch, Scribe's Desk rhythm and Sky Ascent finale.
+// Screen-free so every state transition and underflow guard is tested in build/camp.test.mjs.
+
+export const SEEDS = [
+  { id: 'add', name: 'Addition Seed', key: '1', grow: 4.5, sparks: 1, stamina: 6, color: '#4cc9ff', bloom: '#9ee7ff' },
+  { id: 'con', name: 'Contrast Bulb', key: '2', grow: 7.5, sparks: 2, stamina: 9, color: '#5ee6a8', bloom: '#a7f3d0' },
+  { id: 'b9', name: 'Band 9 Orchid', key: '3', grow: 10.5, sparks: 3, stamina: 14, color: '#ffd166', bloom: '#fff0b3' },
+];
+export const GRID_COLS = 4;
+export const GRID_ROWS = 3;
+export const MAX_STAMINA = 100;
+export const MAX_ASCENT = 100;
+export const SCRIBE_SPARK_COST = 2;
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export const cleanText = t => String(t || '')
+  .replace(/İ/g, 'i')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase()
+  .replace(/ı/g, 'i')
+  .replace(/[‘’`´]/g, "'")
+  .replace(/[^a-z0-9',.;:?! ]/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+export function shuffle(list, rng = Math.random) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+export function newCampSave() {
+  return { sparks: 2, leaves: 1, ascent: 0, summited: false, chats: 0, bridges: 0, drafts: 0 };
+}
+
+// ---------- stateful Cohesion Garden + camp economy ----------
+export class CampState {
+  constructor(saved = null) {
+    const base = { ...newCampSave(), ...(saved || {}) };
+    this.sparks = Math.max(0, Number(base.sparks) || 0);
+    this.leaves = Math.max(0, Number(base.leaves) || 0);
+    this.stamina = MAX_STAMINA;
+    this.ascent = clamp(Number(base.ascent) || 0, 0, MAX_ASCENT);
+    this.summited = !!base.summited;
+    this.selectedSeed = 0;
+    this.tiles = Array.from({ length: GRID_COLS * GRID_ROWS }, (_, i) => ({
+      index: i, stage: 'empty', seed: null, age: 0, grow: 0,
+    }));
+    // Start with two live tiles so the courtyard feels welcoming immediately.
+    this.tiles[1] = { index: 1, stage: 'growing', seed: 'add', age: 2.4, grow: SEEDS[0].grow };
+    this.tiles[6] = { index: 6, stage: 'ready', seed: 'add', age: SEEDS[0].grow, grow: SEEDS[0].grow };
+  }
+
+  selectSeed(i) {
+    if (i >= 0 && i < SEEDS.length) this.selectedSeed = i;
+    return SEEDS[this.selectedSeed];
+  }
+
+  interactTile(index) {
+    const t = this.tiles[index];
+    if (!t) return { ok: false, reason: 'none' };
+    if (t.stage === 'empty') {
+      if (this.stamina < 4) return { ok: false, reason: 'tired' };
+      const s = SEEDS[this.selectedSeed];
+      this.stamina = clamp(this.stamina - 4, 0, MAX_STAMINA);
+      t.stage = 'planted';
+      t.seed = s.id;
+      t.age = 0;
+      t.grow = s.grow;
+      return { ok: true, action: 'plant', seed: s, tile: t };
+    }
+    if (t.stage === 'ready') {
+      const s = SEEDS.find(x => x.id === t.seed) || SEEDS[0];
+      t.stage = 'empty';
+      t.seed = null;
+      t.age = 0;
+      t.grow = 0;
+      this.sparks += s.sparks;
+      this.leaves += 1;
+      this.stamina = clamp(this.stamina + s.stamina, 0, MAX_STAMINA);
+      this.addAscent(6);
+      return { ok: true, action: 'harvest', seed: s, sparks: s.sparks, tile: t };
+    }
+    return { ok: false, reason: 'growing', left: Math.max(0, t.grow - t.age) };
+  }
+
+  tick(dt) {
+    const step = Math.max(0, Math.min(0.25, dt));
+    for (const t of this.tiles) {
+      if (t.stage === 'planted' || t.stage === 'growing') {
+        t.age += step;
+        if (t.age >= t.grow) t.stage = 'ready';
+        else if (t.age >= t.grow * 0.35) t.stage = 'growing';
+      }
+    }
+  }
+
+  spendSparks(amount) {
+    const n = Math.max(0, Math.floor(amount));
+    if (this.sparks < n) return false;
+    this.sparks -= n;
+    return true;
+  }
+
+  spendStamina(amount) {
+    const n = Math.max(0, Math.floor(amount));
+    if (this.stamina < n) return false;
+    this.stamina = clamp(this.stamina - n, 0, MAX_STAMINA);
+    return true;
+  }
+
+  rest() {
+    if (this.leaves >= 1) {
+      this.leaves -= 1;
+      this.stamina = MAX_STAMINA;
+      return { brewed: true, stamina: this.stamina, leaves: this.leaves };
+    }
+    this.stamina = clamp(this.stamina + 35, 0, MAX_STAMINA);
+    return { brewed: false, stamina: this.stamina, leaves: this.leaves };
+  }
+
+  addAscent(amount) {
+    this.ascent = clamp(this.ascent + Math.max(0, amount), 0, MAX_ASCENT);
+    return this.ascent;
+  }
+
+  get canAscend() {
+    return this.ascent >= MAX_ASCENT || this.summited;
+  }
+
+  completeAscent() {
+    this.summited = true;
+    this.ascent = MAX_ASCENT;
+    this.sparks += 3;
+  }
+
+  exportTo(prev = null) {
+    const out = { ...newCampSave(), ...(prev || {}) };
+    out.sparks = Math.max(0, this.sparks);
+    out.leaves = Math.max(0, this.leaves);
+    out.ascent = this.ascent;
+    out.summited = this.summited;
+    return out;
+  }
+}
+
+export function playableContext(items) {
+  const all = items.filter(q =>
+    q && q.k === 'context' && typeof q.q === 'string' && q.q.split('________').length === 2
+    && Array.isArray(q.o) && q.o.length >= 3 && q.o[0].length <= 28
+  );
+  const core = all.filter(q => typeof q.id !== 'number' || q.id < 1000);
+  return core.length >= 5 ? core : all;
+}
+
+// ---------- Mini-Game 1: Bridge Forge (Linker Catch) ----------
+export class BridgeCatchGame {
+  constructor(items, { rounds = 5, rng = Math.random } = {}) {
+    const ok = playableContext(items);
+    this.pool = shuffle(ok, rng).slice(0, Math.min(rounds, ok.length));
+    this.rng = rng;
+    this.index = 0;
+    this.lane = 1;
+    this.score = 0;
+    this.caught = 0;
+    this.missed = 0;
+    this.streak = 0;
+    this.over = this.pool.length === 0;
+    this.wave = null;
+    if (!this.over) this.nextWave();
+  }
+
+  steer(dir) {
+    this.lane = clamp(this.lane + dir, 0, 2);
+    return this.lane;
+  }
+
+  setLane(lane) {
+    this.lane = clamp(lane, 0, 2);
+    return this.lane;
+  }
+
+  nextWave() {
+    if (this.index >= this.pool.length) {
+      this.over = true;
+      this.wave = null;
+      return null;
+    }
+    const q = this.pool[this.index];
+    const wrong = shuffle(q.o.slice(1).filter(o => o.length <= 28), this.rng).slice(0, 2);
+    const labels = shuffle([q.o[0], ...wrong], this.rng);
+    const right = labels.indexOf(q.o[0]);
+    this.wave = {
+      round: this.index + 1,
+      total: this.pool.length,
+      q,
+      right,
+      stones: labels.map((text, lane) => ({ lane, text, right: lane === right, y: 0 })),
+      y: 0,
+      speed: 0.135 + this.index * 0.012,
+      resolved: false,
+    };
+    return this.wave;
+  }
+
+  step(dt) {
+    if (this.over || !this.wave || this.wave.resolved) return null;
+    this.wave.y += this.wave.speed * Math.max(0, Math.min(0.1, dt));
+    for (const s of this.wave.stones) s.y = this.wave.y;
+    if (this.wave.y >= 1) return this.resolve(this.lane);
+    return null;
+  }
+
+  resolve(lane = this.lane) {
+    if (!this.wave || this.wave.resolved) return null;
+    this.wave.resolved = true;
+    const chosen = this.wave.stones[clamp(lane, 0, 2)];
+    const ok = !!chosen.right;
+    if (ok) {
+      this.caught += 1;
+      this.streak += 1;
+      this.score += 100 + (this.streak - 1) * 25;
+    } else {
+      this.missed += 1;
+      this.streak = 0;
+    }
+    const res = { ok, chosen: chosen.text, right: this.wave.q.o[0], q: this.wave.q };
+    this.index += 1;
+    if (this.index >= this.pool.length) this.over = true;
+    return res;
+  }
+}
+
+// ---------- Mini-Game 2: Scribe's Desk (Deep Work Rhythm) ----------
+export class ScribeGame {
+  constructor(items, { rounds = 4, rng = Math.random } = {}) {
+    const ok = playableContext(items);
+    this.pool = shuffle(ok, rng).slice(0, Math.min(rounds, ok.length));
+    this.rng = rng;
+    this.index = 0;
+    this.score = 0;
+    this.perfect = 0;
+    this.over = this.pool.length === 0;
+    this.task = null;
+    if (!this.over) this.nextTask();
+  }
+
+  nextTask() {
+    if (this.index >= this.pool.length) {
+      this.over = true;
+      this.task = null;
+      return null;
+    }
+    const q = this.pool[this.index];
+    const wrong = q.o[1 + Math.floor(this.rng() * (q.o.length - 1))];
+    const pair = shuffle([
+      { text: q.o[0], right: true },
+      { text: wrong, right: false },
+    ], this.rng);
+    this.task = {
+      round: this.index + 1,
+      total: this.pool.length,
+      q,
+      wrong,
+      pair,
+      step: 'diagnose', // 'diagnose' (cross out the mismatched linker) -> 'inscribe' (write in the Band 9 linker x3)
+      strokes: 0,
+      needStrokes: 3,
+      clean: true,
+    };
+    return this.task;
+  }
+
+  diagnose(choiceIndex) {
+    if (this.over || !this.task || this.task.step !== 'diagnose') return null;
+    const picked = this.task.pair[choiceIndex];
+    if (!picked) return null;
+    if (!picked.right) {
+      this.task.step = 'inscribe';
+      return { ok: true, wrong: picked.text, right: this.task.q.o[0] };
+    }
+    this.task.clean = false;
+    return { ok: false, message: `“${picked.text}” actually fits! Cross out the mismatched linker instead.` };
+  }
+
+  inscribe() {
+    if (this.over || !this.task || this.task.step !== 'inscribe') return null;
+    this.task.strokes += 1;
+    if (this.task.strokes < this.task.needStrokes) {
+      return { done: false, strokes: this.task.strokes, need: this.task.needStrokes };
+    }
+    const q = this.task.q;
+    const pts = this.task.clean ? 150 : 90;
+    this.score += pts;
+    if (this.task.clean) this.perfect += 1;
+    this.index += 1;
+    const finished = this.index >= this.pool.length;
+    if (finished) this.over = true;
+    return { done: true, finished, points: pts, q };
+  }
+}
+
+// ---------- Mini-Game 3: Band 9 Citadel Sky Ascent Finale ----------
+export class SkyAscent {
+  constructor() {
+    this.progress = 0;
+    this.y = 0.56;
+    this.vy = 0;
+    this.ringsCaught = 0;
+    this.done = false;
+    this.rings = [
+      { at: 20, y: 0.44, taken: false },
+      { at: 44, y: 0.34, taken: false },
+      { at: 66, y: 0.48, taken: false },
+      { at: 85, y: 0.35, taken: false },
+    ];
+  }
+
+  lift() {
+    if (this.done) return;
+    this.vy = -0.58;
+  }
+
+  step(dt) {
+    if (this.done) return false;
+    const d = Math.max(0, Math.min(0.06, dt));
+    this.vy = clamp(this.vy + 1.16 * d, -0.75, 0.72);
+    this.y = clamp(this.y + this.vy * d, 0.14, 0.84);
+    if (this.y >= 0.84 && this.vy > 0) this.vy = -0.24; // warm updraft keeps the balloon aloft
+    this.progress = clamp(this.progress + 11.5 * d, 0, 100);
+    for (const r of this.rings) {
+      if (!r.taken && Math.abs(this.progress - r.at) < 4.5 && Math.abs(this.y - r.y) < 0.17) {
+        r.taken = true;
+        this.ringsCaught += 1;
+      }
+    }
+    if (this.progress >= 100) {
+      this.done = true;
+      return true;
+    }
+    return false;
+  }
+}

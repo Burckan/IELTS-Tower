@@ -35,7 +35,8 @@ export function openTowerRun(host) {
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-label', 'Tower Run');
   root.classList.toggle('is-big', !!host.config.projector);
-  root.innerHTML = `<canvas aria-hidden="true"></canvas>
+  root.innerHTML = `<div class="tr-clouds" aria-hidden="true"><i class="tr-cl"></i><i class="tr-cr"></i></div>
+    <canvas aria-hidden="true"></canvas>
     <div class="tr-top" data-hud hidden>
       <div class="tr-bar">
         <div class="tr-hearts" role="img"></div>
@@ -61,6 +62,8 @@ export function openTowerRun(host) {
   const backTo = document.activeElement;
   document.body.appendChild(root);
   document.body.classList.add('run-open');
+  if (!reduced) setTimeout(() => root.querySelector('.tr-clouds')?.classList.add('is-open'), 40);
+  else root.querySelector('.tr-clouds')?.remove();
   const app = document.getElementById('app-root');
   if (app) app.inert = true;
   const music = createMusic(host.audio);
@@ -287,7 +290,7 @@ export function openTowerRun(host) {
       <dl class="tr-nums"><div><dt>Gates</dt><dd>${run.passed}</dd></div><div><dt>Best streak</dt><dd>${run.bestStreak}</dd></div><div><dt>Coins</dt><dd>${run.coins}</dd></div><div><dt>Score</dt><dd>${run.score.toLocaleString('en-GB')}</dd></div></dl>
       ${newBest && run.passed > 0 ? '<p class="tr-note">Your best score so far.</p>' : best.score ? `<p class="tr-rule">Your best: ${best.score.toLocaleString('en-GB')}</p>` : ''}
       ${badges.length ? `<p class="tr-note">New badge${badges.length > 1 ? 's' : ''}: ${badges.map(esc).join(', ')}</p>` : ''}
-      <div class="tr-row"><button type="button" class="tr-alt" data-do="leave">Lobby</button><button type="button" class="tr-go" data-do="again">Run again</button></div>
+      <div class="tr-row"><button type="button" class="tr-alt" data-do="leave">Lobby</button>${host.openCamp ? '<button type="button" class="tr-alt" data-do="camp">Tower Camp</button>' : ''}<button type="button" class="tr-go" data-do="again">Run again</button></div>
       ${run.missed.length ? `<p>These linkers are on your review list for tomorrow:</p><ul class="tr-miss">${run.missed.map((m, i) => `<li><b>${esc(m.right)}</b><button type="button" class="tr-star" data-star="${i}" aria-pressed="${host.starred(m.q)}">${host.starred(m.q) ? 'Saved' : 'Save'}</button><p class="is-settled">${host.sentence(m.q, m.right)}</p><p class="tr-rule">You chose <s>${esc(m.chosen)}</s>. ${prose(m.q.g)}</p></li>`).join('')}</ul>` : ''}`, '.tr-go');
   }
   function pause(on = true) {
@@ -307,6 +310,7 @@ export function openTowerRun(host) {
 
   const actions = {
     pause: () => pause(true), continue: () => pause(false), start, again: start, 'resume-run': onwards, finish, leave: close,
+    camp: () => { close(); if (host.openCamp) host.openCamp(); },
     listen: () => host.speak(host.spoken(gate.q, phase !== 'approach'), true),
     hear: () => host.speak(host.spoken(gate.q, true), true),
     end: () => { paused = false; closePanel(); if (run.asked > 1 || run.passed) finish(); else { music.stop(); title(); } },

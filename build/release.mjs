@@ -15,7 +15,7 @@ const inFolder = dir => fs.readdirSync(file(dir)).filter(f => !f.startsWith('.')
 const sha = data => crypto.createHash('sha256').update(data).digest('hex');
 const keys = inFolder('voice').filter(f => f.endsWith('.mp3')).map(f => f.slice(6, -4));
 const list = JSON.stringify(keys);
-const shell = ['index.html', 'manifest.webmanifest', ...inFolder('icons'), ...inFolder('run')];
+const shell = ['index.html', 'manifest.webmanifest', ...inFolder('icons'), ...inFolder('run'), ...inFolder('camp')];
 const swap = (text, re, to) => {
   if (!re.test(text)) throw new Error('Not found: ' + re);
   return text.replace(re, (_, a, b) => a + to + b);
