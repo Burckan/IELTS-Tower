@@ -185,7 +185,7 @@ export function openTowerCamp(host) {
         <button type="button" class="tc-act is-primary" data-do="primary" hidden></button>
         <button type="button" class="tc-act is-talk" data-do="talk" hidden></button>
       </div>
-      <p class="tc-keys">Move: WASD / Arrows or tap courtyard · Garden: Space · Zone: E · Talk: T</p>
+      <p class="tc-keys">Move: WASD / Arrows or tap courtyard · Garden: Space · Zone: E · Talk: T · Quests: Q</p>
     </div>
     <div class="tc-modal-wrap" hidden></div>
   `;
@@ -1089,10 +1089,11 @@ export function openTowerCamp(host) {
         const line = list[Math.floor(time / 6.5) % list.length];
         if (line) {
           ctx.font = '600 10.5px -apple-system, sans-serif';
-          const tw = Math.min(240, ctx.measureText(line).width + 18);
-          ctx.fillStyle = 'rgba(12,19,45,.95)'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.5;
-          ctx.beginPath(); ctx.roundRect(-tw / 2, -74, tw, 22, 9); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#f6f3ea'; ctx.fillText(line, 0, -63, tw - 12);
+          const tw = Math.min(242, ctx.measureText(line).width + 18);
+          const bx = clamp(0, 14 + tw / 2 - m.x, W - 14 - tw / 2 - m.x);
+          ctx.fillStyle = 'rgba(12,19,45,.96)'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.roundRect(bx - tw / 2, -74, tw, 22, 9); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#f6f3ea'; ctx.fillText(line, bx, -63, tw - 12);
         }
       }
       ctx.restore();
@@ -1339,6 +1340,9 @@ export function openTowerCamp(host) {
       e.preventDefault();
       const { nearMentor } = nearby();
       openMentorChat(nearMentor ? nearMentor.id : 'beatrice');
+    } else if (e.key === 'q' || e.key === 'Q') {
+      e.preventDefault();
+      openQuestBoard();
     }
   }
   function onKeyUp(e) { held.delete(e.code); }

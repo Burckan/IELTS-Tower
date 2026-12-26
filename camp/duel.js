@@ -204,6 +204,8 @@ export function openTowerDuel(host, opts = null) {
       addFloat(def.baseX, 122, `${res.special ? 'BAND 9 SPECIAL! ' : res.counter ? 'COUNTER! ' : ''}-${res.dmg}`, res.special ? '#ffd166' : '#fff');
       tone(res.special ? 'chapter' : 'correct', res.combo);
       if (host.speak && host.label) host.speak(`${host.label(res.q.o[0])}.`);
+      const gapEl = $('.td-gap');
+      if (gapEl) { gapEl.textContent = res.q.o[0]; gapEl.classList.add('is-filled'); }
       if (res.ko) {
         def.ko = true;
         tone('victory');
@@ -221,6 +223,8 @@ export function openTowerDuel(host, opts = null) {
       syncPrompt();
     } else if (res.type === 'both-miss') {
       tone('wrong', 0);
+      const gapEl = $('.td-gap');
+      if (gapEl) { gapEl.textContent = res.right; gapEl.classList.add('is-filled'); }
       showBanner(`Answer: ${res.right}`, 1.2);
       pauseNext = 1.25;
       syncPrompt();
@@ -238,6 +242,11 @@ export function openTowerDuel(host, opts = null) {
       try {
         const saved = JSON.parse(host.load(CAMP_SAVE_KEY) || '{}') || {};
         saved.duelWins = (saved.duelWins || 0) + 1;
+        const d = new Date();
+        const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const cur = saved.daily && saved.daily.day === today ? saved.daily : { day: today, progress: { harvest: 0, chat: 0, zone: 0 }, claimed: false };
+        cur.progress = { harvest: 0, chat: 0, ...(cur.progress || {}), zone: 1 };
+        saved.daily = cur;
         host.save(CAMP_SAVE_KEY, JSON.stringify(saved));
       } catch (_) {}
     }

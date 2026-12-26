@@ -75,7 +75,7 @@ export function newCampSave() {
 export const DAILY_QUESTS = [
   { id: 'harvest', label: 'Harvest 2 cohesion blooms', goal: 2 },
   { id: 'chat', label: 'Write 1 live sentence with Beatrice or Bram', goal: 1 },
-  { id: 'zone', label: 'Finish Bridge Forge or Scribe’s Desk', goal: 1 },
+  { id: 'zone', label: 'Finish Bridge Forge, Scribe’s Desk or a Duel', goal: 1 },
 ];
 
 const localToday = () => {
