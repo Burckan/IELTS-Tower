@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SEEDS, SCRIBE_SPARK_COST, WORLD_BOUNDS, CAMP_STARS, stepWalker,
+  SEEDS, SCRIBE_SPARK_COST, WORLD_BOUNDS, CAMP_STARS, GALLERY_FRAMES, unlockedGallery, stepWalker,
   CampState, BridgeCatchGame, ScribeGame, SkyAscent,
 } from '../camp/rules.js';
 import { MENTORS, MentorChat, evaluateLinkerSentence } from '../camp/npc.js';
@@ -301,5 +301,74 @@ test('scribe desk: tracks clean streak and bestStreak across flawless and missed
   assert.equal(g.bestStreak, 2);
   assert.equal(g.perfect, 3);
   assert.equal(g.over, true);
+});
+
+test('citadel gallery: tracks 6 Band 6 -> 9 milestone frames cleanly across empty and milestone saves', () => {
+  assert.equal(GALLERY_FRAMES.length, 6);
+  const empty = unlockedGallery({});
+  assert.equal(empty.length, 6);
+  assert.equal(empty.filter(f => f.unlocked).length, 0);
+  for (const f of empty) {
+    assert.ok(f.id && f.title && f.band && f.subtitle && f.art && f.accent, `frame ${f.id} metadata`);
+    assert.equal(typeof f.unlocked, 'boolean');
+    assert.ok(![f.title, f.band, f.subtitle].some(t => /[İı]/.test(t)), `clean English UI in ${f.id}`);
+  }
+
+  const byId = save => Object.fromEntries(unlockedGallery(save).map(f => [f.id, f.unlocked]));
+
+  // Foundation Arch: unlocks via 2+ sparks, 1+ bridge, or 10+ bridge stones
+  assert.equal(byId({ sparks: 1, bridges: 0, bridgeStones: 9 }).foundation, false);
+  assert.equal(byId({ sparks: 2 }).foundation, true);
+  assert.equal(byId({ sparks: 0, bridges: 1 }).foundation, true);
+  assert.equal(byId({ sparks: 0, bridgeStones: 10 }).foundation, true);
+
+  // Scribe's Folio, Star Constellation (6+ stars), Duel Champion, Mentor's Seal, Band 9 Reunion
+  assert.equal(byId({ drafts: 1 }).scribe, true);
+  assert.equal(byId({ stars: [0, 1, 2, 3, 4] }).constellation, false);
+  assert.equal(byId({ stars: [0, 1, 2, 3, 4, 5] }).constellation, true);
+  assert.equal(byId({ duelWins: 1 }).duel, true);
+  assert.equal(byId({ chats: 2, dailyStreak: 0 }).mentor, false);
+  assert.equal(byId({ chats: 3 }).mentor, true);
+  assert.equal(byId({ dailyStreak: 1 }).mentor, true);
+  assert.equal(byId({ daily: { claimed: true } }).mentor, true);
+  assert.equal(byId({ ascent: 99, summited: false }).citadel, false);
+  assert.equal(byId({ ascent: 100 }).citadel, true);
+  assert.equal(byId({ summited: true }).citadel, true);
+});
+
+test('citadel gallery: unlocks milestones consistently from live CampState and exported save', () => {
+  const c = new CampState({ sparks: 0 }, { today: '2026-12-26' });
+  assert.equal(unlockedGallery(c).filter(f => f.unlocked).length, 0);
+
+  // Collect 6 courtyard stars directly via CampState (Set-backed stars)
+  for (let i = 0; i < 6; i++) {
+    const s = CAMP_STARS[i];
+    assert.ok(c.collectStarAt(s.x, s.y));
+  }
+  const afterStars = Object.fromEntries(unlockedGallery(c).map(f => [f.id, f.unlocked]));
+  assert.equal(afterStars.constellation, true);
+  assert.equal(afterStars.scribe, false);
+  assert.equal(afterStars.duel, false);
+  assert.equal(afterStars.citadel, false);
+
+  // Earn daily seal + reach Citadel summit on CampState
+  c.recordQuest('harvest');
+  c.recordQuest('harvest');
+  c.recordQuest('chat');
+  assert.equal(c.recordQuest('zone').completedAll, true);
+  c.completeAscent();
+
+  const liveMap = Object.fromEntries(unlockedGallery(c).map(f => [f.id, f.unlocked]));
+  assert.equal(liveMap.foundation, true);
+  assert.equal(liveMap.constellation, true);
+  assert.equal(liveMap.mentor, true);
+  assert.equal(liveMap.citadel, true);
+  assert.equal(liveMap.scribe, false);
+  assert.equal(liveMap.duel, false);
+
+  // Export save + record Scribe draft & Duel win -> all 6 framed
+  const fullSave = { ...c.exportTo(), drafts: 1, duelWins: 1 };
+  const full = unlockedGallery(fullSave);
+  assert.equal(full.filter(f => f.unlocked).length, 6);
 });
 

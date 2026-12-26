@@ -2,7 +2,7 @@
 // Scribe's Desk, Base Kettle, roaming mentors Beatrice & Bram, and the Band 9 Citadel Sky Ascent finale.
 import {
   SEEDS, GRID_COLS, GRID_ROWS, MAX_ASCENT, SCRIBE_SPARK_COST,
-  WORLD_BOUNDS, CAMP_STARS, DAILY_QUESTS, stepWalker,
+  WORLD_BOUNDS, CAMP_STARS, DAILY_QUESTS, unlockedGallery, stepWalker,
   CampState, BridgeCatchGame, ScribeGame, SkyAscent, playableContext,
 } from './rules.js';
 import { MENTORS, MentorChat } from './npc.js';
@@ -90,6 +90,74 @@ const CLOUD_WISPS = [
   { x: W - 24, y: 468, rx: 42,  ry: 23, vx: 0,    vy: -3.1, alpha: 0.14, phase: 5.0, edge: 'right' },
 ];
 const MAX_SPARKS = 120;
+const MAX_RAIN_DROPS = 68;
+const MAX_RAIN_RIPPLES = 22;
+
+const ATMOSPHERES = [
+  { id: 'auto',  label: 'Auto',            mood: '' },
+  { id: 'dusk',  label: 'Golden Dusk',     mood: 'Golden dusk' },
+  { id: 'rain',  label: 'Rainy Courtyard', mood: 'Rainy courtyard' },
+  { id: 'night', label: 'Starlight Night', mood: 'Starlight night' },
+];
+const ATMO_ICON = id => {
+  if (id === 'dusk') return '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="3.4" fill="currentColor"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+  if (id === 'rain') return '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4.5 9.2h7.2a2.6 2.6 0 0 0 .3-5.2A3.7 3.7 0 0 0 4.9 3.6a2.8 2.8 0 0 0-.4 5.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.4 11.4l-1 2.4M8.5 11.4l-1 2.4M11.6 11.4l-1 2.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+  if (id === 'night') return '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M11.8 10.6A4.9 4.9 0 0 1 6.4 2.4a5.2 5.2 0 1 0 7.2 7.2c-.6.5-1.2.8-1.8 1z" fill="currentColor"/><circle cx="12.2" cy="4.2" r="1" fill="currentColor"/></svg>';
+  return '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1.6l1.5 4.4 4.4 1.5-4.4 1.5L8 13.4l-1.5-4.4-4.4-1.5 4.4-1.5z" fill="currentColor"/></svg>';
+};
+
+const GALLERY_SVG_ART = {
+  'svg:folio': (lit, label) => `<svg viewBox="0 0 320 200" width="320" height="200" role="img" aria-label="${label}">
+    <defs>
+      <radialGradient id="tc-folio-bg" cx="50%" cy="38%" r="65%">
+        <stop offset="0%" stop-color="${lit ? '#2d3b7c' : '#1b2242'}"/>
+        <stop offset="100%" stop-color="#0b1029"/>
+      </radialGradient>
+      <linearGradient id="tc-folio-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#fff0b3"/>
+        <stop offset="50%" stop-color="#ffd166"/>
+        <stop offset="100%" stop-color="#b8862a"/>
+      </linearGradient>
+    </defs>
+    <rect width="320" height="200" fill="url(#tc-folio-bg)"/>
+    <path d="M74 176V84c0-46 38-68 86-68s86 22 86 68v92" fill="none" stroke="rgba(255,209,102,.32)" stroke-width="2.5"/>
+    <path d="M90 176V88c0-36 30-54 70-54s70 18 70 54v88" fill="rgba(16,24,58,.58)" stroke="rgba(94,230,168,.38)" stroke-width="1.4"/>
+    <circle cx="160" cy="70" r="32" fill="${lit ? 'rgba(94,230,168,.16)' : 'rgba(180,200,240,.08)'}"/>
+    <path d="M62 152c26-10 64-10 98 4 34-14 72-14 98-4l-8-58c-24-8-58-8-90 5-32-13-66-13-90-5z" fill="#f3ebd6" stroke="url(#tc-folio-gold)" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M160 99v57" stroke="#b8862a" stroke-width="2"/>
+    <path d="M84 109h54M86 121h50M88 133h44" stroke="#6f7a9e" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M180 109h52M180 121h46M180 133h50" stroke="#475480" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M84 121l24-3M180 109h32" stroke="#ff5d73" stroke-width="2.4" stroke-linecap="round" opacity=".78"/>
+    <path d="M180 121h38" stroke="#188c5e" stroke-width="3" stroke-linecap="round"/>
+    <path d="M214 134c14-26 32-48 54-60-12 24-22 44-42 64l-12 6z" fill="#5ee6a8" stroke="#0d1536" stroke-width="1.6"/>
+    <path d="M214 134l48-56" stroke="#fff3c4" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="160" cy="162" r="9" fill="#ffd166" stroke="#0d1536" stroke-width="1.6"/>
+    <path d="M156 170l-4 14 8-5 8 5-4-14" fill="#ff5d73"/>
+    <circle cx="122" cy="56" r="2.2" fill="#ffd166"/><circle cx="204" cy="52" r="2.6" fill="#5ee6a8"/><circle cx="160" cy="40" r="3" fill="#fff0b3"/>
+  </svg>`,
+  'svg:constellation': (lit, label) => `<svg viewBox="0 0 320 200" width="320" height="200" role="img" aria-label="${label}">
+    <defs>
+      <radialGradient id="tc-const-bg" cx="50%" cy="42%" r="68%">
+        <stop offset="0%" stop-color="${lit ? '#243578' : '#182042'}"/>
+        <stop offset="100%" stop-color="#090e26"/>
+      </radialGradient>
+    </defs>
+    <rect width="320" height="200" fill="url(#tc-const-bg)"/>
+    <circle cx="160" cy="88" r="66" fill="none" stroke="rgba(255,209,102,.28)" stroke-width="1.4" stroke-dasharray="4 5"/>
+    <circle cx="160" cy="88" r="46" fill="none" stroke="rgba(76,201,255,.32)" stroke-width="1.2"/>
+    <path d="M98 96L122 60L160 36L198 60L222 96L194 128L160 138L126 128Z" fill="none" stroke="#ffd166" stroke-width="1.8" opacity=".82"/>
+    <path d="M122 60L198 60M126 128L194 128M160 36L160 138" fill="none" stroke="rgba(255,240,180,.42)" stroke-width="1.1"/>
+    <path d="M160 22l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#fff4c2"/>
+    <g fill="#ffd166">
+      <circle cx="98" cy="96" r="4"/><circle cx="122" cy="60" r="4.2"/><circle cx="198" cy="60" r="4.2"/>
+      <circle cx="222" cy="96" r="4"/><circle cx="194" cy="128" r="3.6"/><circle cx="126" cy="128" r="3.6"/>
+      <circle cx="160" cy="138" r="3.8"/><circle cx="72" cy="54" r="2.2"/><circle cx="250" cy="52" r="2.4"/>
+      <circle cx="64" cy="126" r="2"/><circle cx="256" cy="124" r="2.2"/><circle cx="160" cy="88" r="3.2" fill="#4cc9ff"/>
+    </g>
+    <path d="M0 176h58v-22l14-12 14 12v22h48v-28l26-22 26 22v28h48v-22l14-12 14 12v22h58v24H0z" fill="#11193d" stroke="rgba(255,209,102,.42)" stroke-width="1.4"/>
+    <circle cx="160" cy="158" r="4.5" fill="#ffd166" opacity=".85"/>
+  </svg>`,
+};
 
 const TREES = [
   { x: 102, y: 256, s: 1.0 }, { x: 96, y: 388, s: 0.9 }, { x: 862, y: 262, s: 1.05 },
@@ -194,6 +262,8 @@ export function openTowerCamp(host) {
         <div class="tc-bar"><span>Ascent</span><i><b data-bar="ascent"></b></i><em data-val="ascent"></em></div>
         <div class="tc-bar"><span>Sparks</span><strong data-val="sparks"></strong><span>Tea</span><strong data-val="leaves"></strong><span class="tc-star-ic" aria-label="Golden stars">★</span><strong data-val="stars"></strong></div>
         <button type="button" class="tc-bar is-quest" data-quests aria-label="Daily quests">Quests <strong data-val="quests">0/3</strong></button>
+        <button type="button" class="tc-bar is-quest is-gallery" data-gallery aria-label="Citadel Gallery">Gallery <strong data-val="gallery">0/6</strong></button>
+        <button type="button" class="tc-bar is-quest tc-atmo" data-atmo aria-label="Switch courtyard atmosphere (V)"><span data-atmo-icon aria-hidden="true">${ATMO_ICON('auto')}</span><strong data-val="atmo">Auto</strong></button>
       </div>
       <button type="button" class="tc-run-btn" data-run>Tower Run 3D</button>
     </div>
@@ -208,7 +278,7 @@ export function openTowerCamp(host) {
         <button type="button" class="tc-act is-primary" data-do="primary" hidden></button>
         <button type="button" class="tc-act is-talk" data-do="talk" hidden></button>
       </div>
-      <p class="tc-keys">Move: WASD / Arrows or tap courtyard · Garden: Space · Zone: E · Talk: T · Quests: Q</p>
+      <p class="tc-keys">Move: WASD / Arrows or tap courtyard · Garden: Space · Zone: E · Talk: T · Quests: Q · Gallery: G · Sky: V</p>
     </div>
     <div class="tc-modal-wrap" hidden></div>
   `;
@@ -240,6 +310,32 @@ export function openTowerCamp(host) {
   const tapRings = [];
   const floaters = [];
   let stepDustDist = 0;
+  let atmosphere = ATMOSPHERES.some(a => a.id === saved.atmosphere) ? saved.atmosphere : 'auto';
+  const rainDrops = Array.from({ length: MAX_RAIN_DROPS }, (_, i) => ({
+    x: (i * 151) % (W + 160),
+    y: (i * 89) % H,
+    len: 16 + (i % 4) * 5,
+    sp: 390 + (i % 5) * 46,
+    a: 0.22 + (i % 4) * 0.08,
+  }));
+  const rainRipples = [];
+  let rainRippleTimer = 0;
+  const addRainRipple = (x = 96 + Math.random() * (W - 192), y = 100 + Math.random() * (H - 196)) => {
+    if (rainRipples.length >= MAX_RAIN_RIPPLES) rainRipples.shift();
+    const life = 0.72 + Math.random() * 0.45;
+    rainRipples.push({ x, y, life, max: life, maxR: 12 + Math.random() * 14 });
+  };
+  if (atmosphere === 'rain') {
+    for (let i = 0; i < 6; i++) addRainRipple();
+  }
+  const gallerySnapshot = () => state.exportTo(saved);
+  let litGalleryIds = new Set(unlockedGallery(gallerySnapshot()).filter(f => f.unlocked).map(f => f.id));
+  const targetNightFactor = () => {
+    if (atmosphere === 'dusk') return 0.08;
+    if (atmosphere === 'rain') return 0.72;
+    if (atmosphere === 'night') return 1;
+    return state.nightFactor;
+  };
   const motes = Array.from({ length: 18 }, (_, i) => ({
     x: 84 + (i * 167) % (W - 168), y: 84 + (i * 91) % (H - 168),
     vy: -6 - (i % 4) * 2.5, phase: i * 1.15, r: 1.8 + (i % 3) * 0.9,
@@ -305,7 +401,7 @@ export function openTowerCamp(host) {
     toastTimer = setTimeout(() => { box.hidden = true; }, 3400);
   }
 
-  let modalTick = null, modalKey = null, done = false, raf = 0, last = 0, time = 0, visualNight = state.nightFactor;
+  let modalTick = null, modalKey = null, done = false, raf = 0, last = 0, time = 0, visualNight = targetNightFactor();
   let moodName = 'neutral', moodHold = 0;
   const held = new Set();
   const tone = (k, n) => host.tone && host.tone(k, n);
@@ -328,6 +424,33 @@ export function openTowerCamp(host) {
     if (caption) $('[data-mood-text]').textContent = caption;
   }
 
+  function setAtmosphere(mode, { silent = false } = {}) {
+    let next = mode;
+    if (next == null) {
+      const idx = ATMOSPHERES.findIndex(a => a.id === atmosphere);
+      next = ATMOSPHERES[(idx + 1) % ATMOSPHERES.length].id;
+    }
+    const def = ATMOSPHERES.find(a => a.id === next);
+    if (!def) return atmosphere;
+    atmosphere = def.id;
+    saved.atmosphere = atmosphere;
+    visualNight = targetNightFactor();
+    if (atmosphere === 'rain') {
+      rainRipples.length = 0;
+      for (let i = 0; i < 6; i++) addRainRipple();
+    } else {
+      rainRipples.length = 0;
+    }
+    persist();
+    updateHud();
+    if (!done) drawWorld();
+    if (!silent) {
+      tone('tick');
+      toast(`Atmosphere: ${def.label}`);
+    }
+    return atmosphere;
+  }
+
   function updateHud() {
     $('[data-bar="stamina"]').style.width = `${state.stamina}%`;
     $('[data-val="stamina"]').textContent = `${state.stamina}%`;
@@ -341,8 +464,31 @@ export function openTowerCamp(host) {
       $('[data-val="quests"]').textContent = `${state.questsDone}/${DAILY_QUESTS.length}`;
       qBtn.classList.toggle('is-done', state.daily.claimed);
     }
+    const gFrames = unlockedGallery(gallerySnapshot());
+    const gLit = gFrames.filter(f => f.unlocked);
+    const gBtn = $('[data-gallery]');
+    if (gBtn) {
+      $('[data-val="gallery"]').textContent = `${gLit.length}/${gFrames.length}`;
+      gBtn.classList.toggle('is-done', gLit.length === gFrames.length);
+    }
+    for (const f of gLit) {
+      if (!litGalleryIds.has(f.id)) {
+        litGalleryIds.add(f.id);
+        addFloater(player.x, player.y - 54, `✦ Framed: ${f.title}`, '#ffd166', 0.34);
+      }
+    }
+    const atmoDef = ATMOSPHERES.find(a => a.id === atmosphere) || ATMOSPHERES[0];
+    const aBtn = $('[data-atmo]');
+    root.dataset.atmo = atmoDef.id;
+    if (aBtn) {
+      aBtn.dataset.atmoMode = atmoDef.id;
+      aBtn.setAttribute('aria-label', `Courtyard atmosphere: ${atmoDef.label}. Activate to cycle.`);
+      $('[data-atmo-icon]').innerHTML = ATMO_ICON(atmoDef.id);
+      $('[data-val="atmo"]').textContent = atmoDef.label;
+      aBtn.classList.toggle('is-done', atmoDef.id !== 'auto');
+    }
     if (moodHold <= 0) {
-      const skyLabel = state.starCollector ? '★ Star Collector' : state.nightFactor >= 0.72 ? 'Citadel night' : state.nightFactor >= 0.35 ? 'Twilight glow' : 'Golden dusk';
+      const skyLabel = atmoDef.mood || (state.starCollector ? '★ Star Collector' : state.nightFactor >= 0.72 ? 'Citadel night' : state.nightFactor >= 0.35 ? 'Twilight glow' : 'Golden dusk');
       const baseMood = state.stamina < 20 ? 'oops' : state.canAscend ? 'proud' : 'neutral';
       if (baseMood !== moodName) { moodName = baseMood; $('[data-face]').innerHTML = SCHOLAR_FACE(baseMood); }
       $('[data-mood-text]').textContent = state.stamina < 20 ? 'Need tea!' : skyLabel;
@@ -394,12 +540,13 @@ export function openTowerCamp(host) {
     }
   }
 
-  function openModal(html, { tick = null, onKey = null } = {}) {
+  function openModal(html, { tick = null, onKey = null, className = '' } = {}) {
     held.clear();
     player.target = null;
     modalTick = tick;
     modalKey = onKey;
-    modalWrap.innerHTML = `<div class="tc-modal" role="dialog" aria-modal="true"><button type="button" class="tc-close" data-close-modal aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>${html}</div>`;
+    const cls = className ? `tc-modal ${className}` : 'tc-modal';
+    modalWrap.innerHTML = `<div class="${cls}" role="dialog" aria-modal="true"><button type="button" class="tc-close" data-close-modal aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>${html}</div>`;
     modalWrap.hidden = false;
     modalWrap.querySelector('[data-close-modal]').addEventListener('click', closeModal);
     const first = modalWrap.querySelector('[data-first]') || modalWrap.querySelector('[data-close-modal]');
@@ -439,6 +586,39 @@ export function openTowerCamp(host) {
       ${state.daily.claimed ? '<p class="tc-star-badge">★ Today’s Golden Seal claimed!</p>' : ''}
       <div class="tc-row"><button type="button" class="tc-go" data-first data-done>Back to courtyard</button></div>
     `);
+    box.querySelector('[data-done]').addEventListener('click', closeModal);
+  }
+
+  function renderGalleryArt(frame) {
+    const label = esc(frame.unlocked ? `${frame.title} — ${frame.band}` : `${frame.title} (locked)`);
+    if (GALLERY_SVG_ART[frame.art]) return GALLERY_SVG_ART[frame.art](frame.unlocked, label);
+    return `<img src="${esc(frame.art)}" alt="${label}" width="320" height="200" decoding="async">`;
+  }
+
+  function openGallery() {
+    const frames = unlockedGallery(gallerySnapshot());
+    const litCount = frames.filter(f => f.unlocked).length;
+    const box = openModal(`
+      <div class="tc-mhead"><h2>Citadel Gallery</h2><span class="tc-mstat">${litCount}/${frames.length} Illuminated</span></div>
+      <p class="tc-prompt">Framed Band 6 → Band 9 milestones earned across Tower Camp. Unlock each painting to light its brass gallery lamp.</p>
+      <div class="tc-gallery-grid" role="list">
+        ${frames.map(f => `
+          <figure class="tc-gframe ${f.unlocked ? 'is-lit' : 'is-locked'}" role="listitem" data-frame="${esc(f.id)}" style="--g-accent:${esc(f.accent)}">
+            <div class="tc-glamp" aria-hidden="true"></div>
+            <div class="tc-gart">
+              ${renderGalleryArt(f)}
+              ${f.unlocked ? '<span class="tc-gsheen" aria-hidden="true"></span>' : ''}
+            </div>
+            <figcaption class="tc-gplaque">
+              <strong>${esc(f.title)}</strong>
+              <span>${esc(f.band)} · ${f.unlocked ? '★ Framed' : 'Locked'}</span>
+              <small>${esc(f.unlocked ? f.subtitle : `Goal: ${f.subtitle}`)}</small>
+            </figcaption>
+          </figure>
+        `).join('')}
+      </div>
+      <div class="tc-row"><button type="button" class="tc-go" data-first data-done>Back to courtyard</button></div>
+    `, { className: 'tc-gallery-wall' });
     box.querySelector('[data-done]').addEventListener('click', closeModal);
   }
 
@@ -566,7 +746,7 @@ export function openTowerCamp(host) {
       addFloater(162, 134, `+${gainSparks} Spark${gainSparks === 1 ? '' : 's'}`, '#ffd166');
       addFloater(162, 114, `+${gainAscent}% Ascent`, '#4cc9ff', 0.18);
       noteQuest('zone');
-      persist({ bridges: 1 });
+      persist({ bridges: 1, bridgeStones: game.caught });
       tone('chapter');
       const extras = [
         game.bestStreak >= 2 ? `Best streak: <b>${game.bestStreak}×</b>` : '',
@@ -1055,15 +1235,18 @@ export function openTowerCamp(host) {
         <figure class="tc-reunion-art"><img src="art/reunion-citadel.jpg" alt="Hot-air balloon arriving at the Band 9 Citadel terrace" width="800" height="450" decoding="async"></figure>
         <h2>Welcome to the Band 9 Citadel!</h2>
         ${starBadge}
+        <p class="tc-star-badge">✦ Your Band 9 Citadel Reunion painting is now framed in the Citadel Gallery!</p>
         <div class="tc-cast">${PORTRAIT('beatrice')}${PORTRAIT('bram')}</div>
         <p class="tc-prompt"><b>Beatrice:</b> “Not a single comma splice between Base Camp and the clouds. Truly Band 9 composure.”</p>
         <p class="tc-prompt"><b>Bram:</b> “GRAND ARRIVAL!! ${flight.ringsCaught} golden thermals caught! You’ve unlocked +3 Cohesion Sparks and LIFETIME VIP STAIR ACCESS!!”</p>
         <div class="tc-row">
           <button type="button" class="tc-go" data-first data-run-now>Play Tower Run 3D</button>
+          <button type="button" class="tc-alt" data-open-gallery>Open Gallery</button>
           <button type="button" class="tc-alt" data-done>Stay in Camp</button>
         </div>`;
       box.querySelector('[data-close-modal]').addEventListener('click', closeModal);
       box.querySelector('[data-done]').addEventListener('click', closeModal);
+      box.querySelector('[data-open-gallery]').addEventListener('click', () => { closeModal(); openGallery(); });
       box.querySelector('[data-run-now]').addEventListener('click', () => { closeModal(); close('run'); });
     }
 
@@ -1322,7 +1505,16 @@ export function openTowerCamp(host) {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const nf = visualNight; // 0 = golden twilight dusk, 1 = starry midnight Citadel
-    const outerBg = campBgReady ? lerpHex('#1d274a', '#0c122d', nf) : lerpHex('#2b244e', '#0c122d', nf);
+    const isDusk = atmosphere === 'dusk';
+    const isRain = atmosphere === 'rain';
+    const isNight = atmosphere === 'night';
+    const outerBg = isDusk
+      ? '#321f42'
+      : isRain
+        ? '#0d152e'
+        : isNight
+          ? '#070b1f'
+          : (campBgReady ? lerpHex('#1d274a', '#0c122d', nf) : lerpHex('#2b244e', '#0c122d', nf));
     const innerBg = lerpHex('#382b5e', '#11183b', nf);
     const terraceOuter = lerpHex('#473b73', '#232f5e', nf);
     const terraceInner = lerpHex('#564982', '#2c3a6e', nf);
@@ -1331,7 +1523,25 @@ export function openTowerCamp(host) {
     ctx.fillStyle = outerBg; ctx.fillRect(0, 0, cw, ch);
     const motionOn = !reduced();
     const cloudT = motionOn ? time : 0;
-    const cloudRgb = `${mix(244, 152, nf)},${mix(204, 178, nf)},${mix(184, 230, nf)}`;
+    if (isNight) {
+      ctx.save();
+      for (let i = 0; i < 28; i++) {
+        const sx = ((i * 197 + 41) % 997) / 997 * cw;
+        const sy = ((i * 313 + 73) % 991) / 991 * ch;
+        const tw = motionOn ? 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 2.8 + i * 0.9)) : 0.7;
+        ctx.globalAlpha = tw * 0.82;
+        ctx.fillStyle = i % 3 === 0 ? '#ffd166' : '#fff6dc';
+        ctx.beginPath(); ctx.arc(sx, sy, 1.2 + (i % 3) * 0.65, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    const cloudRgb = isDusk
+      ? '255,192,162'
+      : isRain
+        ? '138,166,214'
+        : isNight
+          ? '128,160,224'
+          : `${mix(244, 152, nf)},${mix(204, 178, nf)},${mix(184, 230, nf)}`;
     // Soft high-altitude dusk cloud bands drifting across the outer sky void
     ctx.save();
     for (let i = 0; i < 4; i++) {
@@ -1372,6 +1582,28 @@ export function openTowerCamp(host) {
         ctx.fillStyle = `rgba(8,14,38,${(nf * 0.36).toFixed(3)})`;
         ctx.fillRect(0, 0, W, H);
       }
+      if (isDusk) {
+        const dg = ctx.createLinearGradient(0, 0, 0, H);
+        dg.addColorStop(0, 'rgba(244,114,152,.20)');
+        dg.addColorStop(0.55, 'rgba(255,176,92,.18)');
+        dg.addColorStop(1, 'rgba(255,209,102,.15)');
+        ctx.fillStyle = dg;
+        ctx.fillRect(0, 0, W, H);
+        const sg = ctx.createRadialGradient(180, 90, 20, 180, 90, 420);
+        sg.addColorStop(0, 'rgba(255,214,132,.22)');
+        sg.addColorStop(1, 'rgba(255,168,96,0)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(0, 0, W, H);
+      } else if (isRain) {
+        const rg = ctx.createLinearGradient(0, 0, 0, H);
+        rg.addColorStop(0, 'rgba(18,30,68,.34)');
+        rg.addColorStop(1, 'rgba(28,48,92,.24)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(0, 0, W, H);
+      } else if (isNight) {
+        ctx.fillStyle = 'rgba(6,10,32,.26)';
+        ctx.fillRect(0, 0, W, H);
+      }
       // Expanding golden aurora pulse around Sky Lift at 75%+ Ascent
       const diorama = Math.max(state.ascent, careerSummits > 0 ? 100 : 0);
       if (diorama >= 75) {
@@ -1382,19 +1614,29 @@ export function openTowerCamp(host) {
       }
       // Subtle twinkling night stars in the outer sky border
       for (const s of stars) {
-        if (s.x > 64 && s.x < W - 64 && s.y > 58 && s.y < H - 58) continue;
-        ctx.globalAlpha = (0.28 + nf * 0.42) + 0.3 * Math.sin(time * 2.5 + s.phase);
-        ctx.fillStyle = '#fff4d2'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+        if (!isNight && s.x > 64 && s.x < W - 64 && s.y > 58 && s.y < H - 58) continue;
+        if (isNight && s.x > 110 && s.x < W - 110 && s.y > 96 && s.y < H - 96) continue;
+        const tw = motionOn ? Math.sin(time * (isNight ? 3.2 : 2.5) + s.phase) : 0.4;
+        ctx.globalAlpha = clamp((isNight ? 0.52 : 0.28 + nf * 0.42) + 0.34 * tw, 0.15, 1);
+        ctx.fillStyle = '#fff4d2'; ctx.beginPath(); ctx.arc(s.x, s.y, isNight ? s.r * 1.15 : s.r, 0, Math.PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
       // Live pulsing amber torches, cyan rune forge & golden sky-lift radiance
-      const glowAmt = 0.32 + nf * 0.68;
+      const glowAmt = (0.32 + nf * 0.68) * (isRain ? 1.38 : isNight ? 1.28 : 1);
       for (const br of PAINTED_TORCHES) {
-        const rad = br.r + nf * 18 + Math.sin(time * 5.2 + br.x) * 3.5;
+        const rad = br.r + nf * 18 + (isRain ? 22 : isNight ? 16 : 0) + (motionOn ? Math.sin(time * 5.2 + br.x) * 3.5 : 0);
         const g = ctx.createRadialGradient(br.x, br.y, 4, br.x, br.y, rad);
-        g.addColorStop(0, `rgba(${br.color},${(0.4 * glowAmt).toFixed(2)})`);
+        g.addColorStop(0, `rgba(${br.color},${clamp(0.42 * glowAmt, 0.12, 0.82).toFixed(2)})`);
         g.addColorStop(1, `rgba(${br.color},0)`);
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(br.x, br.y, rad, 0, Math.PI * 2); ctx.fill();
+      }
+      if (isRain) {
+        const kRad = 114 + (motionOn ? Math.sin(time * 4.2) * 5 : 0);
+        const kg = ctx.createRadialGradient(156, 474, 8, 156, 474, kRad);
+        kg.addColorStop(0, 'rgba(255,198,104,.50)');
+        kg.addColorStop(0.55, 'rgba(255,154,72,.22)');
+        kg.addColorStop(1, 'rgba(255,140,60,0)');
+        ctx.fillStyle = kg; ctx.beginPath(); ctx.arc(156, 474, kRad, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
       ctx.strokeStyle = 'rgba(255,209,102,.32)'; ctx.lineWidth = 2;
@@ -1430,15 +1672,57 @@ export function openTowerCamp(host) {
         ctx.beginPath(); ctx.moveTo(-14, 8); ctx.lineTo(sway, -22); ctx.lineTo(14, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.restore();
       }
-      const glowAmt = 0.35 + nf * 0.65;
+      const glowAmt = (0.35 + nf * 0.65) * (isRain ? 1.35 : isNight ? 1.25 : 1);
       for (const br of BRAZIERS) {
-        const g = ctx.createRadialGradient(br.x, br.y - 6, 4, br.x, br.y - 6, 48 + nf * 26);
-        g.addColorStop(0, `rgba(255,209,102,${(0.45 * glowAmt).toFixed(2)})`);
+        const g = ctx.createRadialGradient(br.x, br.y - 6, 4, br.x, br.y - 6, 48 + nf * 26 + (isRain ? 18 : isNight ? 12 : 0));
+        g.addColorStop(0, `rgba(255,209,102,${clamp(0.45 * glowAmt, 0.14, 0.82).toFixed(2)})`);
         g.addColorStop(1, 'rgba(255,209,102,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(br.x, br.y - 6, 48 + nf * 26, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(br.x, br.y - 6, 48 + nf * 26 + (isRain ? 18 : isNight ? 12 : 0), 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#0e1534'; ctx.fillRect(br.x - 3, br.y - 10, 6, 14);
-        ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(br.x, br.y - 13, 5.5 + Math.sin(time * 7 + br.x) * 0.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(br.x, br.y - 13, 5.5 + (motionOn ? Math.sin(time * 7 + br.x) * 0.8 : 0), 0, Math.PI * 2); ctx.fill();
       }
+      if (isDusk) {
+        const dg = ctx.createLinearGradient(0, 0, 0, H);
+        dg.addColorStop(0, 'rgba(244,114,152,.18)');
+        dg.addColorStop(1, 'rgba(255,190,104,.16)');
+        ctx.fillStyle = dg; ctx.fillRect(0, 0, W, H);
+      } else if (isRain) {
+        ctx.fillStyle = 'rgba(18,32,72,.28)'; ctx.fillRect(0, 0, W, H);
+        const kg = ctx.createRadialGradient(156, 474, 8, 156, 474, 110);
+        kg.addColorStop(0, 'rgba(255,198,104,.48)'); kg.addColorStop(1, 'rgba(255,140,60,0)');
+        ctx.fillStyle = kg; ctx.beginPath(); ctx.arc(156, 474, 110, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Rainy Courtyard: translucent expanding puddle ripples across courtyard stone
+    if (isRain) {
+      ctx.save();
+      const ripplesToDraw = motionOn
+        ? rainRipples
+        : [
+          { x: 248, y: 278, life: 0.45, max: 1, maxR: 18 },
+          { x: 424, y: 468, life: 0.55, max: 1, maxR: 16 },
+          { x: 696, y: 312, life: 0.4, max: 1, maxR: 20 },
+          { x: 548, y: 176, life: 0.5, max: 1, maxR: 17 },
+          { x: 296, y: 506, life: 0.6, max: 1, maxR: 15 },
+          { x: 742, y: 422, life: 0.48, max: 1, maxR: 18 },
+        ];
+      for (const rp of ripplesToDraw) {
+        const p = 1 - clamp(rp.life / rp.max, 0, 1);
+        const ease = 1 - (1 - p) * (1 - p);
+        const rx = 3 + ease * rp.maxR;
+        const ry = rx * 0.46;
+        const a = (1 - p) * (motionOn ? 0.44 : 0.24);
+        ctx.strokeStyle = `rgba(196,228,255,${a.toFixed(3)})`;
+        ctx.lineWidth = 1.35 - p * 0.55;
+        ctx.beginPath(); ctx.ellipse(rp.x, rp.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+        if (p > 0.22) {
+          ctx.strokeStyle = `rgba(225,242,255,${(a * 0.48).toFixed(3)})`;
+          ctx.lineWidth = 0.9;
+          ctx.beginPath(); ctx.ellipse(rp.x, rp.y, rx * 0.56, ry * 0.56, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+      ctx.restore();
     }
 
     // Drifting translucent high-altitude dusk cloud wisps gliding beyond the stone parapet edges
@@ -1484,7 +1768,7 @@ export function openTowerCamp(host) {
       const ry = rx * 0.54;
       const sx = br.x;
       const sy = br.y + (campBgReady ? 14 : 11);
-      const baseA = (0.24 + nf * 0.22) * (1 + flicker);
+      const baseA = (0.24 + nf * 0.22) * (isRain ? 1.32 : 1) * (1 + flicker);
       ctx.save();
       ctx.translate(sx, sy);
       ctx.scale(1, ry / rx);
@@ -1908,22 +2192,66 @@ export function openTowerCamp(host) {
       ctx.globalAlpha = clamp(s.life / s.max, 0, 1);
       ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(s.x, s.y, 4, 0, Math.PI * 2); ctx.fill();
     }
-    // Ambient chapter-colored starlight wisps
-    const moteCol = CHAPTER_AURAS[careerSummits > 0 || state.summited ? 4 : Math.min(4, Math.floor(state.ascent / 20))].mote;
+    // Ambient chapter-colored starlight wisps (tinted by active atmosphere)
+    const moteCol = isDusk
+      ? '#ffd166'
+      : isRain
+        ? '#b9dcff'
+        : isNight
+          ? '#fff2b2'
+          : CHAPTER_AURAS[careerSummits > 0 || state.summited ? 4 : Math.min(4, Math.floor(state.ascent / 20))].mote;
     for (const m of motes) {
-      const mx = m.x + Math.sin(time * 1.3 + m.phase) * 14;
-      const my = ((m.y + time * m.vy) % (H - 120) + (H - 120)) % (H - 120) + 60;
-      ctx.globalAlpha = 0.28 + 0.45 * (0.5 + 0.5 * Math.sin(time * 3.1 + m.phase));
+      const mt = motionOn ? time : 0;
+      const mx = m.x + Math.sin(mt * 1.3 + m.phase) * 14;
+      const my = ((m.y + mt * m.vy) % (H - 120) + (H - 120)) % (H - 120) + 60;
+      ctx.globalAlpha = (isDusk ? 0.42 : isNight ? 0.44 : 0.28) + (isDusk ? 0.48 : 0.45) * (0.5 + 0.5 * Math.sin(mt * 3.1 + m.phase));
       ctx.fillStyle = moteCol;
-      ctx.beginPath(); ctx.arc(mx, my, m.r, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(mx, my, isDusk ? m.r * 1.15 : m.r, 0, Math.PI * 2); ctx.fill();
     }
-    // Rising golden sky lanterns in the outer clouds
+    // Starlight Night: crisp four-point starlight glints around courtyard rim
+    if (isNight) {
+      ctx.save();
+      for (let i = 0; i < 12; i++) {
+        const st = stars[i * 2];
+        const tw = motionOn ? 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 3.6 + st.phase * 1.3)) : 0.65;
+        const sr = 3.2 + tw * 2.8;
+        ctx.globalAlpha = tw * 0.85;
+        ctx.fillStyle = '#fff8dc';
+        ctx.beginPath();
+        ctx.moveTo(st.x, st.y - sr); ctx.lineTo(st.x + sr * 0.26, st.y - sr * 0.26);
+        ctx.lineTo(st.x + sr, st.y); ctx.lineTo(st.x + sr * 0.26, st.y + sr * 0.26);
+        ctx.lineTo(st.x, st.y + sr); ctx.lineTo(st.x - sr * 0.26, st.y + sr * 0.26);
+        ctx.lineTo(st.x - sr, st.y); ctx.lineTo(st.x - sr * 0.26, st.y - sr * 0.26);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+    // Rainy Courtyard: animated diagonal silver rain streaks over the courtyard
+    if (isRain) {
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(0, 0, W, H, 18); ctx.clip();
+      ctx.lineCap = 'round';
+      for (const rd of rainDrops) {
+        const a = motionOn ? rd.a : rd.a * 0.45;
+        ctx.strokeStyle = `rgba(206,230,255,${a.toFixed(3)})`;
+        ctx.lineWidth = rd.len > 22 ? 1.35 : 1.0;
+        ctx.beginPath();
+        ctx.moveTo(rd.x, rd.y);
+        ctx.lineTo(rd.x - rd.len * 0.27, rd.y + rd.len);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // Rising golden sky lanterns in the outer clouds (brighter in Starlight Night)
     for (const l of skyLanterns) {
-      const lx = l.x + Math.sin(time * 0.9 + l.phase) * 7;
-      const ly = ((l.y - time * l.sp) % H + H) % H;
-      ctx.globalAlpha = 0.72;
-      ctx.fillStyle = 'rgba(255,209,102,.32)'; ctx.beginPath(); ctx.arc(lx, ly, 10, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.roundRect(lx - 3.5, ly - 5, 7, 9, 2.5); ctx.fill();
+      const lt = motionOn ? time : 0;
+      const lx = l.x + Math.sin(lt * 0.9 + l.phase) * 7;
+      const ly = ((l.y - lt * l.sp) % H + H) % H;
+      ctx.globalAlpha = isNight ? 0.94 : 0.72;
+      ctx.fillStyle = isNight ? 'rgba(255,220,122,.46)' : 'rgba(255,209,102,.32)';
+      ctx.beginPath(); ctx.arc(lx, ly, isNight ? 15 : 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = isNight ? '#ffe38f' : '#ffd166';
+      ctx.beginPath(); ctx.roundRect(lx - 3.5, ly - 5, 7, 9, 2.5); ctx.fill();
     }
     ctx.globalAlpha = 1;
     // Rising world-space floating reward popups
@@ -1983,7 +2311,26 @@ export function openTowerCamp(host) {
   function step(dt) {
     time += dt;
     state.tick(dt);
-    visualNight += (state.nightFactor - visualNight) * Math.min(1, dt * 1.4);
+    visualNight += (targetNightFactor() - visualNight) * Math.min(1, dt * 2.2);
+    if (atmosphere === 'rain' && !reduced()) {
+      for (const rd of rainDrops) {
+        rd.x -= rd.sp * 0.27 * dt;
+        rd.y += rd.sp * dt;
+        if (rd.y > H + 24 || rd.x < -30) {
+          rd.y = -18 - Math.random() * 40;
+          rd.x = Math.random() * (W + 180);
+        }
+      }
+      rainRippleTimer -= dt;
+      if (rainRippleTimer <= 0) {
+        rainRippleTimer = 0.14 + Math.random() * 0.14;
+        addRainRipple();
+      }
+      for (let i = rainRipples.length - 1; i >= 0; i--) {
+        rainRipples[i].life -= dt;
+        if (rainRipples[i].life <= 0) rainRipples.splice(i, 1);
+      }
+    }
     if (moodHold > 0) {
       moodHold -= dt;
       if (moodHold <= 0) updateHud();
@@ -2156,6 +2503,8 @@ export function openTowerCamp(host) {
   });
   $('[data-do="talk"]').addEventListener('click', e => openMentorChat(e.currentTarget.dataset.mentor));
   $('[data-quests]').addEventListener('click', openQuestBoard);
+  $('[data-gallery]').addEventListener('click', openGallery);
+  $('[data-atmo]').addEventListener('click', () => setAtmosphere());
   $('[data-leave]').addEventListener('click', () => close('lobby'));
   $('[data-run]').addEventListener('click', () => close('run'));
 
@@ -2186,6 +2535,12 @@ export function openTowerCamp(host) {
     } else if (e.key === 'q' || e.key === 'Q') {
       e.preventDefault();
       openQuestBoard();
+    } else if (e.key === 'g' || e.key === 'G') {
+      e.preventDefault();
+      openGallery();
+    } else if (e.key === 'v' || e.key === 'V') {
+      e.preventDefault();
+      setAtmosphere();
     }
   }
   function onKeyUp(e) { held.delete(e.code); }
@@ -2216,7 +2571,7 @@ export function openTowerCamp(host) {
   last = performance.now();
   raf = requestAnimationFrame(loop);
 
-  active = { state, updateHud, openBridgeCatch, openScribeDesk, openKettle, openSkyAscent, openMentorChat, openQuestBoard, doGarden, close };
+  active = { state, updateHud, openBridgeCatch, openScribeDesk, openKettle, openSkyAscent, openMentorChat, openQuestBoard, openGallery, setAtmosphere, doGarden, close };
   window.__camp = active;
   return active;
 }

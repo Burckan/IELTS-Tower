@@ -11,16 +11,26 @@ const ICON = {
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   listen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
   heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.5 2.5 12 2.5 8.4A4.9 4.9 0 0 1 12 6.6a4.9 4.9 0 0 1 9.500 1.8c0 3.600-2.500 7.100-9.500 12.100z"/></svg>',
+  rain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 14.5a4 4 0 0 1-.4-7.9A5.5 5.5 0 0 1 16.9 6a3.5 3.5 0 0 1 1.1 6.8"/><path d="M9 17l-1 3M13 17l-1 3M17 16l-1 3"/></svg>',
+  cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>',
 };
 const REACH = 112;                       // how far ahead the gates stand when a question opens
 const SWIFT = 0.55;                      // through the gate in this share of the reading time = swift bonus
+const CAMERAS = ['chase', 'close', 'high'];
+const CAMERA_LABELS = { chase: 'Chase', close: 'Close', high: 'High' };
 
 let open = null;
 
 export function openTowerRun(host) {
   if (open) return open;
   const saved = (() => { try { return JSON.parse(host.load(SAVE)) || {}; } catch (_) { return {}; } })();
-  const prefs = { level: saved.level || 'default', pace: saved.pace || 'steady', music: saved.music !== false };
+  const prefs = {
+    level: saved.level || 'default',
+    pace: saved.pace || 'steady',
+    music: saved.music !== false,
+    weather: saved.weather === 'rain' ? 'rain' : 'clear',
+    camera: CAMERAS.includes(saved.camera) ? saved.camera : 'chase',
+  };
   const best = { score: Number(saved.score) || 0, passed: Number(saved.passed) || 0 };
   let recent = Array.isArray(saved.recent) ? saved.recent : [];
   let runs = Number(saved.runs) || 0;
@@ -42,6 +52,10 @@ export function openTowerRun(host) {
         <div class="tr-hearts" role="img"></div>
         <div class="tr-climb"><b></b><i><span></span></i></div>
         <div class="tr-score"><b>0</b><span></span></div>
+        <div class="tr-env">
+          <button type="button" data-do="weather" aria-pressed="false" aria-label="Weather: Clear" title="Weather (R)">${ICON.rain}<span>Clear</span></button>
+          <button type="button" data-do="camera" aria-label="Camera: Chase" title="Camera view (C)">${ICON.cam}<span>Chase</span></button>
+        </div>
         <button type="button" class="tr-icon" data-do="pause" aria-label="Pause">${ICON.pause}</button>
       </div>
       <div class="tr-say"><span class="tr-kind"></span><button type="button" class="tr-icon" data-do="listen" aria-label="Read the sentence aloud">${ICON.listen}</button><p class="tr-text" aria-live="polite"></p></div>
@@ -51,7 +65,7 @@ export function openTowerRun(host) {
     <div class="tr-lanes" data-hud hidden>${LANE_COLORS.map((c, i) => `<button type="button" class="tr-lane" data-lane="${i}" style="--lane:${c}"></button>`).join('')}<button type="button" class="tr-lane tr-slide-btn" data-slide style="--lane:#ffd166" hidden><span>Slide ↓</span></button></div>
     <div class="tr-panel" hidden></div>`;
   const $ = q => root.querySelector(q);
-  const [canvas, panel, sayBox, textEl, kindEl, tipEl, flashEl, lanesBox, slideBtn] = ['canvas', '.tr-panel', '.tr-say', '.tr-text', '.tr-kind', '.tr-tip', '[data-flash]', '.tr-lanes', '[data-slide]'].map($);
+  const [canvas, panel, sayBox, textEl, kindEl, tipEl, flashEl, lanesBox, slideBtn, weatherBtn, cameraBtn] = ['canvas', '.tr-panel', '.tr-say', '.tr-text', '.tr-kind', '.tr-tip', '[data-flash]', '.tr-lanes', '[data-slide]', '[data-do="weather"]', '[data-do="camera"]'].map($);
   const laneBtns = [...root.querySelectorAll('.tr-lane[data-lane]')];
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -84,6 +98,43 @@ export function openTowerRun(host) {
     feverActive = next;
     if (music.fever) music.fever(feverActive);
   };
+  function syncEnv() {
+    const rain = prefs.weather === 'rain';
+    if (weatherBtn) {
+      const span = weatherBtn.querySelector('span');
+      if (span) span.textContent = rain ? 'Rain' : 'Clear';
+      weatherBtn.setAttribute('aria-pressed', String(rain));
+      weatherBtn.setAttribute('aria-label', `Weather: ${rain ? 'Rain' : 'Clear'}`);
+    }
+    if (cameraBtn) {
+      const label = CAMERA_LABELS[prefs.camera] || 'Chase';
+      const span = cameraBtn.querySelector('span');
+      if (span) span.textContent = label;
+      cameraBtn.classList.toggle('is-active', prefs.camera !== 'chase');
+      cameraBtn.setAttribute('aria-label', `Camera: ${label}`);
+    }
+  }
+  function setWeather(mode) {
+    const next = mode === 'rain' ? 'rain' : 'clear';
+    prefs.weather = next;
+    world.setWeather(next);
+    syncEnv();
+    if (run && !paused && phase !== 'title' && phase !== 'over' && host.config.sound) music.rain?.(next === 'rain');
+    else music.rain?.(false);
+    save();
+    return next;
+  }
+  function setCameraView(mode) {
+    const next = CAMERAS.includes(mode) ? mode : 'chase';
+    prefs.camera = next;
+    world.setCameraView(next);
+    syncEnv();
+    save();
+    return next;
+  }
+  world.setWeather(prefs.weather);
+  world.setCameraView(prefs.camera);
+  syncEnv();
   function awardAcrobat(s, lat, h) {
     lastCleanJump = -99; lastCleanSlide = -99;
     run.recordAcrobat();
@@ -161,11 +212,13 @@ export function openTowerRun(host) {
   function go() { if (phase === 'approach' && chosen >= 0 && !sprint) { sprint = true; music.jump(); } }
   function jump() {
     if (paused || me.h > 0 || (phase !== 'stretch' && phase !== 'bridge')) return;
-    me.slide = 0; me.vy = 9.4; me.h = 0.01; music.jump();
+    me.slide = 0; me.vy = 10.8; me.h = 0.01;
+    if (world.jump) world.jump();
+    music.jump();
   }
   function slide() {
     if (paused || (phase !== 'stretch' && phase !== 'bridge')) return;
-    if (me.h > 0) me.vy = Math.min(me.vy, -16);
+    if (me.h > 0) me.vy = Math.min(me.vy, -18);
     me.slide = 0.68;
     world.burst(me.s, me.lat, 0.25, '#ffd76a', 8, 2.4, 0.42, 3);
     if (music.whoosh) music.whoosh();
@@ -300,6 +353,7 @@ export function openTowerRun(host) {
     feverActive = false; stretchTime = 0; lastCleanJump = -99; lastCleanSlide = -99;
     world.setMood(1, true); world.setCoins([]); world.setBooks([]); world.setArches([]); flashEl.innerHTML = '';
     if (prefs.music && host.config.sound) music.start();
+    music.rain?.(host.config.sound && prefs.weather === 'rain');
     if (music.fever) music.fever(false);
     tone('chapter');
     ask();
@@ -328,6 +382,7 @@ export function openTowerRun(host) {
   function finish() {
     phase = 'over'; show(false); hush();
     feverActive = false; if (music.fever) music.fever(false);
+    music.rain?.(false);
     music.stop(); flashEl.innerHTML = '';
     const newBest = run.score > best.score;
     best.score = Math.max(best.score, run.score); best.passed = Math.max(best.passed, run.passed);
@@ -356,14 +411,15 @@ export function openTowerRun(host) {
     if (!run || phase === 'over' || phase === 'card' || paused === on) return;
     paused = on;
     if (on) {
-      hush(); if (music.fever) music.fever(false); music.stop();
+      hush(); if (music.fever) music.fever(false); music.rain?.(false); music.stop();
       const sw = (k, t, v) => `<button type="button" class="tr-alt" data-toggle="${k}" aria-pressed="${v}">${t}: ${v ? 'on' : 'off'}</button>`;
-      openPanel('full', `<h2>Paused</h2><p class="tr-rule">Keyboard: arrow keys or 1–3 to choose a gate, Space/↑ to run or jump, ↓ or S to slide under arches, Esc to pause.</p>
+      openPanel('full', `<h2>Paused</h2><p class="tr-rule">Keyboard: arrow keys or 1–3 to choose a gate, Space/↑ to run or jump, ↓ or S to slide under arches, R for rain, C for camera, Esc to pause.</p>
         <div class="tr-row">${sw('music', 'Music', prefs.music)}${sw('sound', 'Sound', host.config.sound)}${sw('voice', 'Voice', host.config.voice)}</div>
         <div class="tr-row"><button type="button" class="tr-alt" data-do="end">End this run</button><button type="button" class="tr-go" data-do="continue">Keep running</button></div>`, '.tr-go');
     } else {
       closePanel(); last = 0;
       if (prefs.music && host.config.sound) music.start();
+      music.rain?.(host.config.sound && prefs.weather === 'rain');
       feverActive = !!(run && run.fever);
       if (music.fever) music.fever(feverActive);
     }
@@ -371,6 +427,8 @@ export function openTowerRun(host) {
 
   const actions = {
     pause: () => pause(true), continue: () => pause(false), start, again: start, 'resume-run': onwards, finish, leave: close,
+    weather: () => { setWeather(prefs.weather === 'rain' ? 'clear' : 'rain'); tone('tick'); },
+    camera: () => { setCameraView(CAMERAS[(CAMERAS.indexOf(prefs.camera) + 1) % CAMERAS.length]); tone('tick'); },
     camp: () => { close(); if (host.openCamp) host.openCamp(); },
     listen: () => host.speak(host.spoken(gate.q, phase !== 'approach'), true),
     hear: () => host.speak(host.spoken(gate.q, true), true),
@@ -431,7 +489,10 @@ export function openTowerRun(host) {
     if (inPanel) return;
     if (tabbed && (k === 'Enter' || k === ' ') && document.activeElement !== document.body && root.contains(document.activeElement)) return;
     tabbed = false;
-    const n = { 1: 0, 2: 1, 3: 2, a: 0, b: 1, c: 2 }[k.toLowerCase()];
+    const lower = k.toLowerCase();
+    if (lower === 'r') { e.preventDefault(); if (!e.repeat) actions.weather(); return; }
+    if (lower === 'c') { e.preventDefault(); if (!e.repeat) actions.camera(); return; }
+    const n = { 1: 0, 2: 1, 3: 2 }[lower];
     if (n !== undefined) { e.preventDefault(); if (!e.repeat) pick(n); return; }
     if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); if (!e.repeat) stepLane(k === 'ArrowLeft' ? -1 : 1); }
     else if (k === 'ArrowDown' || k === 's' || k === 'S') { e.preventDefault(); if (!e.repeat) slide(); }
@@ -479,9 +540,13 @@ export function openTowerRun(host) {
     me.s += me.v * dt;
 
     const goal = LANES[me.lane], before = me.lat;
-    me.lat += (goal - me.lat) * Math.min(1, dt * 9);
+    me.lat += (goal - me.lat) * Math.min(1, dt * (me.h > 0 ? 12 : 9.5));
     me.pull = Math.max(-1, Math.min(1, (me.lat - before) / Math.max(dt, 0.001) / 14));
-    if (me.h > 0) { me.vy -= 25 * dt; me.h += me.vy * dt; if (me.h <= 0) { me.h = 0; world.land(); music.step(); } }
+    if (me.h > 0) {
+      me.vy -= (me.vy < 0 ? 35.5 : 32) * dt;
+      me.h += me.vy * dt;
+      if (me.h <= 0) { me.h = 0; me.vy = 0; world.land(); if (music.land) music.land(); else music.step(); }
+    }
     if (me.slide > 0) me.slide = Math.max(0, me.slide - dt);
     footstep += me.v * dt;
     if (footstep > 3.1 && me.h === 0 && me.slide <= 0) { footstep = 0; music.step(); }
@@ -532,7 +597,7 @@ export function openTowerRun(host) {
     inset.top += (topInset * it - inset.top) * Math.min(1, dt * 5);
     inset.bottom += ((it ? bottomInset : titleInset) - inset.bottom) * Math.min(1, dt * 5);
     world.setInset(inset.top, inset.bottom);
-    world.update(dt, { s: me.s, lat: me.lat, h: me.h, slide: me.slide > 0 ? Math.min(1, me.slide / 0.14) : 0, speed: me.v, pull: me.pull || 0, mode: me.mode, title: phase === 'title', sprint: sprint && phase === 'approach', fever: !!(run && run.fever) });
+    world.update(dt, { s: me.s, lat: me.lat, h: me.h, vy: me.vy, slide: me.slide > 0 ? Math.min(1, me.slide / 0.14) : 0, speed: me.v, pull: me.pull || 0, mode: me.mode, title: phase === 'title', sprint: sprint && phase === 'approach', fever: !!(run && run.fever) });
   }
   function frame(t) {
     raf = requestAnimationFrame(frame);
@@ -559,7 +624,7 @@ export function openTowerRun(host) {
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('resize', resize);
     document.removeEventListener('visibilitychange', onHide);
-    save(); hush(); feverActive = false; if (music.fever) music.fever(false); music.stop(); world.dispose();
+    save(); hush(); feverActive = false; if (music.fever) music.fever(false); music.rain?.(false); music.stop(); world.dispose();
     root.remove();
     document.body.classList.remove('run-open');
     if (app) app.inert = false;
@@ -574,7 +639,7 @@ export function openTowerRun(host) {
   if (document.fonts && document.fonts.load) document.fonts.load('700 100px Fraunces').then(() => { if (phase === 'title' && root.isConnected) world.setGates(world.gateSpot(18), ['However', 'Therefore', 'Although']); }).catch(() => {});
   raf = requestAnimationFrame(frame);
 
-  open = { hold: false, close, get run() { return run; }, get gate() { return gate; }, get phase() { return phase; }, me, pick, go, jump, slide, world, step(dt) { if (phase !== 'title' && phase !== 'over') advance(dt); render(dt); } };
+  open = { hold: false, close, get run() { return run; }, get gate() { return gate; }, get phase() { return phase; }, get weather() { return prefs.weather; }, get cameraView() { return prefs.camera; }, me, pick, go, jump, slide, setWeather, setCameraView, world, step(dt) { if (phase !== 'title' && phase !== 'over') advance(dt); render(dt); } };
   window.__run = open;
   return open;
 }

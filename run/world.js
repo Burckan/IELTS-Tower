@@ -194,7 +194,7 @@ function slabGeometry() {
 }
 
 // ---------- the climber ----------
-function buildClimber() {
+function buildClimber({ reducedMotion = false } = {}) {
   const mat = c => new T.MeshLambertMaterial({ color: c });
   const M = { coat: mat('#ff6f4e'), coatDark: mat('#d9502f'), trousers: mat('#3d4c8f'), boot: mat('#8a5a3c'), sole: mat('#2a1d18'), skin: mat('#f2c09a'), hat: mat('#2f4bb0'), gold: mat('#ffc83d'), pack: mat('#a9713f'), packDark: mat('#84532d'), roll: mat('#e9dcc0'), glove: mat('#2f4bb0') };
   const lamp = new T.MeshBasicMaterial({ color: '#ffd98a' });
@@ -255,8 +255,8 @@ function buildClimber() {
   scarf.frustumCulled = false;
   chest.add(scarf);
 
-  let phase = 0, roll2 = 0, squash = 0, duck = 0;
-  function pose(dt, { speed, pull = 0, air = 0, slide = 0, fever = 0, mode = 'run', time = 0 }) {
+  let phase = 0, roll2 = 0, squash = 0, duck = 0, sy = 1, sv = 0, wasAir = false;
+  function pose(dt, { speed, pull = 0, air = 0, vy = 0, slide = 0, fever = 0, mode = 'run', time = 0 }) {
     const k = Math.min(1, speed / 11), run = mode === 'run' ? k : 0;
     duck += ((mode === 'run' && air <= 0 ? slide : 0) - duck) * Math.min(1, dt * 16);
     phase += dt * (mode === 'run' ? (3.2 + speed * 0.72) * (1 - duck * 0.75) : 0);
@@ -284,7 +284,23 @@ function buildClimber() {
     if (mode === 'cheer') { armL.sh.rotation.set(0, 0, -2.7 + Math.sin(time * 9) * 0.2); armR.sh.rotation.set(0, 0, 2.7 - Math.sin(time * 9) * 0.2); }
     roll2 += (pull - roll2) * Math.min(1, dt * 12);
     squash = Math.max(0, squash - dt * 5);
-    body.position.y = Math.abs(co) * 0.11 * amp - squash * 0.14 - duck * 0.56 + breathe * 0.4;
+    if (!reducedMotion) {
+      if (air > 0 && !wasAir) { sy = Math.max(sy, 1.08); sv = Math.max(sv, 0.7); }
+      wasAir = air > 0;
+      const ty = air > 0 ? 1 + Math.max(-0.03, Math.min(0.08, vy * 0.0075)) : 1;
+      const steps = dt > 0.02 ? 2 : 1, hdt = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        sv += ((ty - sy) * 260 - sv * 16.5) * hdt;
+        sy += sv * hdt;
+      }
+      sy = Math.max(0.68, Math.min(1.18, sy));
+      const sxz = 1 + (1 - sy) * 0.75;
+      root.scale.set(sxz, sy, sxz);
+    } else {
+      wasAir = air > 0;
+      root.scale.set(1, 1, 1);
+    }
+    body.position.y = Math.abs(co) * 0.11 * amp - squash * 0.07 - duck * 0.56 + breathe * 0.4;
     body.rotation.set((-0.2 * run) * (1 - duck) + duck * 0.78 + (mode === 'teeter' ? 0.16 + Math.sin(time * 7) * 0.12 : 0), -roll2 * 0.35, -roll2 * 0.3);
     chest.rotation.y = sw * 0.16 * amp;
     head.rotation.x = (0.14 * run - 0.05) * (1 - duck) - 0.58 * duck; head.rotation.y = -sw * 0.1 * amp + (calm > 0.6 && mode === 'run' ? Math.sin(time * 0.8) * 0.5 : 0);
@@ -301,7 +317,11 @@ function buildClimber() {
     scarfMat.emissive.copy(scarfBase).lerp(scarfHot, fever);
     scarfMat.emissiveIntensity = 1 + fever * 0.75;
   }
-  return { root, pose, land: () => { squash = 1; } };
+  return {
+    root, pose,
+    jump() { if (!reducedMotion) { sy = 1.08; sv = 0.75; wasAir = true; } },
+    land() { squash = 1; wasAir = false; if (!reducedMotion) { sy = 0.76; sv = -0.35; } },
+  };
 }
 
 // ---------- gates ----------
@@ -536,7 +556,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   });
 
   const gates = buildGates(renderer); scene.add(gates.group);
-  const climber = buildClimber(); scene.add(climber.root);
+  const climber = buildClimber({ reducedMotion }); scene.add(climber.root);
   const glow = new T.Mesh(new T.PlaneGeometry(9, 9), new T.ShaderMaterial({ // the climber's own pool of light on the stairs
     transparent: true, depthWrite: false, blending: T.AdditiveBlending,
     uniforms: { uFever: { value: 0 } },
@@ -544,6 +564,46 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     fragmentShader: 'varying vec2 vUv; uniform float uFever; void main(){ float d = length(vUv - 0.5) * 2.0; vec3 col = mix(vec3(1.0,0.72,0.38), vec3(1.0,0.88,0.48), uFever); gl_FragColor = vec4(col * pow(max(0.0, 1.0 - d), mix(2.0, 1.65, uFever)) * mix(0.32, 0.58, uFever), 1.0); }',
   }));
   const glowHold = new T.Group(); glow.rotation.x = -Math.PI / 2 + Math.atan(SLOPE); glowHold.add(glow); scene.add(glowHold);
+
+  // Glowing ground landing guide ring: shrinks and brightens cleanly as the climber descends toward touchdown.
+  const landingGuide = new T.Group();
+  const landingTilt = new T.Group();
+  landingTilt.rotation.x = Math.atan(SLOPE);
+  const landingRingGeo = new T.TorusGeometry(0.62, 0.045, 8, 28);
+  const landingRingMat = new T.MeshBasicMaterial({ color: '#5ce1ff', transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false });
+  const landingRing = new T.Mesh(landingRingGeo, landingRingMat);
+  landingRing.rotation.x = Math.PI / 2;
+  const landingDiscGeo = new T.CylinderGeometry(0.56, 0.56, 0.02, 20);
+  const landingDiscMat = new T.MeshBasicMaterial({ color: '#ffd87a', transparent: true, opacity: 0.28, blending: T.AdditiveBlending, depthWrite: false });
+  const landingDisc = new T.Mesh(landingDiscGeo, landingDiscMat);
+  landingTilt.add(landingRing, landingDisc);
+  landingGuide.add(landingTilt);
+  landingGuide.visible = false;
+  scene.add(landingGuide);
+  const guideCyan = new T.Color('#5ce1ff'), guideGold = new T.Color('#ffe07a');
+
+  // Preallocated 3D rain streaks around the climber + cool storm fog / distant lightning colors.
+  const RAIN_COUNT = 92;
+  const rainGeo = new T.BoxGeometry(0.022, 0.75, 0.022);
+  const rainMat = new T.MeshBasicMaterial({ color: '#c0e0ff', transparent: true, opacity: 0.44, blending: T.AdditiveBlending, depthWrite: false });
+  const rainMesh = new T.InstancedMesh(rainGeo, rainMat, RAIN_COUNT);
+  rainMesh.frustumCulled = false; rainMesh.visible = false; rainMesh.count = RAIN_COUNT;
+  scene.add(rainMesh);
+  const rainData = Array.from({ length: RAIN_COUNT }, (_, i) => ({
+    ds: -6 + rand(i * 13 + 1) * 40,
+    lat: -8.5 + rand(i * 17 + 3) * 17,
+    h: rand(i * 19 + 5) * 16,
+    speed: 19 + rand(i * 23 + 7) * 10,
+    len: 0.75 + rand(i * 29 + 11) * 0.55,
+  }));
+  const rainScale = new T.Vector3();
+  const stormTop = new T.Color('#091126'), stormMid = new T.Color('#1c2d4d'), stormLow = new T.Color('#425a7a');
+  const stormFog = new T.Color('#1a2946'), stormSky = new T.Color('#7898c8'), lightningCol = new T.Color('#d8eeff');
+  const CAM_VIEWS = {
+    chase: { back: [7.6, 8.6], high: [4.2, 4.9], ahead: 8.0, lookY: [0.9, 0.4], lat: [0.55, 0.72], fov: 0 },
+    close: { back: [4.9, 5.7], high: [2.6, 3.1], ahead: 10.5, lookY: [1.7, 1.4], lat: [0.78, 0.86], fov: 6 },
+    high:  { back: [10.4, 11.4], high: [7.4, 8.4], ahead: 12.5, lookY: [0.1, -0.2], lat: [0.36, 0.5], fov: -4 },
+  };
 
   // Coins and things to jump over.
   const coinGeo = new T.CylinderGeometry(0.42, 0.42, 0.12, 14); coinGeo.rotateX(Math.PI / 2);
@@ -637,7 +697,9 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
 
   const gaps = new Map();                 // segment number -> { build: null | time, fall: null | time }
   let time = 0, camS = 0, camLat = 0, shake = 0, fov = 60, feverGlow = 0, moteDrift = 0, lastSeg = null, dirty = true, inset = { top: 0, bottom: 0 }, W = 1, H = 1, ratio = 1, orbit = 0, gateAt = 0;
-  const m4 = new T.Matrix4(), q4 = new T.Quaternion(), v3 = new T.Vector3(), one = new T.Vector3(1, 1, 1), up = new T.Vector3(0, 1, 0), e3 = new T.Euler();
+  let weatherMode = 'clear', rainMix = 0, lightning = 0, lightningTimer = 4.5, justLanded = false;
+  let cameraView = 'chase', camReady = false, camBack = 7.6, camHigh = 4.2, camAhead = 8, camLookY = 0.9, camLatMix = 0.55, camFovOff = 0;
+  const m4 = new T.Matrix4(), q4 = new T.Quaternion(), v3 = new T.Vector3(), one = new T.Vector3(1, 1, 1), up = new T.Vector3(0, 1, 0), e3 = new T.Euler(), cloudScale = new T.Vector3();
   const segMatrix = k => m4.compose(v3.set(0, k * SEG * SLOPE, 0), q4.setFromAxisAngle(up, (k * SEG) / R), one);
 
   function layRoad(s) {
@@ -764,7 +826,12 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     get coins() { return coins; }, get books() { return books; }, get arches() { return arches; },
     kick(b) { b.hit = true; b.v = [(rand(b.s) - 0.5) * 5, 6, 0]; b.t = 0; },
     knockArch(a) { a.hit = true; a.t = 0; },
-    land: () => climber.land(),
+    jump: () => climber.jump(),
+    land() { climber.land(); justLanded = true; },
+    setWeather(mode) { weatherMode = mode === 'rain' ? 'rain' : 'clear'; },
+    get weather() { return weatherMode; },
+    setCameraView(mode) { cameraView = mode === 'close' || mode === 'high' ? mode : 'chase'; },
+    get cameraView() { return cameraView; },
     burst(s, lat, h, color, n, power = 5, size = 0.7, gravity = 7) {
       const c = new T.Color(color), p = new T.Vector3(...at(s, lat, s * SLOPE + h)), v = new T.Vector3();
       for (let i = 0; i < n; i++) {
@@ -784,26 +851,102 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       if (renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; sun.castShadow = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); return true; }
       return false;
     },
-    // view: { s, lat, h, speed, pull, mode, title, sprint }
+    // view: { s, lat, h, vy, speed, pull, mode, title, sprint, fever }
     update(dt, view) {
       time += dt;
       for (const k in want) { if (want[k].isColor) cur[k].lerp(want[k], Math.min(1, dt * 0.9)); else cur[k] += (want[k] - cur[k]) * Math.min(1, dt * 0.9); }
+      rainMix += ((weatherMode === 'rain' ? 1 : 0) - rainMix) * Math.min(1, dt * (reducedMotion ? 8 : 2.4));
+      if (weatherMode === 'rain' && !reducedMotion) {
+        lightningTimer -= dt;
+        if (lightningTimer <= 0) {
+          lightning = 0.25 + rand(Math.floor(time * 13) + 19) * 0.14;
+          lightningTimer = 7.5 + rand(Math.floor(time * 7) + 41) * 7.5;
+        }
+      }
+      lightning = Math.max(0, lightning - dt * 1.15);
+      const gleam = lightning * rainMix;
+
       const su = sky.material.uniforms;
       su.uTop.value.copy(cur.top); su.uMid.value.copy(cur.mid); su.uLow.value.copy(cur.low); su.uSun.value.copy(cur.sun);
       su.uStars.value = cur.stars; su.uAurora.value = cur.aurora; su.uTime.value = time;
       scene.fog.color.copy(cur.fog); hemi.color.copy(cur.sky); hemi.intensity = 2.1; hemi.groundColor.copy(cur.ground); sun.color.copy(cur.sun); sun.intensity = cur.power;
+      if (rainMix > 0.001) {
+        su.uTop.value.lerp(stormTop, rainMix * 0.58);
+        su.uMid.value.lerp(stormMid, rainMix * 0.55);
+        su.uLow.value.lerp(stormLow, rainMix * 0.48);
+        su.uStars.value *= 1 - rainMix * 0.72;
+        scene.fog.color.lerp(stormFog, rainMix * 0.58);
+        hemi.color.lerp(stormSky, rainMix * 0.42);
+        sun.intensity = cur.power * (1 - rainMix * 0.26);
+        if (gleam > 0.001) {
+          su.uMid.value.lerp(lightningCol, gleam * 0.52);
+          su.uLow.value.lerp(lightningCol, gleam * 0.45);
+          scene.fog.color.lerp(lightningCol, gleam * 0.35);
+          hemi.intensity += gleam * 0.9;
+        }
+      }
+      scene.fog.near = 34 - rainMix * 8;
+      scene.fog.far = 128 - rainMix * 26;
       clothMat.color.copy(cur.cloth);
-      hills.material.color.copy(cur.mid).lerp(cur.low, 0.45);
-      clouds.material.color.copy(cur.sky).lerp(cur.low, 0.3); clouds.material.emissive.copy(cur.mid).multiplyScalar(0.35);
+      hills.material.color.copy(su.uMid.value).lerp(su.uLow.value, 0.45);
+      clouds.material.color.copy(hemi.color).lerp(su.uLow.value, 0.3); clouds.material.emissive.copy(su.uMid.value).multiplyScalar(0.35);
 
       const { s, lat } = view;
       layRoad(s); moveSlabs();
       feverGlow += ((view.fever ? 1 : 0) - feverGlow) * Math.min(1, dt * 4);
       const feverPulse = feverGlow * (reducedMotion ? 1 : 0.92 + Math.sin(time * 6) * 0.08);
       place(climber.root, s, lat, RISE * 0.6 + view.h);
-      climber.pose(dt, { speed: view.speed, pull: view.pull, air: view.h, slide: view.slide || 0, fever: feverPulse, mode: view.mode, time });
+      climber.pose(dt, { speed: view.speed, pull: view.pull, air: view.h, vy: view.vy || 0, slide: view.slide || 0, fever: feverPulse, mode: view.mode, time });
+      if (justLanded) {
+        justLanded = false;
+        if (!reducedMotion) this.burst(s, lat, 0.18, view.fever ? '#ffe07a' : '#d6e4ff', 6, 2.2, 0.42, 4);
+      }
       place(glowHold, s + 0.6, lat, RISE + 0.12); glow.visible = view.mode !== 'teeter';
       glow.material.uniforms.uFever.value = feverPulse; glow.scale.setScalar(1 + feverPulse * 0.22);
+
+      // Glowing ground landing guide ring whenever airborne
+      if (view.h > 0.06 && !view.title && view.mode !== 'teeter') {
+        landingGuide.visible = true;
+        place(landingGuide, s, lat, RISE + 0.06);
+        const hNorm = Math.min(1, view.h / 1.75), near = 1 - hNorm;
+        const ringScale = 0.72 + hNorm * 0.64;
+        landingTilt.scale.set(ringScale, 1, ringScale);
+        landingRingMat.opacity = 0.38 + near * 0.57;
+        landingDiscMat.opacity = 0.11 + near * 0.27;
+        landingRingMat.color.copy(guideCyan).lerp(guideGold, Math.min(1, near * 0.65 + feverGlow * 0.5));
+        landingDiscMat.color.copy(guideCyan).lerp(guideGold, Math.min(1, 0.35 + near * 0.55 + feverGlow * 0.5));
+      } else {
+        landingGuide.visible = false;
+      }
+
+      // Sleek 3D diagonal raindrop streaks around the climber
+      if (rainMix > 0.01) {
+        rainMesh.visible = true;
+        rainMat.opacity = 0.46 * rainMix * (reducedMotion ? 0.6 : 1);
+        const rainStep = reducedMotion ? dt * 0.08 : dt;
+        const driftS = 3.2 + view.speed * 0.22;
+        for (let i = 0; i < RAIN_COUNT; i++) {
+          const d = rainData[i];
+          if (rainStep > 0) {
+            d.h -= d.speed * rainStep;
+            d.ds -= driftS * rainStep;
+            d.lat -= 1.8 * rainStep;
+            if (d.h < 0) d.h += 16;
+            if (d.ds < -6) d.ds += 40;
+            if (d.lat < -8.5) d.lat += 17;
+          }
+          const rs = s + d.ds, ang = rs / R, rad = R + d.lat;
+          v3.set(rad * Math.cos(ang), rs * SLOPE + d.h, -rad * Math.sin(ang));
+          e3.set(-0.14, ang, -0.16);
+          q4.setFromEuler(e3);
+          rainScale.set(1, d.len * (0.5 + 0.5 * rainMix), 1);
+          m4.compose(v3, q4, rainScale);
+          rainMesh.setMatrixAt(i, m4);
+        }
+        rainMesh.instanceMatrix.needsUpdate = true;
+      } else {
+        rainMesh.visible = false;
+      }
       if (view.speed > 6 && view.h === 0 && Math.random() < dt * (view.slide > 0.1 || view.fever ? 28 : 14)) this.burst(s - 0.3, lat, 0.25, view.slide > 0.1 || view.fever ? '#ffd76a' : '#8f7f6a', 1, 0.9, 0.5, 1);
       if ((view.sprint || view.fever || view.speed > 17) && !reducedMotion && Math.random() < dt * (view.fever ? 26 : 18)) this.burst(s + 9, lat + (Math.random() - 0.5) * 5.2, 0.7 + Math.random() * 2.6, view.fever ? '#ffea80' : '#ffd76a', 1, 2.0, 0.48, 0);
       if (Math.random() < dt * 3) this.burst(s + 8 + Math.random() * 26, (Math.random() - 0.5) * 12, 1 + Math.random() * 5, '#ffb45a', 1, 0.5, 0.35, -0.4);
@@ -866,26 +1009,42 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       const y = s * SLOPE;
       cloudData.forEach((c, i) => {
         const a = c.a + time * 0.004;
-        m4.compose(v3.set(Math.cos(a) * c.r, y - c.d + Math.sin(time * 0.3 + c.t) * 0.6, -Math.sin(a) * c.r), q4.setFromAxisAngle(up, c.t), new T.Vector3(c.w, c.w * 0.62, c.w * 0.85));
+        m4.compose(v3.set(Math.cos(a) * c.r, y - c.d + Math.sin(time * 0.3 + c.t) * 0.6, -Math.sin(a) * c.r), q4.setFromAxisAngle(up, c.t), cloudScale.set(c.w, c.w * 0.62, c.w * 0.85));
         clouds.setMatrixAt(i, m4);
       });
       clouds.instanceMatrix.needsUpdate = true;
 
-      // camera: behind and above the climber; on the title screen it drifts round in front of the gates
-      const tall = camera.aspect < 0.8, k = Math.min(1, dt * 7);
+      // camera: behind and above the climber (chase / close / high views); on the title screen it drifts round in front of the gates
+      const tall = camera.aspect < 0.8, ti = tall ? 1 : 0, k = Math.min(1, dt * 7);
       camS = view.title ? s : camS + (s - camS) * Math.min(1, dt * 14);
       if (Math.abs(s - camS) > 6) camS = s;
       camLat += (lat - camLat) * k;
       orbit += dt;
-      const back = view.title ? (tall ? 8.2 : 7.4) : tall ? 8.6 : 7.6, high = (view.title ? 2.5 : tall ? 4.9 : 4.2) - (view.slide || 0) * 0.45;
+      const preset = CAM_VIEWS[cameraView] || CAM_VIEWS.chase;
+      const wantBack = view.title ? (tall ? 8.2 : 7.4) : preset.back[ti];
+      const wantHigh = view.title ? 2.5 : preset.high[ti];
+      const wantAhead = view.title ? 8 : preset.ahead;
+      const wantLookY = view.title ? 3.0 : preset.lookY[ti];
+      const wantLatMix = view.title ? (tall ? 0.72 : 0.55) : preset.lat[ti];
+      const wantFovOff = view.title ? 0 : preset.fov;
+      const cl = !camReady || reducedMotion ? 1 : Math.min(1, dt * 5.5);
+      camReady = true;
+      camBack += (wantBack - camBack) * cl;
+      camHigh += (wantHigh - camHigh) * cl;
+      camAhead += (wantAhead - camAhead) * cl;
+      camLookY += (wantLookY - camLookY) * cl;
+      camLatMix += (wantLatMix - camLatMix) * cl;
+      camFovOff += (wantFovOff - camFovOff) * cl;
+
+      const back = camBack, high = camHigh - (view.slide || 0) * 0.45;
       const side = view.title && !reducedMotion ? Math.sin(orbit * 0.22) * 1.6 + 1.3 : 0;
-      const eye = at(camS - back, camLat * (tall ? 0.72 : 0.55) + side, (camS - back) * SLOPE + high + view.h * 0.25);
-      const look = at(camS + 8, camLat * 0.45 + (view.title ? -0.6 : 0), (camS + 8) * SLOPE + (view.title ? 3.0 : tall ? 0.4 : 0.9));
+      const eye = at(camS - back, camLat * camLatMix + side, (camS - back) * SLOPE + high + view.h * 0.25);
+      const look = at(camS + camAhead, camLat * 0.45 + (view.title ? -0.6 : 0), (camS + camAhead) * SLOPE + camLookY);
       shake = Math.max(0, shake - dt * 1.6);
       const j = shake * shake * 0.5;
       camera.position.set(eye[0] + (Math.random() - 0.5) * j, eye[1] + (Math.random() - 0.5) * j, eye[2] + (Math.random() - 0.5) * j);
       camera.lookAt(look[0], look[1], look[2]);
-      const wantFov = (tall ? 72 : 56) + (reducedMotion ? 0 : view.sprint ? 16 : (view.fever ? 5 : 0) + Math.max(0, view.speed - 11) * 0.85);
+      const wantFov = (tall ? 72 : 56) + camFovOff + (reducedMotion ? 0 : view.sprint ? 16 : (view.fever ? 5 : 0) + Math.max(0, view.speed - 11) * 0.85);
       fov += (wantFov - fov) * Math.min(1, dt * 5);
       camera.fov = fov;
       // Shift the picture so the climber stays in the free space between the sentence and the buttons.
@@ -903,6 +1062,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     dispose() {
       scene.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) { if (m.map) m.map.dispose(); m.dispose(); } });
       bookGeo.dispose(); archChevronGeo.dispose(); moteGeo.dispose(); moteMat.dispose(); pageMat.dispose(); archPostMat.dispose(); archBeamMat.dispose(); archTrimMat.dispose();
+      landingRingGeo.dispose(); landingRingMat.dispose(); landingDiscGeo.dispose(); landingDiscMat.dispose(); rainGeo.dispose(); rainMat.dispose();
       covers.forEach(m => m.dispose());
       renderer.dispose(); renderer.forceContextLoss();
     },

@@ -78,6 +78,94 @@ export const DAILY_QUESTS = [
   { id: 'zone', label: 'Finish Bridge Forge, Scribe’s Desk or a Duel', goal: 1 },
 ];
 
+export const GALLERY_FRAMES = [
+  {
+    id: 'foundation',
+    title: 'Foundation Arch',
+    band: 'Band 6.0',
+    subtitle: 'Forge 1 Bridge (10+ Stones) or hold 2+ Sparks',
+    art: 'art/camp-bg.jpg',
+    accent: '#4cc9ff',
+    check: s => s.bridgeStones >= 10 || s.bridges >= 1 || s.sparks >= 2,
+  },
+  {
+    id: 'scribe',
+    title: 'Scribe’s Folio',
+    band: 'Band 7.0',
+    subtitle: 'Complete 1 Scribe’s Desk Essay Surgery',
+    art: 'svg:folio',
+    accent: '#5ee6a8',
+    check: s => s.drafts >= 1,
+  },
+  {
+    id: 'constellation',
+    title: 'Star Constellation',
+    band: 'Band 7.5',
+    subtitle: 'Collect 6+ Courtyard Stars',
+    art: 'svg:constellation',
+    accent: '#ffd166',
+    check: s => s.starCount >= 6,
+  },
+  {
+    id: 'duel',
+    title: 'Duel Champion',
+    band: 'Band 8.0',
+    subtitle: 'Win 1+ IELTS Duel Arena match',
+    art: 'art/npc-bram.jpg',
+    accent: '#ff8596',
+    check: s => s.duelWins >= 1,
+  },
+  {
+    id: 'mentor',
+    title: 'Master Mentor’s Seal',
+    band: 'Band 8.5',
+    subtitle: 'Earn 1 Daily Quest Seal or 3+ Mentor Chats',
+    art: 'art/npc-beatrice.jpg',
+    accent: '#c084fc',
+    check: s => s.dailyStreak >= 1 || s.dailyClaimed || s.chats >= 3,
+  },
+  {
+    id: 'citadel',
+    title: 'Band 9 Citadel Reunion',
+    band: 'Band 9.0',
+    subtitle: 'Reach 100% Ascent & Summit the Citadel',
+    art: 'art/reunion-citadel.jpg',
+    accent: '#ffd166',
+    check: s => s.summited || s.ascent >= MAX_ASCENT,
+  },
+];
+
+export function unlockedGallery(saveOrState) {
+  const src = saveOrState || {};
+  const starCount = src.stars instanceof Set
+    ? src.stars.size
+    : Array.isArray(src.stars)
+      ? src.stars.length
+      : Math.max(0, Number(src.starCount) || 0);
+  const snap = {
+    sparks: Math.max(0, Number(src.sparks) || 0),
+    bridges: Math.max(0, Number(src.bridges) || 0),
+    bridgeStones: Math.max(0, Number(src.bridgeStones) || 0),
+    drafts: Math.max(0, Number(src.drafts) || 0),
+    starCount,
+    duelWins: Math.max(0, Number(src.duelWins) || 0),
+    chats: Math.max(0, Number(src.chats) || 0),
+    dailyStreak: Math.max(0, Number(src.dailyStreak) || 0),
+    dailyClaimed: !!(src.daily && src.daily.claimed),
+    ascent: Math.max(0, Number(src.ascent) || 0),
+    summited: !!src.summited,
+  };
+  return GALLERY_FRAMES.map(({ id, title, band, subtitle, art, accent, check }) => ({
+    id,
+    title,
+    band,
+    subtitle,
+    unlocked: Boolean(check(snap)),
+    art,
+    accent,
+  }));
+}
+
 const localToday = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
