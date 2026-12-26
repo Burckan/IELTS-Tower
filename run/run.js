@@ -72,8 +72,27 @@ export function openTowerRun(host) {
   const me = { s: 3, lat: 0, lane: 1, v: 0, h: 0, vy: 0, slide: 0, mode: 'run' };
   let phase = 'title', run = null, gate = null, gateS = 0, seconds = 0, clock = 0, chosen = -1, sprint = false, stretchEnd = 0, bonus = false;
   let paused = false, failClock = 0, coinRow = 0, footstep = 0, badgesBefore = 0, topInset = 0, bottomInset = 0, chapterShown = 1;
+  let feverActive = false, stretchTime = 0, lastCleanJump = -99, lastCleanSlide = -99;
 
-  const flash = (text, small = '') => { flashEl.innerHTML = `<div class="tr-flash">${esc(text)}${small ? `<small>${esc(small)}</small>` : ''}</div>`; };
+  const flash = (text, small = '', cls = '') => {
+    if (!cls && /^is-[a-z0-9-]+$/i.test(small)) { cls = small; small = ''; }
+    flashEl.innerHTML = `<div class="tr-flash${cls ? ` ${esc(cls)}` : ''}">${esc(text)}${small ? `<small>${esc(small)}</small>` : ''}</div>`;
+  };
+  const syncFever = on => {
+    const next = !!on;
+    if (next === feverActive) return;
+    feverActive = next;
+    if (music.fever) music.fever(feverActive);
+  };
+  function awardAcrobat(s, lat, h) {
+    lastCleanJump = -99; lastCleanSlide = -99;
+    run.recordAcrobat();
+    $('.tr-score b').textContent = run.score.toLocaleString('en-GB');
+    world.burst(s, lat, h, '#ffd76a', 22, 6.2, 0.62);
+    world.burst(s, lat, h + 0.25, '#4cc9ff', 22, 5.8, 0.58);
+    if (music.whoosh) music.whoosh();
+    flash('ACROBAT COMBO! +25', 'is-acro');
+  }
   const show = on => root.querySelectorAll('[data-hud]').forEach(e => { e.hidden = !on; });
   const tone = (t, n) => host.tone(t, n);
   function say(text) { if (!text) return; music.duck(true); clearTimeout(say.t); host.speak(text); say.t = setTimeout(() => music.duck(false), Math.min(14000, 1100 + text.length * 72)); }
@@ -107,6 +126,7 @@ export function openTowerRun(host) {
     gate = run.nextGate();
     recent.push(gate.q.id); save();
     phase = 'approach'; chosen = -1; sprint = false; clock = 0; bonus = false;
+    lastCleanJump = -99; lastCleanSlide = -99;
     seconds = readingSeconds(gate.q, prefs.pace);
     gateS = world.gateSpot(me.s + REACH);
     world.setGates(gateS, gate.options);
@@ -148,6 +168,7 @@ export function openTowerRun(host) {
     if (me.h > 0) me.vy = Math.min(me.vy, -16);
     me.slide = 0.68;
     world.burst(me.s, me.lat, 0.25, '#ffd76a', 8, 2.4, 0.42, 3);
+    if (music.whoosh) music.whoosh();
     tone('tick');
   }
   // "Notwithstanding" has to fit a third of a phone: all three labels shrink together until no word breaks.
@@ -165,7 +186,7 @@ export function openTowerRun(host) {
 
   function cross() {
     const swift = clock < seconds * SWIFT;
-    const lane = chosen, res = run.answer(lane, { swift }), q = gate.q, right = q.o[0];
+    const lane = chosen, q = gate.q, right = q.o[0], res = run.answer(lane, { swift, topic: host.topic(q) });
     if (!res) return;
     host.record(q, res.ok, run.streak, gate.retryOf ? (gate.retryOf.id === q.id ? 'same' : 'sibling') : '', res.chosen);
     tip('');
@@ -182,6 +203,7 @@ export function openTowerRun(host) {
       kindEl.textContent = host.topic(q);
       layCoins(gapEnd);
       music.energy(bonus ? 1 : Math.min(0.9, 0.5 + run.streak * 0.08));
+      syncFever(run.fever);
       tone(res.newChapter || res.summit ? 'chapter' : swift ? 'fast' : 'correct', run.streak);
       if (res.summit) {
         flash('You reached the Citadel', 'The stairs go on. How far can you climb?'); host.summit(run.missed.length === 0);
@@ -197,7 +219,7 @@ export function openTowerRun(host) {
       say(host.label(right) ? `${host.label(right)}.` : '');
     } else {
       phase = 'fail'; failClock = 0;
-      world.crumble(gateS); music.sweep(false); music.energy(0.05); world.shake(1);
+      world.crumble(gateS); music.sweep(false); music.energy(0.05); syncFever(false); world.shake(1);
       world.burst(gateS, LANES[lane], 2.2, '#ff4d5e', 34, 6, 0.8);
       drawSentence(res.chosen, 'no');
       tone('wrong', res.hadStreak);
@@ -254,6 +276,8 @@ export function openTowerRun(host) {
 
   function title() {
     phase = 'title'; run = null; show(false); closePanel();
+    feverActive = false; if (music.fever) music.fever(false);
+    stretchTime = 0; lastCleanJump = -99; lastCleanSlide = -99;
     Object.assign(me, { s: 3, lat: 0, lane: 1, v: 0, h: 0, vy: 0, slide: 0, mode: 'run' });
     world.closeGaps(1e9); world.setCoins([]); world.setBooks([]); world.setArches([]);
     world.setMood(1, true); chapterShown = 1;
@@ -273,8 +297,10 @@ export function openTowerRun(host) {
     run = new Run({ items: host.items(), level: prefs.level, due: host.due(), recent, sameFunction: host.sameFunction });
     world.closeGaps(1e9);
     Object.assign(me, { s: 3, lat: 0, lane: 1, v: 6, h: 0, vy: 0, slide: 0, mode: 'run' });
+    feverActive = false; stretchTime = 0; lastCleanJump = -99; lastCleanSlide = -99;
     world.setMood(1, true); world.setCoins([]); world.setBooks([]); world.setArches([]); flashEl.innerHTML = '';
     if (prefs.music && host.config.sound) music.start();
+    if (music.fever) music.fever(false);
     tone('chapter');
     ask();
   }
@@ -300,16 +326,29 @@ export function openTowerRun(host) {
     tone('correct', 1);
   }
   function finish() {
-    phase = 'over'; show(false); hush(); music.stop(); flashEl.innerHTML = '';
+    phase = 'over'; show(false); hush();
+    feverActive = false; if (music.fever) music.fever(false);
+    music.stop(); flashEl.innerHTML = '';
     const newBest = run.score > best.score;
     best.score = Math.max(best.score, run.score); best.passed = Math.max(best.passed, run.passed);
     save();
     const badges = host.badges().slice(badgesBefore), c = host.chapters[run.chapter - 1];
+    const seen = new Map();
+    for (const item of run.log) {
+      const k = String(item.linker || '').toLowerCase().trim();
+      if (!k) continue;
+      const prev = seen.get(k);
+      if (!prev) seen.set(k, { linker: item.linker, ok: !!item.ok, topic: item.topic || '' });
+      else if (!item.ok) prev.ok = false;
+    }
+    const chips = [...seen.values()].sort((a, b) => Number(a.ok) - Number(b.ok)).slice(0, 8);
+    const reviewHtml = chips.length ? `<div class="tr-review"><p class="tr-rule">Linker breakdown${run.acrobats ? ` · ${run.acrobats} acrobat combo${run.acrobats === 1 ? '' : 's'}` : ''}</p><div class="tr-review-list">${chips.map(ch => `<span class="tr-chip ${ch.ok ? 'is-ok' : 'is-miss'}"${ch.topic ? ` title="${esc(ch.topic)}"` : ''}>${ch.ok ? '✓' : '✕'} ${esc(ch.linker)}</span>`).join('')}</div></div>` : '';
     if (newBest && run.passed > 0) tone('victory');
     openPanel('full', `<h2>${run.passed >= SUMMIT_GATES ? 'You climbed past the Citadel' : run.passed === 0 ? 'The first gate is the hardest' : `You climbed to the ${esc(c.name)}`}</h2>
       <dl class="tr-nums"><div><dt>Gates</dt><dd>${run.passed}</dd></div><div><dt>Best streak</dt><dd>${run.bestStreak}</dd></div><div><dt>Coins</dt><dd>${run.coins}</dd></div><div><dt>Score</dt><dd>${run.score.toLocaleString('en-GB')}</dd></div></dl>
       ${newBest && run.passed > 0 ? '<p class="tr-note">Your best score so far.</p>' : best.score ? `<p class="tr-rule">Your best: ${best.score.toLocaleString('en-GB')}</p>` : ''}
       ${badges.length ? `<p class="tr-note">New badge${badges.length > 1 ? 's' : ''}: ${badges.map(esc).join(', ')}</p>` : ''}
+      ${reviewHtml}
       <div class="tr-row"><button type="button" class="tr-alt" data-do="leave">Lobby</button>${host.openCamp ? '<button type="button" class="tr-alt" data-do="camp">Tower Camp</button>' : ''}<button type="button" class="tr-go" data-do="again">Run again</button></div>
       ${run.missed.length ? `<p>These linkers are on your review list for tomorrow:</p><ul class="tr-miss">${run.missed.map((m, i) => `<li><b>${esc(m.right)}</b><button type="button" class="tr-star" data-star="${i}" aria-pressed="${host.starred(m.q)}">${host.starred(m.q) ? 'Saved' : 'Save'}</button><p class="is-settled">${host.sentence(m.q, m.right)}</p><p class="tr-rule">You chose <s>${esc(m.chosen)}</s>. ${prose(m.q.g)}</p></li>`).join('')}</ul>` : ''}`, '.tr-go');
   }
@@ -317,7 +356,7 @@ export function openTowerRun(host) {
     if (!run || phase === 'over' || phase === 'card' || paused === on) return;
     paused = on;
     if (on) {
-      hush(); music.stop();
+      hush(); if (music.fever) music.fever(false); music.stop();
       const sw = (k, t, v) => `<button type="button" class="tr-alt" data-toggle="${k}" aria-pressed="${v}">${t}: ${v ? 'on' : 'off'}</button>`;
       openPanel('full', `<h2>Paused</h2><p class="tr-rule">Keyboard: arrow keys or 1–3 to choose a gate, Space/↑ to run or jump, ↓ or S to slide under arches, Esc to pause.</p>
         <div class="tr-row">${sw('music', 'Music', prefs.music)}${sw('sound', 'Sound', host.config.sound)}${sw('voice', 'Voice', host.config.voice)}</div>
@@ -325,6 +364,8 @@ export function openTowerRun(host) {
     } else {
       closePanel(); last = 0;
       if (prefs.music && host.config.sound) music.start();
+      feverActive = !!(run && run.fever);
+      if (music.fever) music.fever(feverActive);
     }
   }
 
@@ -446,6 +487,7 @@ export function openTowerRun(host) {
     if (footstep > 3.1 && me.h === 0 && me.slide <= 0) { footstep = 0; music.step(); }
 
     if (phase === 'bridge' || phase === 'stretch') {
+      stretchTime += dt;
       for (const c of world.coins) if (!c.taken && Math.abs(c.s - me.s) < 0.9 && Math.abs(c.lat - me.lat) < 1.3 && Math.abs((c.h || 0) - me.h) < 1.5) {
         c.taken = true; run.coin(); music.coin(coinRow++ % 6);
         world.burst(c.s, c.lat, 1.4 + (c.h || 0), '#ffd76a', 9, 3, 0.45);
@@ -456,9 +498,13 @@ export function openTowerRun(host) {
           if (!b.cleared) { world.kick(b); world.shake(0.6); me.v *= 0.35; coinRow = 0; tone('tick'); } // books cost time and coins, never a heart
         } else if (!b.cleared) {
           b.cleared = true; run.score += 15; music.coin(5);
-          $('.tr-score b').textContent = run.score.toLocaleString('en-GB');
-          world.burst(b.s, LANES[b.lane], 1.1 + me.h * 0.4, '#ffd76a', 18, 5, 0.55);
-          flash('CLEAN JUMP! +15');
+          lastCleanJump = stretchTime;
+          if (stretchTime - lastCleanSlide <= 4.5) awardAcrobat(b.s, LANES[b.lane], 1.1 + me.h * 0.4);
+          else {
+            $('.tr-score b').textContent = run.score.toLocaleString('en-GB');
+            world.burst(b.s, LANES[b.lane], 1.1 + me.h * 0.4, '#ffd76a', 18, 5, 0.55);
+            flash('CLEAN JUMP! +15');
+          }
         }
       }
       for (const a of world.arches) if (!a.hit && Math.abs(a.s - me.s) < 0.9 && Math.abs(LANES[a.lane] - me.lat) < 1.45) {
@@ -466,10 +512,14 @@ export function openTowerRun(host) {
           if (!a.cleared) { world.knockArch(a); world.shake(0.6); me.v *= 0.42; coinRow = 0; tone('tick'); } // overhead arches reward sliding, never cost a heart
         } else if (!a.cleared) {
           a.cleared = true; run.score += 15; music.coin(5);
-          $('.tr-score b').textContent = run.score.toLocaleString('en-GB');
-          world.burst(a.s, LANES[a.lane], 0.9, '#4cc9ff', 12, 4.5, 0.5);
-          world.burst(a.s, LANES[a.lane], 0.9, '#ffd76a', 12, 4.5, 0.5);
-          flash('CLEAN SLIDE! +15');
+          lastCleanSlide = stretchTime;
+          if (stretchTime - lastCleanJump <= 4.5) awardAcrobat(a.s, LANES[a.lane], 0.9);
+          else {
+            $('.tr-score b').textContent = run.score.toLocaleString('en-GB');
+            world.burst(a.s, LANES[a.lane], 0.9, '#4cc9ff', 12, 4.5, 0.5);
+            world.burst(a.s, LANES[a.lane], 0.9, '#ffd76a', 12, 4.5, 0.5);
+            flash('CLEAN SLIDE! +15');
+          }
         }
       }
     }
@@ -509,12 +559,13 @@ export function openTowerRun(host) {
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('resize', resize);
     document.removeEventListener('visibilitychange', onHide);
-    save(); hush(); music.stop(); world.dispose();
+    save(); hush(); feverActive = false; if (music.fever) music.fever(false); music.stop(); world.dispose();
     root.remove();
     document.body.classList.remove('run-open');
     if (app) app.inert = false;
     if (backTo && backTo.focus) backTo.focus({ preventScroll: true });
     open = null;
+    delete window.__run;
     host.closed(best);
   }
 
@@ -524,5 +575,6 @@ export function openTowerRun(host) {
   raf = requestAnimationFrame(frame);
 
   open = { hold: false, close, get run() { return run; }, get gate() { return gate; }, get phase() { return phase; }, me, pick, go, jump, slide, world, step(dt) { if (phase !== 'title' && phase !== 'over') advance(dt); render(dt); } };
+  window.__run = open;
   return open;
 }

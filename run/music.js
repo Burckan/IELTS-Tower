@@ -89,16 +89,27 @@ function makeKit(ctx) {
 }
 
 export function createMusic(getContext) {
-  let ctx = null, out = null, kit = null, kitFor = null, dry = null, wet = null, timer = null;
-  let step = 0, next = 0, level = 0, target = 0.25, quiet = 1, singing = false;
+  let ctx = null, out = null, comp = null, kit = null, kitFor = null, dry = null, wet = null, timer = null;
+  let step = 0, next = 0, level = 0, target = 0.25, quiet = 1, singing = false, feverOn = false;
 
-  function play(buffer, t, volume, side = 0, echo = 0.3) {
+  function play(buffer, t, volume, side = 0, echo = 0.3, rate = 1) {
     const s = ctx.createBufferSource(), g = ctx.createGain(); let end = g;
-    s.buffer = buffer; g.gain.value = volume; s.connect(g);
+    s.buffer = buffer; if (rate !== 1) s.playbackRate.value = rate;
+    g.gain.value = volume; s.connect(g);
     if (side && ctx.createStereoPanner) { end = ctx.createStereoPanner(); end.pan.value = side; g.connect(end); }
     end.connect(dry);
     if (echo) { const e = ctx.createGain(); e.gain.value = echo; end.connect(e); e.connect(wet); }
     s.start(Math.max(ctx.currentTime, t));
+  }
+  function shimmer(freq, t, length, volume) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(volume, t + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.0006, t + length);
+    o.connect(g); g.connect(dry);
+    const e = ctx.createGain(); e.gain.value = 0.65; g.connect(e); e.connect(wet);
+    o.start(t); o.stop(t + length + 0.04);
   }
   // Soft strings behind everything: two slightly different saws a note, with the edge taken off.
   function air(chord, t, length, volume) {
@@ -143,6 +154,14 @@ export function createMusic(getContext) {
         play(kit.tune[degree(bar.tune[h])], human(), (long ? 0.2 : 0.16) + level * 0.06, 0.2, 0.5);
         if (level > 0.8) play(kit.tune[degree(bar.tune[h] - 2)], human(), 0.1, 0.42, 0.5); // a second dulcimer a third below
       } else if (h === 0 && bar.tune[0] !== null) play(kit.tune[degree(bar.tune[0])], human(), 0.075, 0.2, 0.9); // the tune from far away: one note a bar
+      if (feverOn && (h === 0 || h === 4)) {
+        if (singing && bar.tune[h] !== null) {
+          play(kit.tune[degree(bar.tune[h])], human(), (h === 0 ? 0.072 : 0.052) * touch(), h === 0 ? -0.34 : 0.34, 0.65, 2);
+        } else if (h === 0) {
+          play(kit.lute[chord[4]], human(), 0.058 * touch(), 0.32, 0.6, 2);
+        }
+        if (h === 0) shimmer(hz(chord[4] + 12), t + 0.01, 0.52, 0.024);
+      }
       if (level > 0.4 && DUM[h]) play(kit.dum, t, DUM[h] * 0.3 * level, 0, 0.12);
       if (level > 0.4 && TEK[h]) play(kit.tek, t, TEK[h] * 0.17 * level * touch(), 0.12, 0.25);
       if (level > 0.62 && (h === 2 || h === 6)) play(kit.clap, t, 0.13 * level, -0.1, 0.4);
@@ -162,7 +181,19 @@ export function createMusic(getContext) {
       ctx = getContext();
       if (!ctx) return;
       if (kitFor !== ctx) { kit = makeKit(ctx); kitFor = ctx; }
-      out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination);
+      comp = null;
+      if (typeof ctx.createDynamicsCompressor === 'function') {
+        try {
+          comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -14;
+          comp.knee.value = 18;
+          comp.ratio.value = 3.5;
+          comp.attack.value = 0.006;
+          comp.release.value = 0.18;
+          comp.connect(ctx.destination);
+        } catch (_) { comp = null; }
+      }
+      out = ctx.createGain(); out.gain.value = 0; out.connect(comp || ctx.destination);
       out.gain.linearRampToValueAtTime(0.75 * quiet, ctx.currentTime + 1.2);
       const band = ctx.createGain(); band.gain.value = 0.72; band.connect(out); // the effects below go straight to out
       dry = ctx.createGain(); dry.connect(band);
@@ -172,9 +203,29 @@ export function createMusic(getContext) {
     },
     stop() {
       clearInterval(timer); timer = null;
-      if (out) { const o = out; out = null; o.gain.cancelScheduledValues(ctx.currentTime); o.gain.setTargetAtTime(0, ctx.currentTime, 0.12); setTimeout(() => o.disconnect(), 900); }
+      feverOn = false;
+      if (out) {
+        const o = out, c = comp;
+        out = null; comp = null;
+        o.gain.cancelScheduledValues(ctx.currentTime);
+        o.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+        setTimeout(() => {
+          try { o.disconnect(); } catch (_) {}
+          if (c) try { c.disconnect(); } catch (_) {}
+        }, 900);
+      }
     },
     energy(v) { target = v; },
+    fever(on) {
+      const nextOn = !!on;
+      if (nextOn === feverOn) return;
+      feverOn = nextOn;
+      if (feverOn && ctx && out && dry && wet) {
+        const now = ctx.currentTime;
+        shimmer(hz(86), now, 0.36, 0.03);
+        shimmer(hz(93), now + 0.06, 0.42, 0.025);
+      }
+    },
     duck(on) { quiet = on ? 0.3 : 1; if (out) { out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(0.75 * quiet, ctx.currentTime, 0.15); } },
     sweep(up) { // stones flying in, or falling
       if (!ctx || !out) return;
@@ -182,6 +233,23 @@ export function createMusic(getContext) {
     },
     coin(n) { if (ctx && out) ping(hz(81 + [0, 2, 5, 7, 9, 12][Math.min(5, n)]), ctx.currentTime, 0.2, 0.09); }, // up the scale of the tune
     jump() { if (ctx && out) hit(ctx.currentTime, 0.16, 0.12, 900, 0.7); },
+    whoosh() { // crisp airy bandpass noise sweep + subtle harmonic ping for Slide & Acrobat Combo
+      if (!ctx || !out || !kit) return;
+      const t = ctx.currentTime;
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = kit.noise;
+      f.type = 'bandpass'; f.Q.value = 1.8;
+      f.frequency.setValueAtTime(520, t);
+      f.frequency.exponentialRampToValueAtTime(2400, t + 0.1);
+      f.frequency.exponentialRampToValueAtTime(1150, t + 0.21);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.14, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0006, t + 0.21);
+      s.connect(f); f.connect(g); g.connect(out);
+      s.start(t, Math.random() * 0.4, 0.23);
+      ping(hz(86), t + 0.02, 0.18, 0.048);
+      ping(hz(93), t + 0.055, 0.15, 0.026);
+    },
     step() { if (ctx && out) hit(ctx.currentTime, 0.035, 0.05, 420, 1.6); },
   };
 }

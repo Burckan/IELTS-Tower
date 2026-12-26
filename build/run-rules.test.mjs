@@ -125,3 +125,30 @@ test('five in a row triggers Band 9 Fever with double coin points', () => {
   assert.equal(run.score, before + 10);
 });
 
+test('run.log tracks answered linkers for both right answers and misses', () => {
+  const run = newRun();
+  assert.deepEqual(run.log, []);
+  const g1 = run.nextGate();
+  run.answer(g1.right, { topic: 'Addition' });
+  const g2 = run.nextGate();
+  run.answer((g2.right + 1) % 3);
+  assert.equal(run.answer(g2.right), null);
+  assert.equal(run.log.length, 2);
+  assert.deepEqual(run.log[0], { linker: g1.q.o[0], ok: true, topic: 'Addition' });
+  assert.equal(run.log[1].linker, g2.q.o[0]);
+  assert.equal(run.log[1].ok, false);
+  assert.equal(typeof run.log[1].topic, 'string');
+});
+
+test('recordAcrobat adds 25 points and increments the acrobats counter', () => {
+  const run = newRun();
+  assert.equal(run.acrobats, 0);
+  assert.equal(run.score, 0);
+  run.recordAcrobat();
+  assert.equal(run.acrobats, 1);
+  assert.equal(run.score, 25);
+  run.recordAcrobat();
+  assert.equal(run.acrobats, 2);
+  assert.equal(run.score, 50);
+});
+

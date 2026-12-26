@@ -366,14 +366,38 @@ function buildGates(renderer) {
   const stone = new T.Mesh(frame.build(), stoneMaterial());
   stone.castShadow = true;
   group.add(stone);
+  const archGeo = (() => {
+    const pos = [], norm = [], idx = [];
+    const addBox = (x, y, z, w, h, d) => {
+      const b = new T.BoxGeometry(w, h, d);
+      b.translate(x, y, z);
+      const base = pos.length / 3, pa = b.attributes.position, na = b.attributes.normal, ia = b.index;
+      for (let i = 0; i < pa.count; i++) { pos.push(pa.getX(i), pa.getY(i), pa.getZ(i)); norm.push(na.getX(i), na.getY(i), na.getZ(i)); }
+      for (let i = 0; i < ia.count; i++) idx.push(base + ia.getX(i));
+      b.dispose();
+    };
+    // Inner glowing jambs, portal header, keystone, and threshold framing each lane opening cleanly.
+    addBox(-1.34, 0.175, 0.02, 0.14, 3.55, 0.68);
+    addBox(1.34, 0.175, 0.02, 0.14, 3.55, 0.68);
+    addBox(0, 2.47, 0.04, 2.84, 0.3, 0.86);
+    addBox(0, 2.52, 0.14, 0.54, 0.22, 0.72);
+    addBox(0, -2.28, 0.02, 2.46, 0.1, 0.54);
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new T.Float32BufferAttribute(norm, 3));
+    g.setIndex(idx);
+    return g;
+  })();
   LANES.forEach((x, i) => {
     const veil = new T.Mesh(new T.PlaneGeometry(2.76, 4.4), veilMaterial(LANE_COLORS[i]));
     veil.position.set(x, 2.35, 0); group.add(veil);
+    const arch = new T.Mesh(archGeo, new T.MeshLambertMaterial({ color: '#d8e2fa', emissive: LANE_COLORS[i], emissiveIntensity: 0.12 }));
+    arch.position.set(x, 2.35, 0); group.add(arch);
     const sign = signTexture();
     sign.tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const board = new T.Mesh(new T.PlaneGeometry(3.2, 1.25), new T.MeshBasicMaterial({ map: sign.tex, transparent: true, fog: false }));
     board.position.set(x, 5.68, 0.42); group.add(board);
-    lanes.push({ veil, board, sign, x });
+    lanes.push({ veil, arch, archColor: new T.Color(LANE_COLORS[i]), board, sign, pick: 0, wantPick: 0, warmMix: 1, x });
   });
   group.visible = false;
   return { group, lanes };
@@ -486,10 +510,30 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   const slabs = inst(slabGeometry(), STEPS * 3, stoneMaterial()); slabs.castShadow = true;
   for (let i = 0; i < STEPS * 3; i++) slabs.setColorAt(i, new T.Color(1, 1, 1));
 
-  // Soft halos round the lamps.
+  // Soft halos round the lamps, sparks, and floating golden-cyan arcane runes beside the high-altitude stairs.
   const halos = new Sparks(VISIBLE * 2 + 8), HALO = new T.Color('#ff9d3f').multiplyScalar(0.55);
   scene.add(halos.points);
   const sparks = new Sparks(520); scene.add(sparks.points);
+  const MOTES = 48, MOTE_SPAN = 88;
+  const moteGeo = new T.IcosahedronGeometry(0.16, 0);
+  const moteMat = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.82, blending: T.AdditiveBlending, depthWrite: false });
+  const motes = new T.InstancedMesh(moteGeo, moteMat, MOTES);
+  motes.frustumCulled = false; scene.add(motes);
+  const moteGold = new T.Color('#ffd970'), moteCyan = new T.Color('#5ce1ff'), moteHot = new T.Color('#fff1a6'), moteCol = new T.Color(), moteScale = new T.Vector3();
+  const warmGateGold = new T.Color('#ffd87a');
+  const moteData = Array.from({ length: MOTES }, (_, i) => {
+    const outer = i % 3 !== 0, baseCol = i % 2 === 0 ? moteGold : moteCyan;
+    motes.setColorAt(i, baseCol);
+    return {
+      offset: (i / MOTES) * MOTE_SPAN,
+      lat: outer ? HALF + 1.0 + rand(i * 11 + 3) * 6.5 : -HALF + 0.55 + rand(i * 13 + 7) * 1.9,
+      h: outer ? 1.2 + rand(i * 17 + 5) * 6.4 : 4.2 + rand(i * 19 + 9) * 5.6,
+      phase: rand(i * 23 + 1) * 6.283,
+      spin: (0.7 + rand(i * 29 + 2) * 1.4) * (i % 2 ? 1 : -1),
+      size: 0.65 + rand(i * 31 + 4) * 0.85,
+      r: baseCol.r, g: baseCol.g, b: baseCol.b,
+    };
+  });
 
   const gates = buildGates(renderer); scene.add(gates.group);
   const climber = buildClimber(); scene.add(climber.root);
@@ -592,7 +636,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   setMood(1, true);
 
   const gaps = new Map();                 // segment number -> { build: null | time, fall: null | time }
-  let time = 0, camS = 0, camLat = 0, shake = 0, fov = 60, feverGlow = 0, lastSeg = null, dirty = true, inset = { top: 0, bottom: 0 }, W = 1, H = 1, ratio = 1, orbit = 0, gateAt = 0;
+  let time = 0, camS = 0, camLat = 0, shake = 0, fov = 60, feverGlow = 0, moteDrift = 0, lastSeg = null, dirty = true, inset = { top: 0, bottom: 0 }, W = 1, H = 1, ratio = 1, orbit = 0, gateAt = 0;
   const m4 = new T.Matrix4(), q4 = new T.Quaternion(), v3 = new T.Vector3(), one = new T.Vector3(1, 1, 1), up = new T.Vector3(0, 1, 0), e3 = new T.Euler();
   const segMatrix = k => m4.compose(v3.set(0, k * SEG * SLOPE, 0), q4.setFromAxisAngle(up, (k * SEG) / R), one);
 
@@ -677,10 +721,23 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       gateAt = s;
       place(gates.group, s, 0, RISE * 0.6);
       gates.group.visible = true;
-      gates.lanes.forEach((l, i) => { drawSign(l.sign, texts[i], LANE_COLORS[i]); l.veil.material.uniforms.uColor.value.set(LANE_COLORS[i]); l.power = 0.6; l.want = 0.6; l.faded = false; });
+      gates.lanes.forEach((l, i) => {
+        drawSign(l.sign, texts[i], LANE_COLORS[i]);
+        l.veil.material.uniforms.uColor.value.set(LANE_COLORS[i]);
+        l.archColor.set(LANE_COLORS[i]);
+        l.arch.material.emissive.set(LANE_COLORS[i]);
+        l.arch.material.emissiveIntensity = 0.12;
+        l.arch.scale.set(1, 1, 1);
+        l.power = 0.6; l.want = 0.6; l.pick = 0; l.wantPick = 0; l.warmMix = 1; l.faded = false;
+      });
     },
     hideGates() { gates.group.visible = false; },
-    pickGate(i) { gates.lanes.forEach((l, k) => { l.want = i < 0 ? 0.6 : k === i ? 1.7 : 0.3; }); },
+    pickGate(i) {
+      gates.lanes.forEach((l, k) => {
+        l.want = i < 0 ? 0.6 : k === i ? 1.75 : 0.3;
+        l.wantPick = i < 0 ? 0 : k === i ? 1 : 0;
+      });
+    },
     openGap(s) { gaps.set(Math.floor(s / SEG) + 1, { build: null, fall: null }); dirty = true; },
     bridge(s) { const g = gaps.get(Math.floor(s / SEG) + 1); if (g) { g.build = time; g.fall = null; } },
     crumble(s) { const g = gaps.get(Math.floor(s / SEG) + 1); if (g) g.fall = time; },
@@ -688,8 +745,17 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     closeGaps(s) { for (const k of [...gaps.keys()]) if ((k + 1) * SEG < s - 1) { gaps.delete(k); dirty = true; } },
     verdict(lane, right) {
       gates.lanes.forEach((l, i) => {
-        if (i === right) { l.want = 1.9; l.veil.material.uniforms.uColor.value.set('#ffd76a'); }
-        else { l.want = i === lane ? 1.3 : 0; if (i === lane) l.veil.material.uniforms.uColor.value.set('#ff3d4f'); else l.faded = true; }
+        l.warmMix = 0;
+        if (i === right) {
+          l.want = 1.9; l.wantPick = 1;
+          l.veil.material.uniforms.uColor.value.set('#ffd76a');
+          l.archColor.set('#ffd76a');
+        } else {
+          l.want = i === lane ? 1.3 : 0;
+          l.wantPick = i === lane ? 0.65 : 0;
+          if (i === lane) { l.veil.material.uniforms.uColor.value.set('#ff3d4f'); l.archColor.set('#ff3d4f'); }
+          else l.faded = true;
+        }
       });
     },
     setCoins(list) { coins = list.map(c => ({ ...c, taken: false })); },
@@ -746,12 +812,43 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       if (s > gateAt + 5.2 && !view.title) gates.group.visible = false;
       if (gates.group.visible) gates.lanes.forEach(l => {
         l.power += (l.want - l.power) * Math.min(1, dt * 9);
+        l.pick += (l.wantPick - l.pick) * Math.min(1, dt * 10);
         const u = l.veil.material.uniforms; u.uTime.value = time; u.uPower.value = l.power;
-        const big = 1 + Math.max(0, l.power - 0.6) * 0.12; l.board.scale.setScalar(big);
+        const breath = reducedMotion ? 0 : Math.sin(time * 5.2) * 0.022 * l.pick;
+        const big = 1 + Math.max(0, l.power - 0.6) * 0.12 + breath * 0.7; l.board.scale.setScalar(big);
+        l.arch.material.emissive.copy(l.archColor).lerp(warmGateGold, l.warmMix * l.pick * 0.42);
+        l.arch.material.emissiveIntensity = (l.faded ? 0.03 : 0.12) + l.pick * (1.18 + (reducedMotion ? 0 : Math.sin(time * 5.2) * 0.18));
+        l.arch.scale.set(1 + l.pick * 0.035 + breath, 1 + l.pick * 0.02 + breath * 0.5, 1 + l.pick * 0.14 + breath * 1.4);
         const near = Math.max(0, Math.min(1, (gateAt - s - 5) / 7));
         l.board.material.opacity = view.title ? 1 : near * (l.faded ? 0.35 : 1); l.board.visible = view.title || near > 0.01;
-        if (s > gateAt + 0.4 && view.mode !== 'teeter') { l.want = 0; l.power *= Math.max(0, 1 - dt * 9); }
+        if (s > gateAt + 0.4 && view.mode !== 'teeter') { l.want = 0; l.wantPick = 0; l.power *= Math.max(0, 1 - dt * 9); }
       });
+      // floating golden-cyan arcane runes / star motes beside the staircase (accelerate into golden speed-sparks in Fever)
+      moteDrift += reducedMotion ? 0 : dt * (1.1 + feverGlow * 14.5);
+      for (let i = 0; i < MOTES; i++) {
+        const m = moteData[i];
+        const rel = (((m.offset - moteDrift - (s - 10)) % MOTE_SPAN) + MOTE_SPAN) % MOTE_SPAN;
+        const ms = s - 10 + rel;
+        const edge = Math.min(1, rel / 6, (MOTE_SPAN - rel) / 10);
+        const bob = reducedMotion ? 0 : Math.sin(time * 1.45 + m.phase) * 0.45 * (1 - feverGlow * 0.55);
+        const sway = reducedMotion ? 0 : Math.cos(time * 0.95 + m.phase) * 0.35 * (1 - feverGlow * 0.65);
+        const ang = ms / R, rad = R + m.lat + sway;
+        v3.set(rad * Math.cos(ang), ms * SLOPE + m.h + bob, -rad * Math.sin(ang));
+        const spinX = reducedMotion ? m.phase : time * m.spin * 0.6 + m.phase;
+        const spinY = reducedMotion ? 0 : time * m.spin * 0.7;
+        const spinZ = reducedMotion ? m.phase : time * m.spin * 0.8 + m.phase;
+        e3.set((1 - feverGlow) * spinX, ang + (1 - feverGlow) * spinY, spinZ);
+        q4.setFromEuler(e3);
+        const sz = m.size * edge;
+        moteScale.set(sz * (1 - feverGlow * 0.35), sz * (1.35 - feverGlow * 0.68), sz * (1 + (reducedMotion ? feverGlow * 0.6 : feverGlow * 5.2)));
+        m4.compose(v3, q4, moteScale);
+        motes.setMatrixAt(i, m4);
+        const tw = reducedMotion ? 0.92 : 0.74 + 0.26 * Math.sin(time * 2.8 + m.phase);
+        moteCol.setRGB(m.r, m.g, m.b).lerp(moteHot, feverGlow * 0.88).multiplyScalar(tw * (1 + feverGlow * 0.45));
+        motes.setColorAt(i, moteCol);
+      }
+      motes.instanceMatrix.needsUpdate = true;
+      if (motes.instanceColor) motes.instanceColor.needsUpdate = true;
       // coins and books
       let n = 0;
       for (const c of coins) {
@@ -805,7 +902,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     },
     dispose() {
       scene.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) { if (m.map) m.map.dispose(); m.dispose(); } });
-      bookGeo.dispose(); archChevronGeo.dispose(); pageMat.dispose(); archPostMat.dispose(); archBeamMat.dispose(); archTrimMat.dispose();
+      bookGeo.dispose(); archChevronGeo.dispose(); moteGeo.dispose(); moteMat.dispose(); pageMat.dispose(); archPostMat.dispose(); archBeamMat.dispose(); archTrimMat.dispose();
       covers.forEach(m => m.dispose());
       renderer.dispose(); renderer.forceContextLoss();
     },

@@ -281,6 +281,8 @@ export class BridgeCatchGame {
     this.caught = 0;
     this.missed = 0;
     this.streak = 0;
+    this.bestStreak = 0;
+    this.goldenCaught = 0;
     this.over = this.pool.length === 0;
     this.wave = null;
     if (!this.over) this.nextWave();
@@ -306,12 +308,15 @@ export class BridgeCatchGame {
     const wrong = shuffle(q.o.slice(1).filter(o => o.length <= 28), this.rng).slice(0, 2);
     const labels = shuffle([q.o[0], ...wrong], this.rng);
     const right = labels.indexOf(q.o[0]);
+    const round = this.index + 1;
+    const golden = round % 4 === 0;
     this.wave = {
-      round: this.index + 1,
+      round,
       total: this.pool.length,
       q,
       right,
-      stones: labels.map((text, lane) => ({ lane, text, right: lane === right, y: 0 })),
+      golden,
+      stones: labels.map((text, lane) => ({ lane, text, right: lane === right, golden, y: 0 })),
       y: 0,
       speed: 0.135 + this.index * 0.012,
       resolved: false,
@@ -332,15 +337,32 @@ export class BridgeCatchGame {
     this.wave.resolved = true;
     const chosen = this.wave.stones[clamp(lane, 0, 2)];
     const ok = !!chosen.right;
+    const golden = !!this.wave.golden;
+    let points = 0;
+    let value = 0;
     if (ok) {
       this.caught += 1;
       this.streak += 1;
-      this.score += 100 + (this.streak - 1) * 25;
+      if (this.streak > this.bestStreak) this.bestStreak = this.streak;
+      if (golden) this.goldenCaught += 1;
+      value = golden ? 2 : 1;
+      points = (100 + (this.streak - 1) * 25) * value;
+      this.score += points;
     } else {
       this.missed += 1;
       this.streak = 0;
     }
-    const res = { ok, chosen: chosen.text, right: this.wave.q.o[0], q: this.wave.q };
+    const res = {
+      ok,
+      chosen: chosen.text,
+      right: this.wave.q.o[0],
+      q: this.wave.q,
+      golden,
+      value,
+      points,
+      streak: this.streak,
+      bestStreak: this.bestStreak,
+    };
     this.index += 1;
     if (this.index >= this.pool.length) this.over = true;
     return res;
@@ -356,6 +378,8 @@ export class ScribeGame {
     this.index = 0;
     this.score = 0;
     this.perfect = 0;
+    this.streak = 0;
+    this.bestStreak = 0;
     this.over = this.pool.length === 0;
     this.task = null;
     if (!this.over) this.nextTask();
@@ -393,26 +417,61 @@ export class ScribeGame {
     if (!picked) return null;
     if (!picked.right) {
       this.task.step = 'inscribe';
-      return { ok: true, wrong: picked.text, right: this.task.q.o[0] };
+      return {
+        ok: true,
+        wrong: picked.text,
+        right: this.task.q.o[0],
+        clean: this.task.clean,
+        streak: this.streak,
+        bestStreak: this.bestStreak,
+      };
     }
     this.task.clean = false;
-    return { ok: false, message: `“${picked.text}” actually fits! Cross out the mismatched linker instead.` };
+    this.streak = 0;
+    return {
+      ok: false,
+      message: `“${picked.text}” actually fits! Cross out the mismatched linker instead.`,
+      clean: false,
+      streak: this.streak,
+      bestStreak: this.bestStreak,
+    };
   }
 
   inscribe() {
     if (this.over || !this.task || this.task.step !== 'inscribe') return null;
     this.task.strokes += 1;
     if (this.task.strokes < this.task.needStrokes) {
-      return { done: false, strokes: this.task.strokes, need: this.task.needStrokes };
+      return {
+        done: false,
+        strokes: this.task.strokes,
+        need: this.task.needStrokes,
+        streak: this.streak,
+        bestStreak: this.bestStreak,
+      };
     }
     const q = this.task.q;
-    const pts = this.task.clean ? 150 : 90;
+    const clean = this.task.clean;
+    if (clean) {
+      this.perfect += 1;
+      this.streak += 1;
+      if (this.streak > this.bestStreak) this.bestStreak = this.streak;
+    } else {
+      this.streak = 0;
+    }
+    const pts = clean ? 150 + (this.streak - 1) * 20 : 90;
     this.score += pts;
-    if (this.task.clean) this.perfect += 1;
     this.index += 1;
     const finished = this.index >= this.pool.length;
     if (finished) this.over = true;
-    return { done: true, finished, points: pts, q };
+    return {
+      done: true,
+      finished,
+      points: pts,
+      clean,
+      streak: this.streak,
+      bestStreak: this.bestStreak,
+      q,
+    };
   }
 }
 

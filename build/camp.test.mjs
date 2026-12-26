@@ -170,3 +170,136 @@ test('daily quests: tracks 3 daily goals, awards seal once per day, resets next 
   assert.equal(nextDay.dailyStreak, 1);
 });
 
+test('bridge forge: tracks combo streak, bestStreak and awards 2x Golden Band-9 rune stone bonus every 4th wave', () => {
+  const g = new BridgeCatchGame(SAMPLE, { rounds: 5, rng: seeded(11) });
+  assert.equal(g.streak, 0);
+  assert.equal(g.bestStreak, 0);
+  assert.equal(g.wave.golden, false);
+
+  // Wave 1 (normal) -> streak 1, 100 pts
+  g.setLane(g.wave.right);
+  const r1 = g.resolve();
+  assert.equal(r1.ok, true);
+  assert.equal(r1.golden, false);
+  assert.equal(r1.value, 1);
+  assert.equal(r1.points, 100);
+  assert.equal(g.streak, 1);
+  assert.equal(g.bestStreak, 1);
+
+  // Wave 2 (normal) -> streak 2, 125 pts
+  g.nextWave();
+  assert.equal(g.wave.golden, false);
+  g.setLane(g.wave.right);
+  const r2 = g.resolve();
+  assert.equal(r2.points, 125);
+  assert.equal(g.streak, 2);
+  assert.equal(g.bestStreak, 2);
+
+  // Wave 3 (miss) -> streak resets to 0, bestStreak stays 2
+  g.nextWave();
+  assert.equal(g.wave.golden, false);
+  g.setLane((g.wave.right + 1) % 3);
+  const r3 = g.resolve();
+  assert.equal(r3.ok, false);
+  assert.equal(r3.value, 0);
+  assert.equal(r3.points, 0);
+  assert.equal(g.streak, 0);
+  assert.equal(g.bestStreak, 2);
+
+  // Wave 4 (Golden Band-9 Rune Stone!) -> worth 2x (200 pts at streak 1)
+  g.nextWave();
+  assert.equal(g.wave.golden, true);
+  assert.equal(g.wave.stones[g.wave.right].golden, true);
+  g.setLane(g.wave.right);
+  const r4 = g.resolve();
+  assert.equal(r4.ok, true);
+  assert.equal(r4.golden, true);
+  assert.equal(r4.value, 2);
+  assert.equal(r4.points, 200);
+  assert.equal(g.goldenCaught, 1);
+  assert.equal(g.streak, 1);
+  assert.equal(g.bestStreak, 2);
+
+  // Wave 5 (normal) -> streak 2, total score 550
+  g.nextWave();
+  assert.equal(g.wave.golden, false);
+  g.setLane(g.wave.right);
+  const r5 = g.resolve();
+  assert.equal(r5.points, 125);
+  assert.equal(g.score, 550);
+  assert.equal(g.caught, 4);
+  assert.equal(g.missed, 1);
+
+  // Full 4-wave streak hitting Golden Band-9 wave at streak 4 -> (100 + 3*25) * 2 = 350 pts
+  const hot = new BridgeCatchGame(SAMPLE, { rounds: 4, rng: seeded(19) });
+  let last = null;
+  while (!hot.over) {
+    hot.setLane(hot.wave.right);
+    last = hot.resolve();
+    if (!hot.over) hot.nextWave();
+  }
+  assert.equal(last.golden, true);
+  assert.equal(last.value, 2);
+  assert.equal(last.points, 350);
+  assert.equal(hot.streak, 4);
+  assert.equal(hot.bestStreak, 4);
+  assert.equal(hot.goldenCaught, 1);
+});
+
+test('scribe desk: tracks clean streak and bestStreak across flawless and missed drafts', () => {
+  const g = new ScribeGame(SAMPLE, { rounds: 4, rng: seeded(7) });
+  assert.equal(g.streak, 0);
+  assert.equal(g.bestStreak, 0);
+
+  const completeClean = () => {
+    const wrongIdx = g.task.pair.findIndex(p => !p.right);
+    const diag = g.diagnose(wrongIdx);
+    assert.equal(diag.ok, true);
+    assert.equal(diag.clean, true);
+    assert.equal(g.inscribe().done, false);
+    assert.equal(g.inscribe().done, false);
+    const fin = g.inscribe();
+    assert.equal(fin.done, true);
+    assert.equal(fin.clean, true);
+    if (!fin.finished) g.nextTask();
+    return fin;
+  };
+
+  // Draft 1 clean -> streak 1, bestStreak 1, 150 pts
+  const d1 = completeClean();
+  assert.equal(d1.points, 150);
+  assert.equal(g.streak, 1);
+  assert.equal(g.bestStreak, 1);
+
+  // Draft 2 clean -> streak 2, bestStreak 2, 170 pts
+  const d2 = completeClean();
+  assert.equal(d2.points, 170);
+  assert.equal(g.streak, 2);
+  assert.equal(g.bestStreak, 2);
+
+  // Draft 3 wrong diagnose resets streak to 0 immediately while preserving bestStreak 2
+  const rightIdx = g.task.pair.findIndex(p => p.right);
+  const wrongIdx = g.task.pair.findIndex(p => !p.right);
+  const miss = g.diagnose(rightIdx);
+  assert.equal(miss.ok, false);
+  assert.equal(g.streak, 0);
+  assert.equal(g.bestStreak, 2);
+  assert.equal(g.diagnose(wrongIdx).ok, true);
+  g.inscribe(); g.inscribe();
+  const d3 = g.inscribe();
+  assert.equal(d3.done, true);
+  assert.equal(d3.clean, false);
+  assert.equal(d3.points, 90);
+  assert.equal(g.streak, 0);
+  assert.equal(g.bestStreak, 2);
+  g.nextTask();
+
+  // Draft 4 clean -> streak 1, bestStreak remains 2, game over
+  const d4 = completeClean();
+  assert.equal(d4.points, 150);
+  assert.equal(g.streak, 1);
+  assert.equal(g.bestStreak, 2);
+  assert.equal(g.perfect, 3);
+  assert.equal(g.over, true);
+});
+

@@ -63,6 +63,8 @@ export class Run {
     this.bestStreak = 0;
     this.score = 0;
     this.coins = 0;
+    this.log = [];                       // [{ linker, ok, topic }] for every answered gate in this run
+    this.acrobats = 0;
     this.gate = null;
   }
 
@@ -110,12 +112,15 @@ export class Run {
     return again[Math.floor(this.rng() * again.length)];
   }
 
-  answer(lane, { swift = false } = {}) {
+  answer(lane, { swift = false, topic } = {}) {
     const g = this.gate;
     if (!g || g.answered || this.over) return null;
     g.answered = true;
     const before = this.chapter;
-    if (lane === g.right) {
+    const ok = lane === g.right;
+    this.log.push({ linker: g.q.o[0], ok, topic: topic || g.q.pack || g.q.funcCat || g.q.t || '' });
+    if (this.log.length > 120) this.log.shift();
+    if (ok) {
       this.passed += 1;
       this.streak += 1;
       this.bestStreak = Math.max(this.bestStreak, this.streak);
@@ -137,4 +142,5 @@ export class Run {
   }
 
   coin() { this.coins += 1; this.score += this.fever ? 10 : 5; }
+  recordAcrobat() { this.acrobats += 1; this.score += 25; }
 }

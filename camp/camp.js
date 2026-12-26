@@ -70,6 +70,27 @@ const BRAZIERS = [
   { x: 480, y: 175 }, { x: 480, y: 468 },
 ];
 
+const CONSTELLATION_EDGES = [
+  [10, 0], [0, 1], [1, 8], [8, 2], [2, 3], [3, 11],
+  [11, 7], [7, 6], [6, 9], [9, 5], [5, 4], [4, 10],
+  [1, 2], [5, 6], [0, 4], [3, 7],
+];
+const CONSTELLATION_RING = [10, 0, 1, 8, 2, 3, 11, 7, 6, 9, 5, 4];
+
+const CLOUD_WISPS = [
+  { x: 90,  y: 22,     rx: 118, ry: 14, vx: 7.2,  vy: 0,    alpha: 0.16, phase: 0.4, edge: 'top' },
+  { x: 420, y: 16,     rx: 146, ry: 16, vx: 5.4,  vy: 0,    alpha: 0.14, phase: 1.8, edge: 'top' },
+  { x: 780, y: 28,     rx: 128, ry: 13, vx: 8.6,  vy: 0,    alpha: 0.15, phase: 3.1, edge: 'top' },
+  { x: 140, y: H - 24, rx: 150, ry: 17, vx: -6.2, vy: 0,    alpha: 0.17, phase: 0.9, edge: 'bottom' },
+  { x: 520, y: H - 18, rx: 168, ry: 19, vx: -4.8, vy: 0,    alpha: 0.15, phase: 2.5, edge: 'bottom' },
+  { x: 860, y: H - 30, rx: 132, ry: 15, vx: -7.5, vy: 0,    alpha: 0.16, phase: 4.2, edge: 'bottom' },
+  { x: 18,     y: 168, rx: 42,  ry: 22, vx: 0,    vy: -4.2, alpha: 0.15, phase: 1.1, edge: 'left' },
+  { x: 24,     y: 448, rx: 46,  ry: 24, vx: 0,    vy: -3.4, alpha: 0.14, phase: 3.7, edge: 'left' },
+  { x: W - 18, y: 210, rx: 44,  ry: 22, vx: 0,    vy: -3.9, alpha: 0.15, phase: 2.2, edge: 'right' },
+  { x: W - 24, y: 468, rx: 42,  ry: 23, vx: 0,    vy: -3.1, alpha: 0.14, phase: 5.0, edge: 'right' },
+];
+const MAX_SPARKS = 120;
+
 const TREES = [
   { x: 102, y: 256, s: 1.0 }, { x: 96, y: 388, s: 0.9 }, { x: 862, y: 262, s: 1.05 },
   { x: 866, y: 392, s: 0.92 }, { x: 318, y: 112, s: 0.85 }, { x: 642, y: 112, s: 0.88 },
@@ -228,7 +249,9 @@ export function openTowerCamp(host) {
     y: (i * 117) % H, sp: 11 + (i % 3) * 4, phase: i * 1.4,
   }));
   const addSparks = (x, y, color, n = 14) => {
-    for (let i = 0; i < n; i++) {
+    const count = Math.min(n, 40);
+    if (sparks.length + count > MAX_SPARKS) sparks.splice(0, sparks.length + count - MAX_SPARKS);
+    for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2, sp = 28 + Math.random() * 68;
       sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 24, life: 0.75, max: 0.75, color });
     }
@@ -462,12 +485,69 @@ export function openTowerCamp(host) {
     const mc = box.querySelector('canvas'), mctx = mc.getContext('2d');
     const promptEl = box.querySelector('[data-prompt]'), statEl = box.querySelector('[data-stat]'), fbEl = box.querySelector('[data-fb]');
     const laneBtns = [...box.querySelectorAll('[data-lane]')];
-    let pauseTimer = 0, lastRes = null, finished = false;
+    let pauseTimer = 0, lastRes = null, finished = false, forgeTime = 0, catchFlash = 0, catchLane = 1, catchGolden = false;
+    const forgeSparks = [];
+    const forgeWaves = [];
+    const forgeCallouts = [];
+    const MAX_FORGE_SPARKS = 72;
+    const MAX_FORGE_WAVES = 6;
+    const MAX_FORGE_CALLOUTS = 8;
+
+    function addForgeFx(x, y, ok, golden) {
+      if (reduced()) return;
+      if (ok) {
+        if (forgeWaves.length >= MAX_FORGE_WAVES) forgeWaves.shift();
+        forgeWaves.push({ x, y, r: 10, maxR: golden ? 124 : 70, life: golden ? 0.65 : 0.42, max: golden ? 0.65 : 0.42, color: golden ? '#ffd166' : '#5ee6a8', width: golden ? 4 : 2.5 });
+        if (golden) {
+          if (forgeWaves.length >= MAX_FORGE_WAVES) forgeWaves.shift();
+          forgeWaves.push({ x, y, r: 4, maxR: 86, life: 0.5, max: 0.5, color: '#fff4c2', width: 2.5 });
+        }
+      }
+      const n = ok ? (golden ? 30 : 18) : 14;
+      if (forgeSparks.length + n > MAX_FORGE_SPARKS) forgeSparks.splice(0, forgeSparks.length + n - MAX_FORGE_SPARKS);
+      const cols = ok
+        ? (golden ? ['#ffd166', '#fff4c2', '#4cc9ff', '#ffdf80'] : ['#5ee6a8', '#ffd166', '#b9d6ff', '#d6dde8'])
+        : ['#ff8596', '#9aa6c9', '#5a668d'];
+      for (let i = 0; i < n; i++) {
+        const a = ok ? (-Math.PI * 0.92 + Math.random() * Math.PI * 0.84) : (Math.random() * Math.PI * 2);
+        const sp = (ok ? (golden ? 70 : 52) : 34) + Math.random() * (golden ? 140 : 92);
+        const chip = i % 3 === 0;
+        const life = 0.42 + Math.random() * (golden ? 0.42 : 0.28);
+        forgeSparks.push({
+          x: x + (Math.random() - 0.5) * 34,
+          y: y + (Math.random() - 0.5) * 10,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - (ok ? 36 : 10),
+          life,
+          max: life,
+          size: chip ? (2.6 + Math.random() * 2.4) : (2 + Math.random() * 2.2),
+          chip,
+          rot: Math.random() * Math.PI,
+          vrot: (Math.random() - 0.5) * 10,
+          color: cols[i % cols.length],
+        });
+      }
+    }
+
+    function addForgeCallout(x, y, text, color, scale = 1) {
+      if (forgeCallouts.length >= MAX_FORGE_CALLOUTS) forgeCallouts.shift();
+      forgeCallouts.push({
+        x: clamp(x, 86, mc.width - 86),
+        y,
+        text,
+        color,
+        scale,
+        life: 1.05,
+        max: 1.05,
+      });
+    }
 
     function syncWave() {
       const w = game.wave;
       if (!w) return finishBridge();
-      statEl.textContent = `Wave ${w.round}/${w.total} · ${game.score} pts`;
+      const streakTxt = game.streak >= 2 ? ` · ${game.streak}× streak` : '';
+      const goldTxt = w.golden ? ' · ★ BAND-9 RUNE' : '';
+      statEl.textContent = `Wave ${w.round}/${w.total}${goldTxt} · ${game.score} pts${streakTxt}`;
       promptEl.innerHTML = esc(w.q.q).replace('________', '<span class="tc-gap">___</span>');
       laneBtns.forEach((b, i) => {
         b.textContent = w.stones[i].text;
@@ -476,21 +556,25 @@ export function openTowerCamp(host) {
     }
 
     function finishBridge() {
-      if (finished) return;
+      if (finished || !box.isConnected) return;
       finished = true;
-      const gainAscent = 12 + game.caught * 4;
-      const gainSparks = game.caught >= 3 ? 2 : 1;
+      const gainAscent = 12 + (game.caught + game.goldenCaught) * 4;
+      const gainSparks = (game.caught >= 3 ? 2 : 1) + game.goldenCaught;
       state.addAscent(gainAscent);
       state.sparks += gainSparks;
-      addSparks(162, 162, '#4cc9ff', 20);
+      addSparks(162, 162, game.goldenCaught ? '#ffd166' : '#4cc9ff', game.goldenCaught ? 26 : 20);
       addFloater(162, 134, `+${gainSparks} Spark${gainSparks === 1 ? '' : 's'}`, '#ffd166');
       addFloater(162, 114, `+${gainAscent}% Ascent`, '#4cc9ff', 0.18);
       noteQuest('zone');
       persist({ bridges: 1 });
       tone('chapter');
+      const extras = [
+        game.bestStreak >= 2 ? `Best streak: <b>${game.bestStreak}×</b>` : '',
+        game.goldenCaught > 0 ? `★ ${game.goldenCaught} Golden Band-9 Rune${game.goldenCaught === 1 ? '' : 's'} (+${game.goldenCaught} bonus spark)` : '',
+      ].filter(Boolean).join(' · ');
       box.innerHTML = `<button type="button" class="tc-close" data-close-modal aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
         <h2>Bridge forged</h2>
-        <p class="tc-prompt">Caught <b>${game.caught} of ${game.pool.length}</b> linker stones · ${game.score} points.</p>
+        <p class="tc-prompt">Caught <b>${game.caught} of ${game.pool.length}</b> linker stones · ${game.score} points.${extras ? `<br>${extras}` : ''}</p>
         <p class="tc-reward">+${gainSparks} Cohesion Sparks · +${gainAscent}% Citadel Ascent</p>
         <div class="tc-row"><button type="button" class="tc-go" data-first data-done>Back to courtyard</button></div>`;
       box.querySelector('[data-close-modal]').addEventListener('click', closeModal);
@@ -500,15 +584,36 @@ export function openTowerCamp(host) {
     function onResolve(res) {
       lastRes = res;
       pauseTimer = 1.25;
+      catchLane = game.lane;
+      catchGolden = !!(res.ok && res.golden);
+      catchFlash = res.ok ? (res.golden ? 0.72 : 0.45) : 0.35;
+      const lx = game.lane * 180 + 90;
+      addForgeFx(lx, 206, res.ok, res.golden);
       if (res.ok) {
-        tone('correct', game.streak);
+        tone('correct', res.golden ? Math.max(4, game.streak) : game.streak);
+        if (res.golden) playBell();
+        if (res.golden) {
+          addForgeCallout(lx, 168, '★ BAND-9 RUNE · 2×!', '#ffd166', 1.12);
+          if (game.streak >= 2) addForgeCallout(lx, 140, `${game.streak}× STREAK!`, '#5ee6a8', 1.05);
+        } else if (game.streak >= 2) {
+          addForgeCallout(lx, 162, `${game.streak}× STREAK!`, '#ffd166', 1.08);
+          addForgeCallout(lx, 188, `+${res.points} pts`, '#5ee6a8', 0.92);
+        } else {
+          addForgeCallout(lx, 172, `+${res.points} pts`, '#5ee6a8', 0.96);
+        }
+        const streakNote = game.streak >= 2 ? ` · ${game.streak}× streak!` : '';
         fbEl.className = 'tc-fb is-good';
-        fbEl.textContent = `Bridged with “${res.right}”!`;
+        fbEl.textContent = res.golden
+          ? `★ Golden Band-9 Rune bridged “${res.right}”! (+${res.points} pts${streakNote})`
+          : `Bridged with “${res.right}”! (+${res.points} pts${streakNote})`;
+        statEl.textContent = `Wave ${game.wave.round}/${game.wave.total}${res.golden ? ' · ★ BAND-9 RUNE' : ''} · ${game.score} pts${game.streak >= 2 ? ` · ${game.streak}× streak` : ''}`;
         if (host.speak && host.label) host.speak(`${host.label(res.right)}.`);
       } else {
         tone('wrong', 0);
+        addForgeCallout(lx, 174, 'Crumbled!', '#ff8596', 0.95);
         fbEl.className = 'tc-fb is-bad';
         fbEl.textContent = `Crumbled — caught “${res.chosen}”, wanted “${res.right}”.`;
+        statEl.textContent = `Wave ${game.wave.round}/${game.wave.total}${res.golden ? ' · ★ BAND-9 RUNE' : ''} · ${game.score} pts`;
       }
       if (game.over) setTimeout(finishBridge, 1150);
     }
@@ -521,43 +626,157 @@ export function openTowerCamp(host) {
 
     function drawBridge(dt) {
       if (finished) return;
+      forgeTime += dt;
+      if (catchFlash > 0) catchFlash = Math.max(0, catchFlash - dt);
       if (pauseTimer > 0) {
         pauseTimer -= dt;
         if (pauseTimer <= 0 && !game.over) {
           game.nextWave(); lastRes = null;
           fbEl.className = 'tc-fb';
-          fbEl.textContent = 'Steer to catch the matching linker stone.';
+          fbEl.textContent = game.wave && game.wave.golden
+            ? '★ Golden Band-9 Rune Wave — worth 2× points! Catch the right linker!'
+            : 'Steer to catch the matching linker stone.';
           syncWave();
         }
       } else {
         const res = game.step(dt);
         if (res) onResolve(res);
       }
+      for (let i = forgeSparks.length - 1; i >= 0; i--) {
+        const p = forgeSparks[i];
+        p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.rot += p.vrot * dt; p.life -= dt;
+        if (p.life <= 0) forgeSparks.splice(i, 1);
+      }
+      for (let i = forgeWaves.length - 1; i >= 0; i--) {
+        const wv = forgeWaves[i];
+        wv.life -= dt;
+        if (wv.life <= 0) forgeWaves.splice(i, 1);
+      }
+      for (let i = forgeCallouts.length - 1; i >= 0; i--) {
+        const c = forgeCallouts[i];
+        if (!reduced()) c.y -= 30 * dt;
+        c.life -= dt;
+        if (c.life <= 0) forgeCallouts.splice(i, 1);
+      }
+
       mctx.clearRect(0, 0, mc.width, mc.height);
+      const isGoldenWave = !!(game.wave && game.wave.golden);
       const grad = mctx.createLinearGradient(0, 0, 0, mc.height);
-      grad.addColorStop(0, '#141a45'); grad.addColorStop(1, '#24306b');
+      grad.addColorStop(0, isGoldenWave ? '#231b3d' : '#141a45');
+      grad.addColorStop(1, isGoldenWave ? '#3b2e5e' : '#24306b');
       mctx.fillStyle = grad; mctx.fillRect(0, 0, mc.width, mc.height);
+      if (isGoldenWave) {
+        const pulse = reduced() ? 0.14 : 0.1 + 0.06 * Math.sin(forgeTime * 4.5);
+        const wg = mctx.createRadialGradient(mc.width / 2, mc.height * 0.45, 20, mc.width / 2, mc.height * 0.45, 280);
+        wg.addColorStop(0, `rgba(255,209,102,${pulse.toFixed(3)})`);
+        wg.addColorStop(1, 'rgba(255,209,102,0)');
+        mctx.fillStyle = wg; mctx.fillRect(0, 0, mc.width, mc.height);
+      }
       for (let i = 1; i < 3; i++) {
-        mctx.strokeStyle = 'rgba(255,255,255,.16)'; mctx.setLineDash([6, 6]);
+        mctx.strokeStyle = isGoldenWave ? 'rgba(255,209,102,.24)' : 'rgba(255,255,255,.16)';
+        mctx.setLineDash([6, 6]);
         mctx.beginPath(); mctx.moveTo(i * 180, 0); mctx.lineTo(i * 180, mc.height); mctx.stroke();
       }
       mctx.setLineDash([]);
+      if (isGoldenWave) {
+        mctx.fillStyle = 'rgba(20,14,42,.82)';
+        mctx.strokeStyle = 'rgba(255,209,102,.78)';
+        mctx.lineWidth = 1.4;
+        mctx.beginPath(); mctx.roundRect(mc.width / 2 - 122, 6, 244, 20, 10); mctx.fill(); mctx.stroke();
+        mctx.fillStyle = '#ffd166';
+        mctx.font = '800 10.5px -apple-system, sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
+        mctx.fillText('★ GOLDEN BAND-9 RUNE WAVE · 2× POINTS ★', mc.width / 2, 16);
+      }
       if (game.wave) {
         const cy = 28 + game.wave.y * 166;
         for (const s of game.wave.stones) {
           const cx = s.lane * 180 + 90;
-          mctx.fillStyle = lastRes ? (s.right ? '#5ee6a8' : s.lane === game.lane ? '#ff8596' : '#2a3775') : '#2a3775';
-          mctx.strokeStyle = '#ffd166'; mctx.lineWidth = 2;
+          if (s.golden && !lastRes) {
+            const auraR = 84 + (reduced() ? 0 : Math.sin(forgeTime * 6 + s.lane) * 6);
+            const ag = mctx.createRadialGradient(cx, cy, 12, cx, cy, auraR);
+            ag.addColorStop(0, 'rgba(255,224,120,.46)');
+            ag.addColorStop(0.6, 'rgba(255,190,64,.16)');
+            ag.addColorStop(1, 'rgba(255,209,102,0)');
+            mctx.fillStyle = ag;
+            mctx.beginPath(); mctx.arc(cx, cy, auraR, 0, Math.PI * 2); mctx.fill();
+          }
+          if (lastRes) {
+            mctx.fillStyle = s.right ? (s.golden ? '#ffd166' : '#5ee6a8') : s.lane === game.lane ? '#ff8596' : '#2a3775';
+          } else if (s.golden) {
+            const sg = mctx.createLinearGradient(cx - 78, cy - 22, cx + 78, cy + 22);
+            sg.addColorStop(0, '#6a4b10'); sg.addColorStop(0.5, '#9d721c'); sg.addColorStop(1, '#5c3f0d');
+            mctx.fillStyle = sg;
+          } else {
+            mctx.fillStyle = '#2a3775';
+          }
+          mctx.strokeStyle = s.golden ? '#fff0a8' : '#ffd166';
+          mctx.lineWidth = s.golden ? 2.6 : 2;
           mctx.beginPath(); mctx.roundRect(cx - 78, cy - 22, 156, 44, 10); mctx.fill(); mctx.stroke();
-          mctx.fillStyle = lastRes && (s.right || s.lane === game.lane) ? '#0b1230' : '#f6f3ea';
+          if (s.golden && !lastRes) {
+            mctx.fillStyle = '#fff6cc';
+            drawStarShape(mctx, cx - 64, cy, 5.2, 2.3, reduced() ? 0 : forgeTime * 2); mctx.fill();
+            drawStarShape(mctx, cx + 64, cy, 5.2, 2.3, reduced() ? 0 : -forgeTime * 2); mctx.fill();
+          }
+          mctx.fillStyle = lastRes && (s.right || s.lane === game.lane) ? '#0b1230' : (s.golden ? '#fff9e6' : '#f6f3ea');
           mctx.font = '700 13px -apple-system, sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
           const label = s.text.length > 22 ? s.text.slice(0, 21) + '…' : s.text;
           mctx.fillText(label, cx, cy);
         }
       }
-      const bx = game.lane * 180 + 90, by = 228;
+      const bx = game.lane * 180 + 90;
+      const bounce = (!reduced() && catchFlash > 0 && catchLane === game.lane) ? Math.sin(catchFlash * 16) * 3 : 0;
+      const by = 228 + bounce;
+      if (catchFlash > 0 && catchLane === game.lane) {
+        mctx.fillStyle = catchGolden
+          ? `rgba(255,209,102,${(catchFlash * 0.6).toFixed(2)})`
+          : `rgba(94,230,168,${(catchFlash * 0.45).toFixed(2)})`;
+        mctx.beginPath(); mctx.arc(bx, by, 38, 0, Math.PI * 2); mctx.fill();
+      }
       mctx.fillStyle = '#ffd166'; mctx.beginPath(); mctx.roundRect(bx - 34, by - 8, 68, 20, 8); mctx.fill();
       mctx.fillStyle = '#141a45'; mctx.beginPath(); mctx.arc(bx - 18, by + 13, 6, 0, Math.PI * 2); mctx.arc(bx + 18, by + 13, 6, 0, Math.PI * 2); mctx.fill();
+      // Shockwave rings
+      for (const wv of forgeWaves) {
+        const p = 1 - clamp(wv.life / wv.max, 0, 1);
+        const rad = wv.r + (wv.maxR - wv.r) * (1 - (1 - p) * (1 - p));
+        mctx.save();
+        mctx.globalAlpha = (1 - p) * 0.85;
+        mctx.strokeStyle = wv.color;
+        mctx.lineWidth = Math.max(1, wv.width * (1 - p * 0.6));
+        mctx.beginPath(); mctx.arc(wv.x, wv.y, rad, 0, Math.PI * 2); mctx.stroke();
+        mctx.restore();
+      }
+      // Stone-spark debris
+      for (const p of forgeSparks) {
+        mctx.save();
+        mctx.globalAlpha = clamp(p.life / p.max, 0, 1);
+        mctx.fillStyle = p.color;
+        if (p.chip) {
+          mctx.translate(p.x, p.y);
+          mctx.rotate(p.rot);
+          mctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.72);
+        } else {
+          mctx.beginPath(); mctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); mctx.fill();
+        }
+        mctx.restore();
+      }
+      // Floating 2x / 3x STREAK! & Band-9 callouts
+      for (const c of forgeCallouts) {
+        const p = 1 - clamp(c.life / c.max, 0, 1);
+        const pop = (!reduced() && p < 0.16) ? 0.82 + (p / 0.16) * 0.24 : 1;
+        const a = p > 0.62 ? clamp((1 - p) / 0.38, 0, 1) : 1;
+        mctx.save();
+        mctx.translate(c.x, c.y);
+        mctx.scale(c.scale * pop, c.scale * pop);
+        mctx.globalAlpha = a;
+        mctx.font = '800 14px -apple-system, sans-serif';
+        mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
+        mctx.lineJoin = 'round';
+        mctx.strokeStyle = 'rgba(10,15,44,.95)'; mctx.lineWidth = 4;
+        mctx.strokeText(c.text, 0, 0);
+        mctx.fillStyle = c.color;
+        mctx.fillText(c.text, 0, 0);
+        mctx.restore();
+      }
     }
 
     syncWave();
@@ -580,11 +799,34 @@ export function openTowerCamp(host) {
     const game = new ScribeGame(allItems, { rounds: 4 });
     const box = openModal(`
       <div class="tc-mhead"><h2>Scribe’s Desk</h2><span class="tc-mstat" data-stat></span></div>
+      <div data-scribe-toast role="status" aria-live="polite" hidden style="margin-top:10px;padding:8px 13px;border-radius:12px;border:1.5px solid #5ee6a8;background:linear-gradient(95deg,rgba(94,230,168,.18),rgba(255,209,102,.24),rgba(94,230,168,.18));color:#f4fff9;font-size:13.5px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 0 18px -4px rgba(94,230,168,.45)"></div>
       <p class="tc-prompt" data-prompt></p>
       <div data-stage></div>
       <p class="tc-fb" data-fb role="status"></p>
     `);
-    const statEl = box.querySelector('[data-stat]'), promptEl = box.querySelector('[data-prompt]'), stageEl = box.querySelector('[data-stage]'), fbEl = box.querySelector('[data-fb]');
+    const statEl = box.querySelector('[data-stat]'), promptEl = box.querySelector('[data-prompt]'), stageEl = box.querySelector('[data-stage]'), fbEl = box.querySelector('[data-fb]'), scribeToast = box.querySelector('[data-scribe-toast]');
+
+    function flashScribe(message, badge = '') {
+      scribeToast.hidden = false;
+      scribeToast.innerHTML = `<span>${esc(message)}</span>${badge ? `<strong style="color:#ffd166;white-space:nowrap">${esc(badge)}</strong>` : ''}`;
+      if (!reduced() && scribeToast.animate) {
+        scribeToast.animate([
+          { transform: 'scale(.98)', filter: 'brightness(1.32)', boxShadow: '0 0 26px rgba(255,209,102,.65), inset 0 0 16px rgba(94,230,168,.38)' },
+          { transform: 'scale(1.015)', filter: 'brightness(1.12)', boxShadow: '0 0 22px rgba(94,230,168,.55), inset 0 0 10px rgba(255,209,102,.25)' },
+          { transform: 'scale(1)', filter: 'brightness(1)', boxShadow: '0 0 16px -4px rgba(94,230,168,.42)' },
+        ], { duration: 420, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+      }
+    }
+
+    function shimmerStage() {
+      const target = stageEl.querySelector('.tc-anvil') || stageEl.querySelector('.tc-pbar');
+      if (!target || reduced() || !target.animate) return;
+      target.animate([
+        { borderColor: '#ffd166', boxShadow: '0 0 22px rgba(255,209,102,.5), inset 0 0 14px rgba(94,230,168,.28)' },
+        { borderColor: 'rgba(94,230,168,.65)', boxShadow: '0 0 14px rgba(94,230,168,.35)' },
+        { borderColor: 'rgba(190,208,245,.24)', boxShadow: '0 0 0 rgba(94,230,168,0)' },
+      ], { duration: 380, easing: 'ease-out' });
+    }
 
     function renderScribe() {
       const t = game.task;
@@ -597,16 +839,17 @@ export function openTowerCamp(host) {
         noteQuest('zone');
         persist({ drafts: 1 });
         tone('chapter');
+        const streakLine = game.bestStreak >= 2 ? ` · Best clean streak: <b>${game.bestStreak}×</b>` : '';
         box.innerHTML = `<button type="button" class="tc-close" data-close-modal aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
           <h2>Draft polished</h2>
-          <p class="tc-prompt">Repaired ${game.pool.length} academic sentences (${game.perfect} flawless) · ${game.score} points.</p>
+          <p class="tc-prompt">Repaired ${game.pool.length} academic sentences (${game.perfect} flawless) · ${game.score} points${streakLine}.</p>
           <p class="tc-reward">+${gainAscent}% Citadel Ascent</p>
           <div class="tc-row"><button type="button" class="tc-go" data-first data-done>Back to courtyard</button></div>`;
         box.querySelector('[data-close-modal]').addEventListener('click', closeModal);
         box.querySelector('[data-done]').addEventListener('click', closeModal);
         return;
       }
-      statEl.textContent = `Draft ${t.round}/${t.total} · ${game.score} pts`;
+      statEl.textContent = `Draft ${t.round}/${t.total} · ${game.score} pts${game.streak >= 2 ? ` · ${game.streak}× streak` : ''}`;
       const sentenceHtml = esc(t.q.q).replace('________', '<span class="tc-gap">___</span>');
       if (t.step === 'diagnose') {
         promptEl.innerHTML = `<b>Step 1 — Spot the weak linker (Q / 1 / 2):</b> cross out the option that does <u>not</u> fit:<br>${sentenceHtml}`;
@@ -631,25 +874,35 @@ export function openTowerCamp(host) {
         tone('tick');
         fbEl.className = 'tc-fb is-good';
         fbEl.textContent = `Crossed out “${r.wrong}”! Now press R (or tap Inscribe) 3 times.`;
+        flashScribe(`✓ Diagnosed! Crossed out “${r.wrong}”`, r.clean ? 'Clean cut' : 'Ready');
         renderScribe();
+        shimmerStage();
       } else {
         tone('wrong', 0);
+        scribeToast.hidden = true;
         fbEl.className = 'tc-fb is-bad';
         fbEl.textContent = r.message;
+        statEl.textContent = `Draft ${game.task.round}/${game.task.total} · ${game.score} pts`;
       }
     }
 
     function doStroke() {
+      const currentLinker = game.task ? game.task.q.o[0] : '';
       const r = game.inscribe();
       if (!r) return;
-      tone('correct', r.strokes || 2);
+      tone('correct', r.done ? Math.max(2, r.streak) : r.strokes);
       if (r.done) {
+        const streakTag = r.streak >= 2 ? `${r.streak}× Streak!` : r.clean ? 'Flawless!' : 'Polished';
         fbEl.className = 'tc-fb is-good';
-        fbEl.textContent = `Inscribed “${r.q.o[0]}” (+${r.points} pts)!`;
+        fbEl.textContent = `Inscribed “${r.q.o[0]}” (+${r.points} pts${r.streak >= 2 ? ` · ${r.streak}× streak!` : ''})!`;
+        flashScribe(`★ Inscribed “${r.q.o[0]}” (+${r.points} pts)`, streakTag);
         if (host.speak && host.spoken) host.speak(host.spoken(r.q, true));
         if (!r.finished) game.nextTask();
+      } else {
+        flashScribe(`✦ Gold ink stroke ${r.strokes}/${r.need} — “${currentLinker}”`, 'Inscribing');
       }
       renderScribe();
+      shimmerStage();
     }
 
     renderScribe();
@@ -705,22 +958,96 @@ export function openTowerCamp(host) {
       <div class="tc-mcanvas-wrap"><canvas class="tc-mcanvas" width="540" height="260"></canvas></div>
       <div class="tc-row"><button type="button" class="tc-go" data-flap data-first>Lift balloon (Space)</button></div>
     `);
-    const fc = box.querySelector('canvas'), fctx = fc.getContext('2d'), statEl = box.querySelector('[data-stat]');
-    let ended = false;
-    const lift = () => { if (!ended) { flight.lift(); tone('tick'); } };
-    box.querySelector('[data-flap]').addEventListener('click', lift);
-    fc.addEventListener('pointerdown', lift);
+    const fc = box.querySelector('canvas'), fctx = fc.getContext('2d'), statEl = box.querySelector('[data-stat]'), flapBtn = box.querySelector('[data-flap]');
+    let ended = false, celebrating = false, summitCredited = false, celebrateT = 0, celebrateElapsed = 0, fwCooldown = 0, trailEmit = 0, lastRings = 0, balloonX = 120;
+    const windLines = Array.from({ length: 16 }, (_, i) => ({
+      side: i < 8 ? 0 : 1,
+      x: i < 8 ? 8 + (i % 4) * 9 : fc.width - 36 + (i % 4) * 9,
+      y: (i * 37) % fc.height,
+      len: 20 + (i % 4) * 11,
+      speed: 155 + (i % 5) * 34,
+      alpha: 0.16 + (i % 3) * 0.08,
+      warm: i % 3 === 0,
+    }));
+    const trail = [];
+    const fireworks = [];
+    const fwRings = [];
+    const MAX_TRAIL = 48;
+    const MAX_FIREWORKS = 96;
+    const MAX_FW_RINGS = 8;
 
-    function showCitadelReunion() {
-      ended = true;
+    function creditSummit() {
+      if (summitCredited) return;
+      summitCredited = true;
       state.completeAscent();
-      addSparks(804, 164, '#ffd166', 28);
+      addSparks(804, 164, '#ffd166', 32);
+      addSparks(804, 146, '#fff4c2', 18);
       addFloater(804, 132, 'Band 9 Citadel!', '#ffd166');
       addFloater(804, 112, '+3 Sparks', '#4cc9ff', 0.2);
       persist();
       tone('victory');
       playBell();
       setMood('proud', 'Band 9 Citadel!', 4);
+    }
+
+    function addTrail(x, y, n = 1, burst = false) {
+      if (reduced()) return;
+      if (trail.length + n > MAX_TRAIL) trail.splice(0, trail.length + n - MAX_TRAIL);
+      const cols = burst ? ['#fff4c2', '#ffd166', '#5ee6a8', '#4cc9ff'] : ['#ffd166', '#ffdf8c', '#ff9f43', '#fff4c2'];
+      for (let i = 0; i < n; i++) {
+        const life = (burst ? 0.52 : 0.42) + Math.random() * 0.24;
+        trail.push({
+          x: x - 6 + (Math.random() - 0.5) * (burst ? 12 : 6),
+          y: y + (Math.random() - 0.5) * (burst ? 12 : 8),
+          vx: -(burst ? 65 : 46) - Math.random() * (burst ? 70 : 42),
+          vy: (Math.random() - 0.5) * (burst ? 64 : 26) + (burst ? 12 : 8),
+          r: (burst ? 3.2 : 2.3) + Math.random() * 1.9,
+          life,
+          max: life,
+          color: cols[i % cols.length],
+        });
+      }
+    }
+
+    function spawnFirework(x, y) {
+      if (fwRings.length >= MAX_FW_RINGS) fwRings.shift();
+      fwRings.push({ x, y, r: 6, maxR: 54 + Math.random() * 24, life: 0.62, max: 0.62, color: '#ffd166' });
+      const n = reduced() ? 10 : 22;
+      if (fireworks.length + n > MAX_FIREWORKS) fireworks.splice(0, fireworks.length + n - MAX_FIREWORKS);
+      const cols = ['#ffd166', '#fff4c2', '#ffdf78', '#4cc9ff', '#5ee6a8'];
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.2;
+        const sp = 38 + Math.random() * 88;
+        const life = 0.65 + Math.random() * 0.45;
+        fireworks.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - 18,
+          r: 2 + Math.random() * 2.2,
+          life,
+          max: life,
+          color: cols[i % cols.length],
+        });
+      }
+    }
+
+    const lift = () => {
+      if (ended) return;
+      if (celebrating) {
+        if (celebrateElapsed > 0.35) showCitadelReunion();
+        return;
+      }
+      flight.lift();
+      tone('tick');
+      addTrail(balloonX, flight.y * fc.height + 10, 6, true);
+    };
+    flapBtn.addEventListener('click', lift);
+    fc.addEventListener('pointerdown', lift);
+
+    function showCitadelReunion() {
+      if (ended || !box.isConnected) return;
+      ended = true;
+      creditSummit();
       const starBadge = state.starCollector
         ? '<p class="tc-star-badge">★ Gold Star Collector — All 12 courtyard stars found!</p>'
         : `<p style="color:var(--soft);font-size:14px;margin:8px 0 0">Courtyard stars found: ★ ${state.starCount}/${CAMP_STARS.length} (collect all 12 for the Gold Star Collector badge)</p>`;
@@ -742,19 +1069,111 @@ export function openTowerCamp(host) {
 
     modalTick = dt => {
       if (ended) return;
-      const reached = flight.step(dt);
-      statEl.textContent = `${Math.round(flight.progress)}% to Citadel · ${flight.ringsCaught} thermals`;
+      if (!celebrating) {
+        const reached = flight.step(dt);
+        if (flight.ringsCaught > lastRings) {
+          lastRings = flight.ringsCaught;
+          tone('correct', flight.ringsCaught);
+          addTrail(balloonX + 4, flight.y * fc.height, 12, true);
+        }
+        trailEmit += dt;
+        if (trailEmit >= 0.045) {
+          trailEmit = 0;
+          addTrail(balloonX - 6, flight.y * fc.height + 6, 2, false);
+        }
+        statEl.textContent = `${Math.round(flight.progress)}% to Citadel · ${flight.ringsCaught} thermals`;
+        if (reached) {
+          celebrating = true;
+          celebrateT = reduced() ? 0.65 : 1.75;
+          celebrateElapsed = 0;
+          fwCooldown = 0.34;
+          creditSummit();
+          statEl.textContent = `★ Citadel Reached! · ${flight.ringsCaught} thermals`;
+          flapBtn.textContent = 'Enter Citadel Terrace (Space)';
+          spawnFirework(446, 56);
+          spawnFirework(506, 72);
+        }
+      } else {
+        celebrateT -= dt;
+        celebrateElapsed += dt;
+        fwCooldown -= dt;
+        if (!reduced()) {
+          balloonX = Math.min(392, balloonX + 160 * dt);
+          flight.y += (0.36 - flight.y) * Math.min(1, dt * 3);
+        }
+        trailEmit += dt;
+        if (trailEmit >= 0.05) {
+          trailEmit = 0;
+          addTrail(balloonX - 6, flight.y * fc.height + 6, 2, false);
+        }
+        if (fwCooldown <= 0 && celebrateT > 0.25) {
+          fwCooldown = 0.34;
+          spawnFirework(340 + Math.random() * 168, 34 + Math.random() * 76);
+        }
+        if (celebrateT <= 0) { showCitadelReunion(); return; }
+      }
+
+      // Update upward shaft wind speed-lines, balloon trail & Citadel fireworks
+      const liftBoost = 1 + Math.max(0, -flight.vy) * 0.9;
+      if (!reduced()) {
+        for (const wl of windLines) {
+          wl.y -= wl.speed * liftBoost * dt;
+          if (wl.y + wl.len < 0) wl.y = fc.height + 10 + Math.random() * 24;
+        }
+      }
+      for (let i = trail.length - 1; i >= 0; i--) {
+        const p = trail[i];
+        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+        if (p.life <= 0) trail.splice(i, 1);
+      }
+      for (let i = fireworks.length - 1; i >= 0; i--) {
+        const f = fireworks[i];
+        f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= Math.max(0, 1 - 1.4 * dt); f.vy += 86 * dt; f.life -= dt;
+        if (f.life <= 0) fireworks.splice(i, 1);
+      }
+      for (let i = fwRings.length - 1; i >= 0; i--) {
+        fwRings[i].life -= dt;
+        if (fwRings[i].life <= 0) fwRings.splice(i, 1);
+      }
+
       const grad = fctx.createLinearGradient(0, 0, 0, fc.height);
       grad.addColorStop(0, '#0a0f2c'); grad.addColorStop(0.65, '#1e2c64'); grad.addColorStop(1, '#584c82');
       fctx.fillStyle = grad; fctx.fillRect(0, 0, fc.width, fc.height);
       fctx.fillStyle = 'rgba(255,244,210,.78)';
       for (let i = 0; i < 20; i++) fctx.fillRect(((i * 97 - flight.progress * 2) % fc.width + fc.width) % fc.width, 14 + (i * 29) % 130, 2, 2);
+
+      // Stone shaft side-wall shading + upward wind speed-lines
+      const lw = fctx.createLinearGradient(0, 0, 48, 0);
+      lw.addColorStop(0, 'rgba(8,12,34,.68)'); lw.addColorStop(1, 'rgba(8,12,34,0)');
+      fctx.fillStyle = lw; fctx.fillRect(0, 0, 48, fc.height);
+      const rw = fctx.createLinearGradient(fc.width, 0, fc.width - 48, 0);
+      rw.addColorStop(0, 'rgba(8,12,34,.68)'); rw.addColorStop(1, 'rgba(8,12,34,0)');
+      fctx.fillStyle = rw; fctx.fillRect(fc.width - 48, 0, 48, fc.height);
+      fctx.save();
+      fctx.lineCap = 'round';
+      for (const wl of windLines) {
+        const lg = fctx.createLinearGradient(wl.x, wl.y, wl.x, wl.y + wl.len);
+        const rgb = wl.warm ? '255,224,148' : '180,225,255';
+        lg.addColorStop(0, `rgba(${rgb},${(wl.alpha * 1.45).toFixed(3)})`);
+        lg.addColorStop(1, `rgba(${rgb},0)`);
+        fctx.strokeStyle = lg;
+        fctx.lineWidth = wl.warm ? 2 : 1.5;
+        fctx.beginPath(); fctx.moveTo(wl.x, wl.y); fctx.lineTo(wl.x, wl.y + wl.len); fctx.stroke();
+      }
+      fctx.restore();
+
       // Cloud floor
       fctx.fillStyle = 'rgba(210,224,255,.28)';
       fctx.fillRect(0, fc.height - 24, fc.width, 24);
       // Citadel silhouette ahead
       const cx = 480 + (100 - flight.progress) * 3.6;
       if (cx < fc.width + 60) {
+        if (celebrating || flight.progress >= 80) {
+          const cg = fctx.createRadialGradient(cx, 58, 6, cx, 58, celebrating ? 98 : 60);
+          cg.addColorStop(0, celebrating ? 'rgba(255,224,132,.55)' : 'rgba(255,209,102,.28)');
+          cg.addColorStop(1, 'rgba(255,209,102,0)');
+          fctx.fillStyle = cg; fctx.beginPath(); fctx.arc(cx, 58, celebrating ? 98 : 60, 0, Math.PI * 2); fctx.fill();
+        }
         fctx.fillStyle = '#263472'; fctx.fillRect(cx - 26, 78, 52, 160);
         fctx.fillStyle = '#ffd166'; fctx.beginPath(); fctx.moveTo(cx - 32, 78); fctx.lineTo(cx, 38); fctx.lineTo(cx + 32, 78); fctx.closePath(); fctx.fill();
       }
@@ -765,14 +1184,54 @@ export function openTowerCamp(host) {
         fctx.strokeStyle = r.taken ? 'rgba(94,230,168,.45)' : '#ffd166'; fctx.lineWidth = 4;
         fctx.beginPath(); fctx.ellipse(rx, ry, 10, 26, 0, 0, Math.PI * 2); fctx.stroke();
       }
-      // Scholar hot-air balloon
+      // Glowing balloon trail particles
       const by = flight.y * fc.height;
-      fctx.fillStyle = '#ffd166'; fctx.beginPath(); fctx.arc(120, by - 10, 16, 0, Math.PI * 2); fctx.fill();
-      fctx.fillStyle = '#ff5d73'; fctx.fillRect(114, by - 25, 12, 30);
+      const bg = fctx.createRadialGradient(balloonX - 10, by + 4, 2, balloonX - 10, by + 4, 28);
+      bg.addColorStop(0, 'rgba(255,209,102,.38)'); bg.addColorStop(1, 'rgba(255,209,102,0)');
+      fctx.fillStyle = bg; fctx.beginPath(); fctx.arc(balloonX - 10, by + 4, 28, 0, Math.PI * 2); fctx.fill();
+      for (const p of trail) {
+        const a = clamp(p.life / p.max, 0, 1);
+        fctx.save();
+        fctx.globalAlpha = a * 0.88;
+        fctx.fillStyle = p.color;
+        fctx.beginPath(); fctx.arc(p.x, p.y, Math.max(0.8, p.r * a), 0, Math.PI * 2); fctx.fill();
+        fctx.restore();
+      }
+      // Scholar hot-air balloon
+      fctx.fillStyle = '#ffd166'; fctx.beginPath(); fctx.arc(balloonX, by - 10, 16, 0, Math.PI * 2); fctx.fill();
+      fctx.fillStyle = '#ff5d73'; fctx.fillRect(balloonX - 6, by - 25, 12, 30);
       fctx.strokeStyle = '#dbe6ff'; fctx.lineWidth = 1.5;
-      fctx.beginPath(); fctx.moveTo(114, by + 5); fctx.lineTo(115, by + 15); fctx.moveTo(126, by + 5); fctx.lineTo(125, by + 15); fctx.stroke();
-      fctx.fillStyle = '#8d5b32'; fctx.fillRect(112, by + 15, 16, 10);
-      if (reached) showCitadelReunion();
+      fctx.beginPath(); fctx.moveTo(balloonX - 6, by + 5); fctx.lineTo(balloonX - 5, by + 15); fctx.moveTo(balloonX + 6, by + 5); fctx.lineTo(balloonX + 5, by + 15); fctx.stroke();
+      fctx.fillStyle = '#8d5b32'; fctx.fillRect(balloonX - 8, by + 15, 16, 10);
+
+      // Celebratory golden Citadel fireworks bursts & shimmer rings
+      for (const r of fwRings) {
+        const p = 1 - clamp(r.life / r.max, 0, 1);
+        fctx.save();
+        fctx.globalAlpha = (1 - p) * 0.72;
+        fctx.strokeStyle = r.color;
+        fctx.lineWidth = Math.max(1, 2.8 * (1 - p * 0.6));
+        fctx.beginPath(); fctx.arc(r.x, r.y, r.r + (r.maxR - r.r) * (1 - (1 - p) * (1 - p)), 0, Math.PI * 2); fctx.stroke();
+        fctx.restore();
+      }
+      for (const f of fireworks) {
+        const a = clamp(f.life / f.max, 0, 1);
+        fctx.save();
+        fctx.globalAlpha = a;
+        fctx.fillStyle = f.color;
+        fctx.beginPath(); fctx.arc(f.x, f.y, Math.max(0.8, f.r * (0.45 + a * 0.55)), 0, Math.PI * 2); fctx.fill();
+        fctx.restore();
+      }
+      if (celebrating) {
+        fctx.save();
+        fctx.font = '800 15px -apple-system, sans-serif';
+        fctx.textAlign = 'center'; fctx.textBaseline = 'middle';
+        fctx.strokeStyle = 'rgba(10,15,44,.94)'; fctx.lineWidth = 4;
+        fctx.strokeText('★ BAND 9 CITADEL REACHED! ★', fc.width / 2, 26);
+        fctx.fillStyle = '#ffd166';
+        fctx.fillText('★ BAND 9 CITADEL REACHED! ★', fc.width / 2, 26);
+        fctx.restore();
+      }
     };
     modalKey = e => { if ((e.key === ' ' || e.key === 'ArrowUp' || e.key === 'f' || e.key === 'F') && !e.repeat) { e.preventDefault(); lift(); } };
   }
@@ -870,6 +1329,29 @@ export function openTowerCamp(host) {
     const pathCol = lerpHex('#776399', '#3f4f8e', nf);
 
     ctx.fillStyle = outerBg; ctx.fillRect(0, 0, cw, ch);
+    const motionOn = !reduced();
+    const cloudT = motionOn ? time : 0;
+    const cloudRgb = `${mix(244, 152, nf)},${mix(204, 178, nf)},${mix(184, 230, nf)}`;
+    // Soft high-altitude dusk cloud bands drifting across the outer sky void
+    ctx.save();
+    for (let i = 0; i < 4; i++) {
+      const span = cw + 420;
+      const dir = i % 2 === 0 ? 1 : -1;
+      const wx = (((i * 290 + cloudT * (6 + i * 2.1) * dir) % span) + span) % span - 210;
+      const wy = ch * (0.12 + i * 0.25) + Math.sin(cloudT * 0.35 + i * 1.6) * 8;
+      const wrx = Math.max(130, cw * 0.19), wry = 28 + (i % 2) * 10;
+      ctx.save();
+      ctx.translate(wx, wy);
+      ctx.scale(1, wry / wrx);
+      const cg = ctx.createRadialGradient(0, 0, 8, 0, 0, wrx);
+      cg.addColorStop(0, `rgba(${cloudRgb},0.095)`);
+      cg.addColorStop(0.6, `rgba(${cloudRgb},0.04)`);
+      cg.addColorStop(1, `rgba(${cloudRgb},0)`);
+      ctx.fillStyle = cg;
+      ctx.beginPath(); ctx.arc(0, 0, wrx, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
     ctx.translate(ox, oy); ctx.scale(scale, scale);
 
     if (campBgReady) {
@@ -959,6 +1441,66 @@ export function openTowerCamp(host) {
       }
     }
 
+    // Drifting translucent high-altitude dusk cloud wisps gliding beyond the stone parapet edges
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(0, 0, W, H, 18); ctx.clip();
+    for (const w of CLOUD_WISPS) {
+      let cx = w.x, cy = w.y;
+      if (w.edge === 'top' || w.edge === 'bottom') {
+        const span = W + 340;
+        cx = (((w.x + cloudT * w.vx + 170) % span) + span) % span - 170;
+        cy = w.y + Math.sin(cloudT * 0.42 + w.phase) * 2.8;
+      } else {
+        const span = H - 100;
+        cy = (((w.y - 50 + cloudT * w.vy) % span) + span) % span + 50;
+        cx = w.x + Math.sin(cloudT * 0.48 + w.phase) * 5.5;
+      }
+      const a = w.alpha * (1 - nf * 0.18);
+      for (const [oxW, oyW, sW] of [[0, 0, 1], [-w.rx * 0.46, 2.5, 0.68], [w.rx * 0.44, -2, 0.62]]) {
+        const rx = w.rx * sW, ry = w.ry * sW;
+        ctx.save();
+        ctx.translate(cx + oxW, cy + oyW);
+        ctx.scale(1, ry / rx);
+        const wg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
+        wg.addColorStop(0, `rgba(${cloudRgb},${(a * sW).toFixed(3)})`);
+        wg.addColorStop(0.58, `rgba(${cloudRgb},${(a * sW * 0.44).toFixed(3)})`);
+        wg.addColorStop(1, `rgba(${cloudRgb},0)`);
+        ctx.fillStyle = wg;
+        ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+
+    // Subtle warm torch-flicker stone reflections beneath the 4 courtyard garden braziers
+    const gardenBraziers = campBgReady ? PAINTED_TORCHES.slice(0, 4) : BRAZIERS.slice(0, 4);
+    ctx.save();
+    for (let i = 0; i < gardenBraziers.length; i++) {
+      const br = gardenBraziers[i];
+      const flicker = motionOn
+        ? Math.sin(time * 6.4 + i * 2.17) * 0.13 + Math.sin(time * 11.3 + i * 3.9) * 0.07
+        : 0;
+      const rx = (campBgReady ? 34 : 38) + nf * 10 + flicker * 14;
+      const ry = rx * 0.54;
+      const sx = br.x;
+      const sy = br.y + (campBgReady ? 14 : 11);
+      const baseA = (0.24 + nf * 0.22) * (1 + flicker);
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(1, ry / rx);
+      const rg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
+      rg.addColorStop(0, `rgba(255,212,118,${clamp(baseA, 0.08, 0.55).toFixed(3)})`);
+      rg.addColorStop(0.55, `rgba(255,158,68,${clamp(baseA * 0.52, 0.04, 0.3).toFixed(3)})`);
+      rg.addColorStop(1, 'rgba(255,140,60,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = `rgba(255,232,168,${clamp(baseA * 0.42, 0.04, 0.24).toFixed(3)})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(0, 0, rx * 0.46, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+
     // Five Chapter Constellation Beacons along the top balustrade
     for (let i = 0; i < 5; i++) {
       const bx = 300 + i * 90, by = 68, lit = state.ascent >= (i + 1) * 20;
@@ -1033,6 +1575,82 @@ export function openTowerCamp(host) {
         ctx.fillStyle = v.c;
         ctx.beginPath(); ctx.arc(v.x - 3 + sway, v.y - 1, 3.2, 0, Math.PI * 2); ctx.arc(v.x + 3 + sway, v.y + 1, 2.9, 0, Math.PI * 2); ctx.fill();
       }
+    }
+
+    // Glowing golden constellation threads softly connecting adjacent collected stars (>= 4 stars)
+    if (state.starCount >= 4) {
+      const collected = CAMP_STARS.filter(s => state.stars.has(s.id));
+      const activeEdges = [];
+      for (const [a, b] of CONSTELLATION_EDGES) {
+        if (state.stars.has(a) && state.stars.has(b)) activeEdges.push([CAMP_STARS[a], CAMP_STARS[b]]);
+      }
+      if (activeEdges.length < 2) {
+        const seen = new Set(activeEdges.map(([u, v]) => `${Math.min(u.id, v.id)}-${Math.max(u.id, v.id)}`));
+        for (const u of collected) {
+          let best = null, bestD = 420;
+          for (const v of collected) {
+            if (v.id === u.id) continue;
+            const d = dist(u.x, u.y, v.x, v.y);
+            if (d < bestD) { bestD = d; best = v; }
+          }
+          if (best) {
+            const key = `${Math.min(u.id, best.id)}-${Math.max(u.id, best.id)}`;
+            if (!seen.has(key)) { seen.add(key); activeEdges.push([u, best]); }
+          }
+        }
+      }
+      const crown = state.starCollector;
+      const strength = crown ? 1 : clamp((state.starCount - 3) / 9, 0.3, 0.88);
+      const pulse = motionOn ? 0.5 + 0.5 * Math.sin(time * (crown ? 3.2 : 2.1)) : 0.65;
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 0; i < activeEdges.length; i++) {
+        const [u, v] = activeEdges[i];
+        const edgePulse = motionOn ? 0.55 + 0.45 * Math.sin(time * (crown ? 3.6 : 2.2) + i * 0.75) : 0.7;
+        ctx.strokeStyle = `rgba(255,209,102,${((crown ? 0.28 : 0.14) * strength * (0.7 + 0.3 * edgePulse)).toFixed(3)})`;
+        ctx.lineWidth = crown ? 6.5 : 4.2;
+        ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(v.x, v.y); ctx.stroke();
+        ctx.strokeStyle = crown
+          ? `rgba(255,244,196,${(0.55 + 0.3 * edgePulse).toFixed(3)})`
+          : `rgba(255,219,122,${(0.28 + 0.24 * strength * edgePulse).toFixed(3)})`;
+        ctx.lineWidth = crown ? 1.85 : 1.3;
+        ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(v.x, v.y); ctx.stroke();
+      }
+      for (const s of collected) {
+        const nodeGlow = crown ? (9 + pulse * 4) : (5.5 + strength * 2.5);
+        ctx.fillStyle = `rgba(255,209,102,${((crown ? 0.36 : 0.18) * strength).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(s.x, s.y, nodeGlow, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = crown ? '#fff6cf' : 'rgba(255,224,138,.78)';
+        ctx.beginPath(); ctx.arc(s.x, s.y, crown ? 2.6 : 1.9, 0, Math.PI * 2); ctx.fill();
+      }
+      if (crown) {
+        if (motionOn) {
+          for (let k = 0; k < 3; k++) {
+            const prog = (time * 0.95 + k * 4) % CONSTELLATION_RING.length;
+            const idx = Math.floor(prog), frac = prog - idx;
+            const a = CAMP_STARS[CONSTELLATION_RING[idx]];
+            const b = CAMP_STARS[CONSTELLATION_RING[(idx + 1) % CONSTELLATION_RING.length]];
+            const sx = a.x + (b.x - a.x) * frac, sy = a.y + (b.y - a.y) * frac;
+            ctx.fillStyle = 'rgba(255,209,102,.52)';
+            ctx.beginPath(); ctx.arc(sx, sy, 7.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fffbe6';
+            ctx.beginPath(); ctx.arc(sx, sy, 2.8, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        const apex = CAMP_STARS[8];
+        const crownRad = 22 + pulse * 8;
+        const cg = ctx.createRadialGradient(apex.x, apex.y, 2, apex.x, apex.y, crownRad);
+        cg.addColorStop(0, `rgba(255,248,205,${(0.55 + pulse * 0.22).toFixed(3)})`);
+        cg.addColorStop(0.55, `rgba(255,209,102,${(0.26 + pulse * 0.12).toFixed(3)})`);
+        cg.addColorStop(1, 'rgba(255,209,102,0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath(); ctx.arc(apex.x, apex.y, crownRad, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = `rgba(255,232,148,${(0.52 + pulse * 0.34).toFixed(3)})`;
+        ctx.lineWidth = 1.6;
+        drawStarShape(ctx, apex.x, apex.y, 12 + pulse * 2.5, 5.5 + pulse, motionOn ? time * 0.65 : 0);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     // 12 Optional Collectible Golden Stars
