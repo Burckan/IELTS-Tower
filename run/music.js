@@ -107,11 +107,116 @@ function makeKit(ctx) {
   return kit;
 }
 
+// 29.12.2026: short cues get their own lazy cache so opening the menu never
+// builds the string instruments, reverb or music scheduler.
+function cueSamples(name) {
+  const tau = 2 * Math.PI;
+  function bell(note, t, length, gain) {
+    if (t <= 0 || t >= length) return 0;
+    const p = tau * hz(note) * t;
+    const env = Math.min(1, t / 0.004) * (1 - t / length) ** 2;
+    return gain * env * (Math.sin(p) + 0.23 * Math.sin(2.008 * p) * Math.exp(-16 * t));
+  }
+  switch (name) {
+    case 'move':
+      return sound(0.035, t => 0.085 * Math.sin(Math.PI * t / 0.035) * Math.sin(tau * t * (680 + 110 * t / 0.035)));
+    case 'select':
+      return sound(0.18, t => bell(74, t, 0.18, 0.091) + bell(81, t, 0.18, 0.065));
+    case 'shield':
+      return sound(0.54, t => bell(78, t, 0.48, 0.073) + bell(81, t - 0.018, 0.49, 0.06)
+        + bell(86, t - 0.036, 0.50, 0.054) + bell(98, t - 0.11, 0.36, 0.019));
+    case 'relic':
+      return sound(0.78, t => bell(74, t, 0.42, 0.08) + bell(78, t - 0.078, 0.42, 0.077)
+        + bell(81, t - 0.156, 0.42, 0.073) + bell(86, t - 0.234, 0.54, 0.077));
+    case 'roar':
+      return sound(1.36, t => {
+        const p = tau * t * (68 - 8 * t / 1.36);
+        const swell = Math.sin(Math.PI * (t / 1.36) ** 0.72) ** 2;
+        const brass = Math.sin(2 * p) + 0.62 * Math.sin(3.014 * p) + 0.34 * Math.sin(5 * p);
+        return swell * (0.16 * Math.sin(p) + 0.074 * brass * swell);
+      });
+    case 'slash':
+    case 'crit': {
+      let low = 0, high = 0;
+      const crit = name === 'crit';
+      return sound(crit ? 0.48 : 0.32, t => {
+        const sweep = Math.exp(-((t - 0.057) ** 2) * 650);
+        high += (random() - high) * (0.21 + 0.68 * sweep);
+        low += (high - low) * (0.055 + 0.32 * sweep);
+        const wind = (high - low) * Math.min(1, t / 0.008) * sweep * 0.29;
+        return wind + bell(86, t - 0.056, 0.26, 0.061)
+          + (crit ? bell(90, t - 0.066, 0.32, 0.053) + bell(93, t - 0.078, 0.4, 0.045) : 0);
+      });
+    }
+  }
+}
+
 export function createMusic(getContext) {
-  let ctx = null, out = null, comp = null, kit = null, kitFor = null, dry = null, wet = null, timer = null;
+  let ctx = null, out = null, bus = null, kit = null, kitFor = null, dry = null, wet = null, timer = null;
+  const cues = new Map();
   let step = 0, next = 0, level = 0, target = 0.25, quiet = 1, singing = false, feverOn = false;
   let rainWanted = false, rainNodes = null;
   let drone = null;
+
+  function ensureAudio() {
+    try {
+      const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
+      const nextCtx = getContext ? getContext() : (ctx && ctx.state !== 'closed' ? ctx : Audio && new Audio());
+      if (!nextCtx || nextCtx.state === 'closed') return false;
+      if (nextCtx !== ctx) {
+        ctx = nextCtx;
+        bus = null;
+        cues.clear();
+      }
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume()?.catch(() => {});
+    } catch (_) { return false; }
+    if (!bus) {
+      let comp = null;
+      if (typeof ctx.createDynamicsCompressor === 'function') {
+        try {
+          comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -14;
+          comp.knee.value = 18;
+          comp.ratio.value = 3.5;
+          comp.attack.value = 0.006;
+          comp.release.value = 0.18;
+          comp.connect(ctx.destination);
+        } catch (_) { comp = null; }
+      }
+      bus = { node: comp || ctx.destination, comp, users: 0 };
+    }
+    return true;
+  }
+
+  // A cue can overlap the soundtrack's fade-out or a quick stop/start.
+  function releaseBus(b) {
+    if (!b || --b.users > 0) return;
+    try { b.comp?.disconnect(); } catch (_) {}
+    if (bus === b) bus = null;
+  }
+  function cue(name) {
+    if (!ensureAudio()) return;
+    if (!cues.has(name)) {
+      const data = cueSamples(name), buffer = ctx.createBuffer(1, data.length, RATE);
+      buffer.getChannelData(0).set(data);
+      cues.set(name, buffer);
+    }
+    const src = ctx.createBufferSource(), gain = ctx.createGain(), b = bus;
+    src.buffer = cues.get(name);
+    gain.gain.value = quiet;
+    src.connect(gain); gain.connect(b.node);
+    b.users++;
+    src.onended = () => {
+      try { src.disconnect(); gain.disconnect(); } catch (_) {}
+      releaseBus(b);
+    };
+    try {
+      src.start(ctx.currentTime);
+    } catch (_) {
+      try { src.disconnect(); gain.disconnect(); } catch (_) {}
+      releaseBus(b);
+    }
+  }
 
   // 29.12.2026: keep the guardian under the spoken sentence. Both oscillators
   // share the music's ducking gain and compressor, even during the release.
@@ -270,24 +375,17 @@ export function createMusic(getContext) {
     while (next < ctx.currentTime + 0.18) { level += (target - level) * (target > level ? 0.2 : 0.12); beat(next); next += 60 / BPM / 4; }
   }
   return {
+    menuMove() { cue('move'); },
+    menuSelect() { cue('select'); },
+    slash(crit = false) { cue(crit ? 'crit' : 'slash'); },
+    shield() { cue('shield'); },
+    bossRoar() { cue('roar'); },
+    relic() { cue('relic'); },
     start() {
-      if (timer) return;
-      ctx = getContext();
-      if (!ctx) return;
+      if (timer || !ensureAudio()) return;
       if (kitFor !== ctx) { kit = makeKit(ctx); kitFor = ctx; }
-      comp = null;
-      if (typeof ctx.createDynamicsCompressor === 'function') {
-        try {
-          comp = ctx.createDynamicsCompressor();
-          comp.threshold.value = -14;
-          comp.knee.value = 18;
-          comp.ratio.value = 3.5;
-          comp.attack.value = 0.006;
-          comp.release.value = 0.18;
-          comp.connect(ctx.destination);
-        } catch (_) { comp = null; }
-      }
-      out = ctx.createGain(); out.gain.value = 0; out.connect(comp || ctx.destination);
+      bus.users++;
+      out = ctx.createGain(); out.gain.value = 0; out.connect(bus.node);
       out.gain.linearRampToValueAtTime(0.75 * quiet, ctx.currentTime + 1.2);
       const band = ctx.createGain(); band.gain.value = 0.72; band.connect(out); // the effects below go straight to out
       dry = ctx.createGain(); dry.connect(band);
@@ -302,13 +400,13 @@ export function createMusic(getContext) {
       sentinel(false);
       stopRainNodes();
       if (out) {
-        const o = out, c = comp;
-        out = null; comp = null;
+        const o = out, b = bus;
+        out = null;
         o.gain.cancelScheduledValues(ctx.currentTime);
         o.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
         setTimeout(() => {
           try { o.disconnect(); } catch (_) {}
-          if (c) try { c.disconnect(); } catch (_) {}
+          releaseBus(b);
         }, 900);
       }
     },

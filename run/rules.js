@@ -9,7 +9,14 @@ export const RETRY_AFTER = 3;            // other gates in between, so the playe
 export const REVIEW_EVERY = 4;           // every fourth gate can be a question that is due for review today
 export const MAX_LABEL = 26;             // longer linkers do not fit on a gate or a phone button
 export const PACES = { calm: 1.5, steady: 1.1, fast: 0.78 };
-const LEVEL_ORDER = { easy: ['easy', 'default', 'hard'], default: ['default', 'easy', 'hard'], hard: ['hard', 'default', 'easy'] };
+const LEVEL_ORDER = {
+  easy: ['easy', 'default', 'hard'], default: ['default', 'easy', 'hard'],
+  hard: ['hard', 'default', 'easy'], extreme: ['extreme', 'hard', 'default', 'easy'],
+};
+export function runLevel(level) {
+  // 29.12.2026 — Medium is stored as "default" in existing runs and in the question bank.
+  return typeof level === 'string' && Object.hasOwn(LEVEL_ORDER, level) ? level : 'default';
+}
 
 const key = s => String(s || '').toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
 const fits = o => o.length <= MAX_LABEL && !o.startsWith('[');
@@ -46,7 +53,15 @@ export function threeOptions(q, { sameFunction = () => false, rng = Math.random,
 export class Run {
   constructor({ items, level = 'default', due = [], recent = [], sameFunction, rng = Math.random }) {
     this.items = items.filter(isPlayable);
-    this.level = LEVEL_ORDER[level] ? level : 'default';
+    this.level = runLevel(level);
+    this.extreme = level === 'extreme';
+    if (this.extreme) {
+      // 29.12.2026 — The Observatory and Citadel carry the Band 8–9 material.
+      // Borrow those questions from the first gate, keeping the climb and reviews intact.
+      const hard = this.items.filter(q => q.d === 'hard' || q.d === 'extreme');
+      const advanced = hard.filter(q => q.c >= 4 || q.band >= 8 || q.d === 'extreme');
+      this.challenges = advanced.length ? advanced : hard;
+    }
     this.byId = new Map(this.items.map(q => [q.id, q]));
     this.due = due.filter(id => this.byId.has(id));
     this.recent = new Set(recent);
@@ -56,7 +71,7 @@ export class Run {
     this.lanes = [];
     this.retries = [];                   // [{ q, at, missed }]
     this.missed = [];
-    this.hearts = HEARTS;
+    this.hearts = this.extreme ? 2 : HEARTS;
     this.passed = 0;                     // right answers: this is the climb
     this.asked = 0;
     this.streak = 0;
@@ -101,17 +116,17 @@ export class Run {
   }
 
   fresh() {
-    const open = this.items.filter(q => q.c === this.chapter && !this.used.has(q.id));
+    const source = this.challenges?.length ? this.challenges : this.items.filter(q => q.c === this.chapter);
+    const open = source.filter(q => !this.used.has(q.id));
     for (const avoidRecent of [true, false]) {
       for (const d of LEVEL_ORDER[this.level]) {
         const pool = open.filter(q => q.d === d && !(avoidRecent && this.recent.has(q.id)));
         if (pool.length) return pool[Math.floor(this.rng() * pool.length)];
       }
     }
-    // A very long run has used the whole chapter: start it again.
-    const again = this.items.filter(q => q.c === this.chapter);
-    again.forEach(q => this.used.delete(q.id));
-    return again[Math.floor(this.rng() * again.length)];
+    // A very long run has used the whole pool: start it again.
+    source.forEach(q => this.used.delete(q.id));
+    return source[Math.floor(this.rng() * source.length)];
   }
 
   answer(lane, { swift = false, topic } = {}) {
@@ -126,8 +141,7 @@ export class Run {
       this.passed += 1;
       this.streak += 1;
       this.bestStreak = Math.max(this.bestStreak, this.streak);
-      const points = 100 + 20 * Math.min(5, this.streak - 1) + (swift ? 50 : 0);
-      this.score += points;
+      const points = this.award(100 + 20 * Math.min(5, this.streak - 1) + (swift ? 50 : 0));
       const heartBack = !!g.retryOf && this.hearts < HEARTS;
       if (heartBack) this.hearts += 1;
       return { ok: true, points, swift, heartBack, newChapter: this.chapter > before ? this.chapter : 0, summit: this.passed === SUMMIT_GATES, bonus: this.streak % 3 === 0, fever: this.fever, feverStart: this.streak === FEVER_STREAK };
@@ -143,10 +157,15 @@ export class Run {
     return { ok: false, chosen, hadStreak, comesBack, over: this.over };
   }
 
-  coin() { this.coins += 1; this.score += this.fever ? 10 : 5; }
+  award(base) {
+    const points = this.extreme ? base * 2 : base;
+    this.score += points;
+    return points;
+  }
+  coin() { this.coins += 1; this.award(this.fever ? 10 : 5); }
   // 29.12.2026: a missed gate costs a heart but never skips the chapter guardian.
   isSentinelGate(gateNum = this.passed + 1) { return gateNum > 0 && gateNum % GATES_PER_CHAPTER === 0; }
-  recordSentinel() { this.sentinels += 1; this.score += 50; }
-  recordVault() { this.vaults += 1; this.score += 30; }
-  recordAcrobat() { this.acrobats += 1; this.score += 25; }
+  recordSentinel() { this.sentinels += 1; return this.award(50); }
+  recordVault() { this.vaults += 1; return this.award(30); }
+  recordAcrobat() { this.acrobats += 1; return this.award(25); }
 }

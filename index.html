@@ -3464,6 +3464,10 @@
   <canvas id="fx-canvas" class="fixed inset-0 pointer-events-none z-50 hidden"></canvas>
 
   <main id="app-root" class="max-w-7xl mx-auto p-3 sm:p-5 space-y-5">
+    <button id="btn-ps-title" type="button" class="ps-return-btn hidden" hidden aria-label="Title Menu" title="Return to Title Menu">
+      <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      <span>Title Menu</span>
+    </button>
     <!-- Whisper-Slim Floating Atelier Top Bar -->
     <header class="atelier-nav">
       <div class="flex items-center gap-2.5 min-w-0">
@@ -10340,12 +10344,53 @@
     checkResumeBanner();
     renderRunCard();
     renderCampCard();
+
+    // PlayStation RPG Title Menu boot (loads camp/camp.css + camp/ps-menu.js lazily)
+    (function bootPsTitleMenu() {
+      const returnBtn = document.getElementById('btn-ps-title');
+      let menuPromise = null;
+      const ensureCampCss = () => {
+        if (document.getElementById('camp-css')) return Promise.resolve();
+        return new Promise((resolve) => {
+          const css = Object.assign(document.createElement('link'), { id: 'camp-css', rel: 'stylesheet', href: 'camp/camp.css' });
+          css.onload = () => resolve();
+          css.onerror = () => { css.remove(); resolve(); };
+          document.head.appendChild(css);
+        });
+      };
+      const openPsMenu = async () => {
+        if (!menuPromise) {
+          menuPromise = (async () => {
+            const [, mod] = await Promise.all([ensureCampCss(), import('./camp/ps-menu.js')]);
+            return mod.createTowerPsMenu(window.towerHost);
+          })().catch(() => {
+            menuPromise = null;
+            const app = document.getElementById('app-root');
+            if (app) { app.inert = false; app.removeAttribute('aria-hidden'); }
+            document.body.classList.remove('run-open', 'ps-menu-open');
+            return null;
+          });
+        }
+        const menu = await menuPromise;
+        if (menu) menu.show();
+        return menu;
+      };
+      if (returnBtn) {
+        returnBtn.addEventListener('click', () => {
+          getAudioCtx();
+          playTone('tick');
+          openPsMenu();
+        });
+      }
+      window.towerHost.openTitle = openPsMenu;
+      openPsMenu();
+    })();
   </script>
   <script>
     // ==================== INSTALLABLE APP ====================
     // Offline support (service worker), an "Install app" button, the offline-download progress and the update notice.
     (function installableApp() {
-      const APP_BUILD = 'd9e72f3c7d';
+      const APP_BUILD = '3ef16ab232';
       const ua = navigator.userAgent || '';
       const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       const isMacSafari = !isIOS && /Macintosh/.test(ua) && /Version\/\d+.*Safari\//.test(ua) && !/Chrome|Chromium|Edg\/|Firefox|OPR\//.test(ua);

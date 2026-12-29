@@ -1,11 +1,21 @@
 // Tower Run: a three-lane 3D runner where the gap in the sentence is a gap in the stairs, and the right linker builds the bridge.
 // The rules live in rules.js, the 3D picture in world.js, the music in music.js. This file joins them to the screen and the controls.
 // `host` (window.towerHost in index.html) lends the game's questions, voice, sounds, review list and career record.
-import { Run, HEARTS, GATES_PER_CHAPTER, SUMMIT_GATES, readingSeconds } from './rules.js';
+import { Run, HEARTS, GATES_PER_CHAPTER, SUMMIT_GATES, readingSeconds, runLevel } from './rules.js';
 import { createWorld, LANES, LANE_COLORS, GAP } from './world.js';
 import { createMusic } from './music.js';
 
 const SAVE = 'ielts_tower_run_v1';
+const DIFFICULTY = 'ielts_tower_difficulty_v1';
+const EXTREME_PACE = 1.22;
+const EXTREME_BADGE = '<span class="tr-extreme" style="justify-self:center;padding:2px 7px;border:1px solid var(--gold);border-radius:99px;background:#871632;color:#ffe694;font-size:11px;font-weight:800;letter-spacing:.05em;line-height:1.2">EXTREME</span>';
+
+// 29.12.2026 — Respect the shared setting first, then an existing offline run preference.
+function initialLevel(saved) {
+  let level;
+  try { if (typeof localStorage !== 'undefined') level = localStorage.getItem(DIFFICULTY); } catch {}
+  return runLevel(level ?? saved ?? 'medium');
+}
 const ICON = {
   pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>',
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -25,7 +35,7 @@ export function openTowerRun(host) {
   if (open) return open;
   const saved = (() => { try { return JSON.parse(host.load(SAVE)) || {}; } catch (_) { return {}; } })();
   const prefs = {
-    level: saved.level || 'default',
+    level: initialLevel(saved.level),
     pace: saved.pace || 'steady',
     music: saved.music !== false,
     weather: saved.weather === 'rain' ? 'rain' : 'clear',
@@ -49,7 +59,7 @@ export function openTowerRun(host) {
     <canvas aria-hidden="true"></canvas>
     <div class="tr-top" data-hud hidden>
       <div class="tr-bar">
-        <div class="tr-hearts" role="img"></div>
+        <div style="display:grid;gap:2px;flex:none"><div class="tr-hearts" role="img"></div>${EXTREME_BADGE}</div>
         <div class="tr-climb"><b></b><i><span></span></i></div>
         <div class="tr-score"><b>0</b><span></span></div>
         <div class="tr-env">
@@ -98,9 +108,10 @@ export function openTowerRun(host) {
     bossBar.hidden = !active;
     music.sentinel?.(active);
     if (shattered) {
-      run.recordSentinel();
+      const points = run.recordSentinel();
       world.shatterSentinel();
       music.shatter?.();
+      return points;
     } else world.setSentinel(active, gateS);
   }
 
@@ -153,12 +164,12 @@ export function openTowerRun(host) {
   syncEnv();
   function awardAcrobat(s, lat, h) {
     lastCleanJump = -99; lastCleanSlide = -99;
-    run.recordAcrobat();
+    const points = run.recordAcrobat();
     $('.tr-score b').textContent = run.score.toLocaleString('en-GB');
     world.burst(s, lat, h, '#ffd76a', 22, 6.2, 0.62);
     world.burst(s, lat, h + 0.25, '#4cc9ff', 22, 5.8, 0.58);
     if (music.whoosh) music.whoosh();
-    flash('ACROBAT COMBO! +25', 'is-acro');
+    flash(`ACROBAT COMBO! +${points}`, 'is-acro');
   }
   const show = on => root.querySelectorAll('[data-hud]').forEach(e => { e.hidden = !on; });
   const tone = (t, n) => host.tone(t, n);
@@ -194,7 +205,7 @@ export function openTowerRun(host) {
     recent.push(gate.q.id); save();
     phase = 'approach'; chosen = -1; sprint = false; clock = 0; bonus = false;
     lastCleanJump = -99; lastCleanSlide = -99;
-    seconds = readingSeconds(gate.q, prefs.pace);
+    seconds = readingSeconds(gate.q, prefs.pace) / (run.extreme ? EXTREME_PACE : 1);
     gateS = world.gateSpot(me.s + REACH);
     world.setGates(gateS, gate.options);
     guardian(run.isSentinelGate());
@@ -259,8 +270,7 @@ export function openTowerRun(host) {
     const swift = clock < seconds * SWIFT;
     const lane = chosen, q = gate.q, right = q.o[0], res = run.answer(lane, { swift, topic: host.topic(q) });
     if (!res) return;
-    const shattered = isSentinel && res.ok;
-    if (isSentinel) guardian(false, shattered);
+    const sentinelPoints = isSentinel && guardian(false, res.ok);
     host.record(q, res.ok, run.streak, gate.retryOf ? (gate.retryOf.id === q.id ? 'same' : 'sibling') : '', res.chosen);
     tip('');
     world.verdict(lane, gate.right);
@@ -282,10 +292,10 @@ export function openTowerRun(host) {
         host.summit(run.missed.length === 0);
         for (let i = 0; i < 9; i++) world.burst(gapEnd + 6 + i * 9, LANES[i % 3] * 1.3, 5 + (i % 4) * 1.4, ['#ffd76a', '#ffffff', ...LANE_COLORS][i % 5], 30, 8, 1.5 + i * 0.25);
       }
-      if (shattered) {
+      if (sentinelPoints) {
         const milestone = res.summit ? 'You reached the Citadel! The stairs go on.' : res.newChapter ? host.chapters[res.newChapter - 1].name : '';
         const extra = res.feverStart ? 'BAND 9 FEVER! 2× coins' : res.heartBack ? 'You won a heart back' : bonus ? 'Bonus gauntlet' : '';
-        flash('SENTINEL SHATTERED! +50', [milestone, extra].filter(Boolean).join(' · '), 'is-acro');
+        flash(`SENTINEL SHATTERED! +${sentinelPoints}`, [milestone, extra].filter(Boolean).join(' · '), 'is-acro');
       }
       else if (res.feverStart) flash('BAND 9 FEVER!', '5 in a row · 2× coins on every stair');
       else if (res.heartBack) flash('You won a heart back', `+${res.points}`);
@@ -366,7 +376,7 @@ export function openTowerRun(host) {
     world.setGates(g, ['However', 'Therefore', 'Although']); world.openGap(g); world.pickGate(-1);
     openPanel('title', `<h2>Tower <em>Run</em></h2>
       <p class="tr-lead">The stairs have gaps, and so do the sentences. Run through the gate with the right linker to build the bridge.</p>
-      <div class="tr-set"><fieldset><legend>Level</legend>${pills('level', [['easy', 'Easy'], ['default', 'Medium'], ['hard', 'Hard']])}</fieldset>
+      <div class="tr-set" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))"><fieldset><legend>Level</legend>${pills('level', [['easy', 'Easy'], ['default', 'Medium'], ['hard', 'Hard'], ['extreme', 'Extreme']])}</fieldset>
       <fieldset><legend>Reading time</legend>${pills('pace', [['calm', 'Long'], ['steady', 'Normal'], ['fast', 'Short']])}</fieldset></div>
       <div class="tr-row is-lead"><button type="button" class="tr-go" data-do="start">Start running</button>${best.score ? `<p class="tr-note" style="align-self:center">Your best: ${best.score.toLocaleString('en-GB')} points, ${best.passed} gate${best.passed === 1 ? '' : 's'}</p>` : ''}</div>
       `, '.tr-go');
@@ -377,6 +387,7 @@ export function openTowerRun(host) {
     vaulting = false;
     badgesBefore = host.badges().length;
     run = new Run({ items: host.items(), level: prefs.level, due: host.due(), recent, sameFunction: host.sameFunction });
+    $('.tr-bar .tr-extreme').hidden = !run.extreme;
     world.closeGaps(1e9);
     Object.assign(me, { s: 3, lat: 0, lane: 1, v: 6, h: 0, vy: 0, slide: 0, mode: 'run' });
     feverActive = false; stretchTime = 0; lastCleanJump = -99; lastCleanSlide = -99;
@@ -429,7 +440,7 @@ export function openTowerRun(host) {
     const chips = [...seen.values()].sort((a, b) => Number(a.ok) - Number(b.ok)).slice(0, 8);
     const reviewHtml = chips.length ? `<div class="tr-review"><p class="tr-rule">Linker breakdown${run.acrobats ? ` · ${run.acrobats} acrobat combo${run.acrobats === 1 ? '' : 's'}` : ''}</p><div class="tr-review-list">${chips.map(ch => `<span class="tr-chip ${ch.ok ? 'is-ok' : 'is-miss'}"${ch.topic ? ` title="${esc(ch.topic)}"` : ''}>${ch.ok ? '✓' : '✕'} ${esc(ch.linker)}</span>`).join('')}</div></div>` : '';
     if (newBest && run.passed > 0) tone('victory');
-    openPanel('full', `<h2>${run.passed >= SUMMIT_GATES ? 'You climbed past the Citadel' : run.passed === 0 ? 'The first gate is the hardest' : `You climbed to the ${esc(c.name)}`}</h2>
+    openPanel('full', `${run.extreme ? EXTREME_BADGE : ''}<h2>${run.passed >= SUMMIT_GATES ? 'You climbed past the Citadel' : run.passed === 0 ? 'The first gate is the hardest' : `You climbed to the ${esc(c.name)}`}</h2>
       <dl class="tr-nums"><div><dt>Gates</dt><dd>${run.passed}</dd></div><div><dt>Best streak</dt><dd>${run.bestStreak}</dd></div><div><dt>Coins</dt><dd>${run.coins}</dd></div><div><dt>Score</dt><dd>${run.score.toLocaleString('en-GB')}</dd></div></dl>
       ${newBest && run.passed > 0 ? '<p class="tr-note">Your best score so far.</p>' : best.score ? `<p class="tr-rule">Your best: ${best.score.toLocaleString('en-GB')}</p>` : ''}
       ${badges.length ? `<p class="tr-note">New badge${badges.length > 1 ? 's' : ''}: ${badges.map(esc).join(', ')}</p>` : ''}
@@ -476,6 +487,7 @@ export function openTowerRun(host) {
     } else if (b.dataset.do) actions[b.dataset.do]();
     else if (b.dataset.set) {
       prefs[b.dataset.set] = b.dataset.value; save(); tone('tick');
+      if (b.dataset.set === 'level') host.save(DIFFICULTY, prefs.level === 'default' ? 'medium' : prefs.level);
       b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     } else if (b.dataset.toggle) {
       const k = b.dataset.toggle, v = k === 'music' ? (prefs.music = !prefs.music) : host.toggle(k);
@@ -541,7 +553,7 @@ export function openTowerRun(host) {
       clock += dt;
       const d = gateS - me.s, jog = REACH / seconds;
       // Nobody loses a heart for reading slowly: without a choice the climber stops in front of the gates and waits.
-      want = sprint ? 38 : chosen >= 0 ? 15 : Math.min(jog, Math.max(0, (d - 9) * 0.6));
+      want = chosen >= 0 ? (sprint ? 38 : 15) * (run.extreme ? EXTREME_PACE : 1) : Math.min(jog, Math.max(0, (d - 9) * 0.6));
       if (chosen < 0 && d < 10 && tipEl.hidden) tip('Choose a gate');
       // The lane change has to be finished at the gate, however late the tap came.
       if (chosen >= 0 && d < 5 && Math.abs(LANES[chosen] - me.lat) > 0.9) want = 3;
@@ -587,13 +599,13 @@ export function openTowerRun(host) {
       for (const pad of world.pads) if (!pad.hit && me.h <= 0.26 && Math.abs(pad.s - me.s) < 0.92 && Math.abs(pad.lat - me.lat) < 1.16) {
         pad.hit = true; vaulting = true;
         me.slide = 0; me.vy = 14.2; me.h = Math.max(me.h, 0.12);
-        run.recordVault(); world.jump(); music.whoosh?.();
+        const points = run.recordVault(); world.jump(); music.whoosh?.();
         if (!reduced) {
           world.burst(pad.s, pad.lat, 0.42, '#4cc9ff', 32, 6.6, 0.74);
           world.burst(pad.s, pad.lat, 0.86, '#ffd166', 19, 5.2, 0.58);
         }
         $('.tr-score b').textContent = run.score.toLocaleString('en-GB');
-        flash('SKY VAULT! +30', 'is-vault');
+        flash(`SKY VAULT! +${points}`, 'is-vault');
       }
       for (const c of world.coins) if (!c.taken && Math.abs(c.s - me.s) < 0.9 && Math.abs(c.lat - me.lat) < 1.3 && Math.abs((c.h || 0) - me.h) < 1.5) {
         c.taken = true; run.coin(); music.coin(coinRow++ % 6);
