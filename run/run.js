@@ -58,6 +58,7 @@ export function openTowerRun(host) {
         </div>
         <button type="button" class="tr-icon" data-do="pause" aria-label="Pause">${ICON.pause}</button>
       </div>
+      <div class="tr-boss-bar" role="status" hidden><b>COHESION SENTINEL</b> · <span>CHAPTER GUARDIAN</span></div>
       <div class="tr-say"><span class="tr-kind"></span><button type="button" class="tr-icon" data-do="listen" aria-label="Read the sentence aloud">${ICON.listen}</button><p class="tr-text" aria-live="polite"></p></div>
       <div class="tr-tip" hidden></div>
       <div data-flash aria-live="polite"></div>
@@ -67,6 +68,7 @@ export function openTowerRun(host) {
   const $ = q => root.querySelector(q);
   const [canvas, panel, sayBox, textEl, kindEl, tipEl, flashEl, lanesBox, slideBtn, weatherBtn, cameraBtn] = ['canvas', '.tr-panel', '.tr-say', '.tr-text', '.tr-kind', '.tr-tip', '[data-flash]', '.tr-lanes', '[data-slide]', '[data-do="weather"]', '[data-do="camera"]'].map($);
   const laneBtns = [...root.querySelectorAll('.tr-lane[data-lane]')];
+  const bossBar = $('.tr-boss-bar');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let world;
@@ -87,6 +89,20 @@ export function openTowerRun(host) {
   let phase = 'title', run = null, gate = null, gateS = 0, seconds = 0, clock = 0, chosen = -1, sprint = false, stretchEnd = 0, bonus = false;
   let paused = false, failClock = 0, coinRow = 0, footstep = 0, badgesBefore = 0, topInset = 0, bottomInset = 0, chapterShown = 1;
   let feverActive = false, stretchTime = 0, lastCleanJump = -99, lastCleanSlide = -99;
+  let isSentinel = false, vaulting = false;
+
+  // 29.12.2026: capture the guardian before answer() advances the chapter. On a
+  // miss the next question still guards that same step, without carrying over audio.
+  function guardian(active, shattered = false) {
+    isSentinel = active;
+    bossBar.hidden = !active;
+    music.sentinel?.(active);
+    if (shattered) {
+      run.recordSentinel();
+      world.shatterSentinel();
+      music.shatter?.();
+    } else world.setSentinel(active, gateS);
+  }
 
   const flash = (text, small = '', cls = '') => {
     if (!cls && /^is-[a-z0-9-]+$/i.test(small)) { cls = small; small = ''; }
@@ -181,6 +197,8 @@ export function openTowerRun(host) {
     seconds = readingSeconds(gate.q, prefs.pace);
     gateS = world.gateSpot(me.s + REACH);
     world.setGates(gateS, gate.options);
+    guardian(run.isSentinelGate());
+    world.setPads([]);
     world.openGap(gateS);
     kindEl.textContent = gate.retryOf ? 'Second chance: win a heart back' : gate.review ? 'From your review list' : `Gate ${run.passed + 1}`;
     drawSentence(null);
@@ -241,6 +259,8 @@ export function openTowerRun(host) {
     const swift = clock < seconds * SWIFT;
     const lane = chosen, q = gate.q, right = q.o[0], res = run.answer(lane, { swift, topic: host.topic(q) });
     if (!res) return;
+    const shattered = isSentinel && res.ok;
+    if (isSentinel) guardian(false, shattered);
     host.record(q, res.ok, run.streak, gate.retryOf ? (gate.retryOf.id === q.id ? 'same' : 'sibling') : '', res.chosen);
     tip('');
     world.verdict(lane, gate.right);
@@ -259,10 +279,14 @@ export function openTowerRun(host) {
       syncFever(run.fever);
       tone(res.newChapter || res.summit ? 'chapter' : swift ? 'fast' : 'correct', run.streak);
       if (res.summit) {
-        flash('You reached the Citadel', 'The stairs go on. How far can you climb?'); host.summit(run.missed.length === 0);
+        host.summit(run.missed.length === 0);
         for (let i = 0; i < 9; i++) world.burst(gapEnd + 6 + i * 9, LANES[i % 3] * 1.3, 5 + (i % 4) * 1.4, ['#ffd76a', '#ffffff', ...LANE_COLORS][i % 5], 30, 8, 1.5 + i * 0.25);
       }
-      else if (res.newChapter) flash(host.chapters[res.newChapter - 1].name, `Chapter ${host.chapters[res.newChapter - 1].numeral}`);
+      if (shattered) {
+        const milestone = res.summit ? 'You reached the Citadel! The stairs go on.' : res.newChapter ? host.chapters[res.newChapter - 1].name : '';
+        const extra = res.feverStart ? 'BAND 9 FEVER! 2× coins' : res.heartBack ? 'You won a heart back' : bonus ? 'Bonus gauntlet' : '';
+        flash('SENTINEL SHATTERED! +50', [milestone, extra].filter(Boolean).join(' · '), 'is-acro');
+      }
       else if (res.feverStart) flash('BAND 9 FEVER!', '5 in a row · 2× coins on every stair');
       else if (res.heartBack) flash('You won a heart back', `+${res.points}`);
       else if (bonus) flash(`${run.streak} in a row`, 'Bonus gauntlet: jump over books (↑) and slide under arches (↓)');
@@ -283,18 +307,21 @@ export function openTowerRun(host) {
 
   // Coins show the line to run; on bonus stairs alternate jumpable book piles and slide-under overhead arches.
   function layCoins(from) {
-    const coins = [], books = [], arches = [];
+    const coins = [], books = [], arches = [], pads = [];
     let lane = me.lane;
     coinRow = 0;
     if (!bonus) for (let i = 0; i < 6; i++) coins.push({ s: from - 9 + i * 3.1, lat: LANES[lane] });
     else {
       for (let part = 0; part < 4; part++) {
         const s = from + 4 + part * 21;
-        for (let i = 0; i < 4; i++) coins.push({ s: s + i * 2, lat: LANES[lane] });
+        for (let i = 0; i < 4; i++) coins.push({ s: s + i * 2, lat: LANES[lane], h: part === 0 && i === 3 ? 1.95 : 0 });
         if (part < 3) {
           if (part % 2 === 0) {
-            books.push({ s: s + 11, lane });
-            for (let i = 0; i < 3; i++) coins.push({ s: s + 9 + i * 2, lat: LANES[lane], h: i === 1 ? 1.75 : 1.3 });
+            // At 19 units/s the pad crests eight units later. Leave the second
+            // jump manual so the quick jump/slide combination is still playable.
+            if (part === 0) pads.push({ s: s + 3, lane });
+            books.push({ s: s + 11, lane, double: part === 0 });
+            for (let i = 0; i < 3; i++) coins.push({ s: s + 9 + i * 2, lat: LANES[lane], h: part === 0 ? (i === 1 ? 3.14 : 2.82) : (i === 1 ? 1.75 : 1.3) });
             books.push({ s: s + 11, lane: (lane + 1) % 3 });
             // Quick combo follow-up: overhead arch right after landing on Fever / part 2!
             if (part === 2) {
@@ -310,7 +337,7 @@ export function openTowerRun(host) {
         lane = (lane + 1 + Math.floor(Math.random() * 2)) % 3;
       }
     }
-    world.setCoins(coins); world.setBooks(books); world.setArches(arches);
+    world.setCoins(coins); world.setBooks(books); world.setArches(arches); world.setPads(pads);
   }
 
   // ---------- panels ----------
@@ -329,6 +356,7 @@ export function openTowerRun(host) {
 
   function title() {
     phase = 'title'; run = null; show(false); closePanel();
+    guardian(false); world.setPads([]); vaulting = false;
     feverActive = false; if (music.fever) music.fever(false);
     stretchTime = 0; lastCleanJump = -99; lastCleanSlide = -99;
     Object.assign(me, { s: 3, lat: 0, lane: 1, v: 0, h: 0, vy: 0, slide: 0, mode: 'run' });
@@ -346,6 +374,7 @@ export function openTowerRun(host) {
   }
   function start() {
     closePanel(); show(true); runs += 1; save();
+    vaulting = false;
     badgesBefore = host.badges().length;
     run = new Run({ items: host.items(), level: prefs.level, due: host.due(), recent, sameFunction: host.sameFunction });
     world.closeGaps(1e9);
@@ -381,6 +410,7 @@ export function openTowerRun(host) {
   }
   function finish() {
     phase = 'over'; show(false); hush();
+    guardian(false); world.setPads([]);
     feverActive = false; if (music.fever) music.fever(false);
     music.rain?.(false);
     music.stop(); flashEl.innerHTML = '';
@@ -419,6 +449,7 @@ export function openTowerRun(host) {
     } else {
       closePanel(); last = 0;
       if (prefs.music && host.config.sound) music.start();
+      music.sentinel?.(isSentinel);
       music.rain?.(host.config.sound && prefs.weather === 'rain');
       feverActive = !!(run && run.fever);
       if (music.fever) music.fever(feverActive);
@@ -545,7 +576,7 @@ export function openTowerRun(host) {
     if (me.h > 0) {
       me.vy -= (me.vy < 0 ? 35.5 : 32) * dt;
       me.h += me.vy * dt;
-      if (me.h <= 0) { me.h = 0; me.vy = 0; world.land(); if (music.land) music.land(); else music.step(); }
+      if (me.h <= 0) { me.h = 0; me.vy = 0; vaulting = false; world.land(); if (music.land) music.land(); else music.step(); }
     }
     if (me.slide > 0) me.slide = Math.max(0, me.slide - dt);
     footstep += me.v * dt;
@@ -553,12 +584,23 @@ export function openTowerRun(host) {
 
     if (phase === 'bridge' || phase === 'stretch') {
       stretchTime += dt;
+      for (const pad of world.pads) if (!pad.hit && me.h <= 0.26 && Math.abs(pad.s - me.s) < 0.92 && Math.abs(pad.lat - me.lat) < 1.16) {
+        pad.hit = true; vaulting = true;
+        me.slide = 0; me.vy = 14.2; me.h = Math.max(me.h, 0.12);
+        run.recordVault(); world.jump(); music.whoosh?.();
+        if (!reduced) {
+          world.burst(pad.s, pad.lat, 0.42, '#4cc9ff', 32, 6.6, 0.74);
+          world.burst(pad.s, pad.lat, 0.86, '#ffd166', 19, 5.2, 0.58);
+        }
+        $('.tr-score b').textContent = run.score.toLocaleString('en-GB');
+        flash('SKY VAULT! +30', 'is-vault');
+      }
       for (const c of world.coins) if (!c.taken && Math.abs(c.s - me.s) < 0.9 && Math.abs(c.lat - me.lat) < 1.3 && Math.abs((c.h || 0) - me.h) < 1.5) {
         c.taken = true; run.coin(); music.coin(coinRow++ % 6);
         world.burst(c.s, c.lat, 1.4 + (c.h || 0), '#ffd76a', 9, 3, 0.45);
         $('.tr-score b').textContent = run.score.toLocaleString('en-GB');
       }
-      for (const b of world.books) if (!b.hit && Math.abs(b.s - me.s) < 0.9 && Math.abs(LANES[b.lane] - me.lat) < 1.5) {
+      for (const b of world.books) if (!b.hit && Math.abs(b.s - me.s) < (b.double ? 1.85 : 0.9) && Math.abs(LANES[b.lane] - me.lat) < 1.5) {
         if (me.h < 0.7) {
           if (!b.cleared) { world.kick(b); world.shake(0.6); me.v *= 0.35; coinRow = 0; tone('tick'); } // books cost time and coins, never a heart
         } else if (!b.cleared) {
@@ -568,7 +610,7 @@ export function openTowerRun(host) {
           else {
             $('.tr-score b').textContent = run.score.toLocaleString('en-GB');
             world.burst(b.s, LANES[b.lane], 1.1 + me.h * 0.4, '#ffd76a', 18, 5, 0.55);
-            flash('CLEAN JUMP! +15');
+            if (!vaulting) flash('CLEAN JUMP! +15');
           }
         }
       }
@@ -590,14 +632,17 @@ export function openTowerRun(host) {
     }
   }
 
-  const inset = { top: 0, bottom: 0 };
+  const inset = { top: 0, bottom: 0 }, view = {};
   let last = 0, raf = 0, slow = 0, frames = 0, titleInset = 0;
   function render(dt) {
     const it = phase === 'title' || !run ? 0 : 1;
     inset.top += (topInset * it - inset.top) * Math.min(1, dt * 5);
     inset.bottom += ((it ? bottomInset : titleInset) - inset.bottom) * Math.min(1, dt * 5);
     world.setInset(inset.top, inset.bottom);
-    world.update(dt, { s: me.s, lat: me.lat, h: me.h, vy: me.vy, slide: me.slide > 0 ? Math.min(1, me.slide / 0.14) : 0, speed: me.v, pull: me.pull || 0, mode: me.mode, title: phase === 'title', sprint: sprint && phase === 'approach', fever: !!(run && run.fever) });
+    view.s = me.s; view.lat = me.lat; view.h = me.h; view.vy = me.vy;
+    view.slide = Math.min(1, me.slide / 0.14); view.speed = me.v; view.pull = me.pull || 0;
+    view.mode = me.mode; view.title = phase === 'title'; view.sprint = sprint && phase === 'approach'; view.fever = !!run?.fever;
+    world.update(dt, view);
   }
   function frame(t) {
     raf = requestAnimationFrame(frame);
@@ -639,7 +684,9 @@ export function openTowerRun(host) {
   if (document.fonts && document.fonts.load) document.fonts.load('700 100px Fraunces').then(() => { if (phase === 'title' && root.isConnected) world.setGates(world.gateSpot(18), ['However', 'Therefore', 'Although']); }).catch(() => {});
   raf = requestAnimationFrame(frame);
 
-  open = { hold: false, close, get run() { return run; }, get gate() { return gate; }, get phase() { return phase; }, get weather() { return prefs.weather; }, get cameraView() { return prefs.camera; }, me, pick, go, jump, slide, setWeather, setCameraView, world, step(dt) { if (phase !== 'title' && phase !== 'over') advance(dt); render(dt); } };
+  open = { hold: false, close, get run() { return run; }, get gate() { return gate; }, get phase() { return phase; }, get weather() { return prefs.weather; }, get cameraView() { return prefs.camera; },
+    get isSentinel() { return isSentinel; }, get pads() { return world.pads; },
+    me, pick, go, jump, slide, setWeather, setCameraView, world, step(dt) { if (phase !== 'title' && phase !== 'over') advance(dt); render(dt); } };
   window.__run = open;
   return open;
 }

@@ -44,6 +44,13 @@ body.run-open #ambient-backdrop, body.run-open #fx-canvas, body.run-open #milest
 .tr-icon:not(:disabled):active { transform: scale(.94); }
 .tr-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
+.tr-top > .tr-boss-bar { width: auto; max-width: min(100%, 600px); justify-self: center; }
+.tr-boss-bar { pointer-events: none; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; min-height: 34px; padding: 5px 16px; border-radius: 999px; background: linear-gradient(105deg, rgba(48, 22, 92, .92) 0%, rgba(12, 18, 48, .94) 48%, rgba(62, 42, 18, .92) 100%); border: 1.5px solid rgba(255, 209, 102, .68); color: #ffe799; font-size: 13px; font-weight: 800; letter-spacing: .04em; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 8px 24px -8px rgba(8, 6, 30, .82), 0 0 22px -4px rgba(154, 102, 255, .52), 0 0 14px -4px rgba(255, 209, 102, .45), inset 0 1px 0 rgba(255, 238, 178, .32); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); animation: tr-boss-in .24s cubic-bezier(.22, 1, .36, 1) backwards; }
+.tr-boss-bar b, .tr-boss-bar strong { font-family: var(--font-display); font-weight: 800; color: #ffd166; text-shadow: 0 0 10px rgba(255, 209, 102, .55); }
+.tr-boss-bar span, .tr-boss-bar small { color: #9ce6ff; font-weight: 700; text-shadow: 0 0 8px rgba(76, 201, 255, .45); }
+.tr-boss-bar i { display: inline-block; width: 92px; height: 7px; border-radius: 99px; background: rgba(6, 10, 28, .72); border: 1px solid rgba(255, 209, 102, .38); overflow: hidden; flex: none; }
+.tr-boss-bar i > b, .tr-boss-bar i > span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #9b6bff 0%, #4cc9ff 50%, #ffd166 100%); box-shadow: 0 0 8px rgba(76, 201, 255, .7); transition: width .32s cubic-bezier(.22, 1, .36, 1); }
+
 .tr-say { pointer-events: auto; background: var(--glass); border-radius: 18px; padding: 13px 16px 14px; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; box-shadow: 0 10px 30px -12px rgba(2, 5, 20, .8); }
 .tr-kind { font-size: 13px; font-weight: 700; color: var(--soft); align-self: center; }
 .tr-say .tr-icon { width: 36px; height: 36px; margin: -4px -6px 0 0; background: rgba(150, 175, 230, .16); }
@@ -58,6 +65,8 @@ body.run-open #ambient-backdrop, body.run-open #fx-canvas, body.run-open #milest
 .tr-flash small { display: block; font-family: var(--font-sans); font-size: max(.5em, 14px); font-weight: 700; color: #fff; }
 .tr-flash.is-acro { padding: 5px 18px; border-radius: 99px; background: linear-gradient(100deg, rgba(255, 209, 102, .28) 0%, rgba(16, 28, 66, .92) 30%, rgba(12, 38, 72, .92) 70%, rgba(76, 201, 255, .3) 100%); border: 2px solid #ffd166; color: #fff6d6; text-shadow: 0 2px 0 rgba(4, 8, 24, .72), 0 0 16px rgba(255, 209, 102, .88), 0 0 28px rgba(76, 201, 255, .8); box-shadow: 0 10px 30px -6px rgba(76, 201, 255, .62), 0 0 24px -2px rgba(255, 209, 102, .68), inset 0 0 14px rgba(76, 201, 255, .28); animation: tr-acro-pop 2s cubic-bezier(.2, 1.18, .34, 1) both; }
 .tr-flash.is-acro small { color: #b7eeff; text-shadow: 0 1px 6px rgba(4, 8, 24, .88); }
+.tr-flash.is-vault { padding: 6px 20px; border-radius: 99px; background: linear-gradient(100deg, rgba(76, 201, 255, .36) 0%, rgba(10, 32, 68, .94) 28%, rgba(20, 36, 78, .94) 72%, rgba(255, 209, 102, .36) 100%); border: 2px solid #6be0ff; color: #eefcff; letter-spacing: .02em; text-shadow: 0 2px 0 rgba(4, 10, 28, .78), 0 0 16px rgba(76, 201, 255, .92), 0 0 30px rgba(255, 209, 102, .85); box-shadow: 0 12px 34px -6px rgba(76, 201, 255, .74), 0 0 26px -2px rgba(255, 209, 102, .68), inset 0 0 18px rgba(107, 224, 255, .38); animation: tr-vault-pop 2.1s cubic-bezier(.18, 1.24, .32, 1) both; }
+.tr-flash.is-vault small { color: #ffe694; text-shadow: 0 1px 8px rgba(4, 8, 24, .9); }
 
 .tr-lanes { position: absolute; inset: auto 0 0; padding: 0 max(10px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 840px; margin: 0 auto; }
 .tr-lanes.is-bonus { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -137,22 +146,25 @@ body.run-open #ambient-backdrop, body.run-open #fx-canvas, body.run-open #milest
   #tower-run .tr-lane { min-height: 88px; }
 }
 @media (max-height: 520px) { /* a phone on its side */
-  .tr-top { gap: 5px; } .tr-say { padding: 8px 14px; } .tr-text { font-size: 16px; line-height: 1.4; } .tr-kind { display: none; } .tr-text { grid-area: 1 / 1; align-self: center; } .tr-say .tr-icon { grid-area: 1 / 2; margin: 0; }
+  .tr-top { gap: 5px; } .tr-boss-bar { min-height: 28px; padding: 3px 12px; font-size: 12px; } .tr-say { padding: 8px 14px; } .tr-text { font-size: 16px; line-height: 1.4; } .tr-kind { display: none; } .tr-text { grid-area: 1 / 1; align-self: center; } .tr-say .tr-icon { grid-area: 1 / 2; margin: 0; }
   #tower-run .tr-lane { min-height: 56px; padding: 6px 8px; font-size: 16px; } #tower-run .is-title h2 { font-size: 44px; } .tr-lead { font-size: 15px; }
 }
 body.projector-mode .tr-text, #tower-run.is-big .tr-text { font-size: clamp(22px, 2.6vw, 38px); }
 #tower-run.is-big .tr-lane { font-size: clamp(18px, 2.2vw, 32px); }
+#tower-run.is-big .tr-boss-bar { font-size: 16px; padding: 7px 20px; }
 #tower-run.is-big .tr-top > *, #tower-run.is-big .tr-lanes { max-width: 1240px; }
 @keyframes tr-pop { 0% { transform: scale(.3); } 55% { transform: scale(1.5); } }
 @keyframes tr-up { from { transform: translateY(26px); opacity: 0; } }
 @keyframes tr-rise { 0% { transform: translateY(16px) scale(.85); opacity: 0; } 12%, 74% { transform: none; opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
 @keyframes tr-acro-pop { 0% { transform: translateY(18px) scale(.76); opacity: 0; } 14% { transform: translateY(-2px) scale(1.08); opacity: 1; } 24%, 74% { transform: none; opacity: 1; } 100% { transform: translateY(-16px) scale(.98); opacity: 0; } }
+@keyframes tr-vault-pop { 0% { transform: translateY(24px) scale(.72); opacity: 0; } 14% { transform: translateY(-6px) scale(1.1); opacity: 1; } 26%, 74% { transform: translateY(-2px) scale(1); opacity: 1; } 100% { transform: translateY(-22px) scale(.98); opacity: 0; } }
+@keyframes tr-boss-in { 0% { opacity: 0; transform: scale(.96); } 100% { opacity: 1; transform: none; } }
 @keyframes tr-fever-shimmer { 0%, 52% { transform: translateX(-120%); } 100% { transform: translateX(140%); } }
 @keyframes tr-tip-in { 0% { opacity: 0; transform: translateY(-6px) scale(.92); } 68% { opacity: 1; transform: translateY(0) scale(1.03); } 100% { opacity: 1; transform: none; } }
 @keyframes tr-slide-in { 0% { opacity: 0; transform: translateY(10px) scale(.92); } 100% { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   #tower-run, #tower-run *, #tower-run *::before, #tower-run *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition: none !important; }
-  .tr-flash, .tr-flash.is-acro, .tr-tip, #tower-run .tr-slide-btn, #tower-run.is-fever .tr-bar::after, .tr-top.is-fever .tr-bar::after, .tr-bar.is-fever::after { animation: none !important; }
+  .tr-flash, .tr-flash.is-acro, .tr-flash.is-vault, .tr-boss-bar, .tr-tip, #tower-run .tr-slide-btn, #tower-run.is-fever .tr-bar::after, .tr-top.is-fever .tr-bar::after, .tr-bar.is-fever::after { animation: none !important; }
   #tower-run.is-fever .tr-bar::after, .tr-top.is-fever .tr-bar::after, .tr-bar.is-fever::after { display: none; }
   .tr-icon:hover, .tr-icon:active, #tower-run button.tr-env:hover, #tower-run button.tr-env:active, #tower-run .tr-env button:hover, #tower-run .tr-env button:active, #tower-run .tr-lane:not(.is-picked):hover, #tower-run .tr-lane:not(.is-picked):active, #tower-run .tr-lane.is-picked:active, #tower-run .tr-slide-btn:hover, #tower-run .tr-slide-btn:active, #tower-run .tr-go:hover, #tower-run .tr-go:active, #tower-run .tr-alt:hover, #tower-run .tr-alt:active { transform: none !important; }
   .tr-clouds { display: none !important; }

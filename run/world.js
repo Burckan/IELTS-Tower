@@ -3,18 +3,22 @@
 // right of its middle, `h` the height above it. Because the staircase is a perfect helix, one segment can be reused
 // for ever: only its angle and height change.
 import * as T from './three.js';
+import { buildScholarHero, readScholarSpec, buildCohesionSentinel, buildUpdraftPad } from './models3d.js';
 
 export const LANES = [-3.3, 0, 3.3];
 export const GAP = 12;                     // length of the missing piece of stairs after each gate
 export const LANE_COLORS = ['#4cc9ff', '#ffd166', '#c79bff'];
 const R = 90, SEG = 12, STEPS = 10, STEP = SEG / STEPS, SLOPE = 0.16, RISE = STEP * SLOPE, HALF = 5.3;
-const VISIBLE = 12;
+const VISIBLE = 12, TAU = Math.PI * 2;
 
 export const groundY = s => s * SLOPE + RISE * 0.6;
 const at = (s, lat, y) => { const a = s / R, r = R + lat; return [r * Math.cos(a), y, -r * Math.sin(a)]; };
+function position(target, s, lat, y) {
+  const a = s / R, r = R + lat;
+  return target.set(r * Math.cos(a), y, -r * Math.sin(a));
+}
 export function place(obj, s, lat = 0, h = 0) {
-  const p = at(s, lat, s * SLOPE + h);
-  obj.position.set(p[0], p[1], p[2]);
+  position(obj.position, s, lat, s * SLOPE + h);
   obj.rotation.y = s / R;
 }
 const rand = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -127,26 +131,55 @@ function wallGeometry(seed) {
       g.bar(s0 + 0.04, s1 - 0.04, d - 0.3, d, h0 + 0.05, h0 + 2.15, mul(c, 0.8), { faces: 't' });
     }
   }
-  // Tall lit windows with a pointed head.
-  const pane = (h0, h1, k) => {
-    const half = 1.35, lat = L + 0.08, lead = mul(WARM, k * 0.18);
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) {
-      const a = 6 - half + (i * half) / 2, b = a + half / 2, y0 = h0 + (j * (h1 - h0)) / 5, y1 = y0 + (h1 - h0) / 5;
-      const bright = k * (0.75 + rand(i * 3 + j * 11 + seed * 7 + h0) * 0.5);
-      g.bar(a + 0.05, b - 0.05, lat - 0.1, lat, y0 + 0.05, y1 - 0.05, [0, 0, 0], { glow: mul(WARM, bright), faces: 'r' });
+  // 29.12.2026: a recessed pair of lancets, leaded jewels and a rose window.
+  // Bake the tracery into each instanced wall, including the stained glass glow.
+  const glass = ['#ffa256', '#f45b67', '#fbc969', '#ce6691', '#65aede'].map(rgb);
+  const pane = (base, k) => {
+    const v = (x, y, depth) => at(6 + x, L + depth, 6 * SLOPE + base + y);
+    const face = (a, b, c, d, depth, color, glow) => g.quad(v(...a, depth), v(...b, depth), v(...c, depth), v(...d, depth), color, glow);
+    const dark = mul(STONE_DARK, 0.24), black = [0, 0, 0];
+    const arch = (x, y, w, h, border, depth, color) => {
+      for (const side of [-1, 1]) {
+        const point = (i, size) => {
+          const t = i / 8;
+          return [x + side * (w + size) * (1 - t * t), y + (h + size) * t];
+        };
+        for (let i = 0; i < 8; i++) {
+          const a = side === 1 ? i : i + 1, b = side === 1 ? i + 1 : i;
+          const p0 = point(a, 0), p1 = point(b, 0), q0 = point(a, border), q1 = point(b, border);
+          face(p0, q0, q1, p1, depth, mul(color, 1 - (i % 2) * 0.13));
+          g.quad(v(...p0, depth), v(...p1, depth), v(...p1, 0.02), v(...p0, 0.02), mul(color, 0.55));
+          face([x, p0[1]], p0, p1, [x, p1[1]], 0.057, dark);
+        }
+      }
+    };
+    arch(0, 3.28, 1.64, 2.14, 0.31, 0.33, TRIM);
+    arch(0, 3.28, 1.56, 2.02, 0.079, 0.364, GOLD);
+    face([-1.67, 0], [1.67, 0], [1.67, 3.29], [-1.67, 3.29], 0.055, dark);
+    for (const side of [-1, 1]) {
+      const x = side * 0.771;
+      arch(x, 2.83, 0.62, 0.916, 0.11, 0.216, STONE);
+      for (let j = 0; j < 5; j++) {
+        const y = 0.116 + j * 0.542;
+        for (let i = -1; i <= 1; i++) {
+          const a = x + i * 0.395, tint = glass[(j + (i ? seed : 0) + (side + 1)) % glass.length];
+          face([a - 0.176, y], [a + 0.176, y], [a + 0.176, y + 0.49], [a - 0.176, y + 0.49], 0.128, black, mul(i ? tint : WARM, k * (i ? 1.03 : 1.61)));
+        }
+        if (j % 2 === 1) face([x, y - 0.125], [x + 0.284, y + 0.245], [x, y + 0.615], [x - 0.284, y + 0.245], 0.152, black, mul(glass[1], k));
+      }
+      face([x - 0.562, 2.86], [x + 0.562, 2.86], [x, 3.65], [x, 3.65], 0.119, black, mul(WARM, k * 1.32));
+      const s = 6 + side * 1.788;
+      g.bar(s - 0.174, s + 0.174, L, L + 0.34, base - 0.15 - side * 0.286, base + 3.31 - side * 0.286, TRIM, { light: lampLight });
     }
-    g.bar(6 - half, 6 + half, lat - 0.2, lat - 0.03, h0, h1, [0, 0, 0], { glow: lead, faces: 'r' });
-    for (let i = 0; i < 6; i++) { // stepped point
-      const w = half * (1 - (i + 1) / 7), y = h1 + i * 0.32;
-      g.bar(6 - w, 6 + w, lat - 0.1, lat, y, y + 0.32, [0, 0, 0], { glow: mul(WARM, k * 0.9), faces: 'r' });
-      g.bar(6 - w - 0.5, 6 - w, L - 0.1, L + 0.3, y, y + 0.34, TRIM, { light: lampLight, faces: 'rfbt' });
-      g.bar(6 + w, 6 + w + 0.5, L - 0.1, L + 0.3, y, y + 0.34, TRIM, { light: lampLight, faces: 'rfbt' });
+    for (let i = 0; i < 10; i++) {
+      const p = (j, r) => [Math.cos(j * Math.PI / 5) * r, 4.047 + Math.sin(j * Math.PI / 5) * r];
+      face(p(i, 0.474), p(i, 0.577), p(i + 1, 0.577), p(i + 1, 0.474), 0.274, GOLD);
+      face(p(i, 0.065), p(i + 0.09, 0.453), p(i + 0.91, 0.453), p(i + 1, 0.065), 0.175, black, mul(glass[i % 2 ? 1 : 2], k * 1.46));
     }
-    g.bar(6 - half - 0.45, 6 - half, L - 0.1, L + 0.34, h0 - 0.2, h1, TRIM, { light: lampLight, faces: 'rfbt' });
-    g.bar(6 + half, 6 + half + 0.45, L - 0.1, L + 0.34, h0 - 0.2, h1, TRIM, { light: lampLight, faces: 'rfbt' });
-    g.bar(6 - half - 0.7, 6 + half + 0.7, L - 0.1, L + 0.6, h0 - 0.6, h0 - 0.2, TRIM, { light: lampLight, faces: 'rfbt' });
+    g.bar(5.91, 6.09, L, L + 0.249, base, base + 3.01, STONE, { light: lampLight });
+    g.bar(3.85, 8.15, L, L + 0.57, base - 0.45 + 2.15 * SLOPE, base + 2.15 * SLOPE, TRIM, { light: lampLight, flat: true });
   };
-  pane(5, 9.4, 0.95); pane(18, 21.6, 0.7); pane(30.4, 33.4, 0.5);
+  pane(2.05, 1.05); pane(16.3, 0.74); pane(29, 0.55);
   // Buttress with a wall lamp at each joint.
   for (const [a, b, d] of [[-0.75, 0.75, 0.42], [-0.45, 0.45, 0.72]]) g.bar(a, b, L - 0.3, L + d, -14, d > 0.5 ? 13 : 46, mul(WALL, 1.05), { light: lampLight, faces: 'rfbt' });
   g.bar(-0.95, 0.95, L - 0.3, L + 0.9, 0, 0.9, TRIM, { light: lampLight });
@@ -158,19 +191,42 @@ function wallGeometry(seed) {
   return g.build();
 }
 
-// A flying rib over the road: it rushes past overhead and gives the climb its speed.
+// Sculpted flying buttresses. A pair of projecting ribs and a gold coping
+// descend from the tower to each freestanding pinnacle beyond the parapet.
 function ribGeometry() {
-  const g = new Shape(), n = 12;
-  const x = i => -HALF - 0.3 + ((HALF * 2 + 1.1) * i) / n, y = i => 8.6 + Math.sin((i / n) * Math.PI) * 2.6;
-  for (let i = 0; i < n; i++) {
-    const v = (s, l, h) => at(s, l, h);
-    const c = mul(TRIM, 0.75 + (i % 2) * 0.14), [a, b, ya, yb] = [x(i), x(i + 1), y(i), y(i + 1)];
-    g.quad(v(-0.5, a, ya), v(-0.5, b, yb), v(-0.5, b, yb + 0.9), v(-0.5, a, ya + 0.9), c);
-    g.quad(v(0.5, a, ya), v(0.5, b, yb), v(-0.5, b, yb), v(-0.5, a, ya), mul(c, 0.7), mul(WARM, 0.1));
-    g.quad(v(0.5, b, yb), v(0.5, a, ya), v(0.5, a, ya + 0.9), v(0.5, b, yb + 0.9), c);
+  const g = new Shape(), n = 16;
+  const span = t => -HALF - 0.13 + (HALF * 2 + 1.59) * t;
+  const arch = t => 8.36 + 5.86 * Math.sqrt(1 - t * t);
+  const course = (half, offset, depth, color, glow) => {
+    for (let i = 0; i < n; i++) {
+      const v = (j, z, top) => at(z, span(j / n), arch(j / n) + offset + top * depth);
+      const a = i, b = i + 1, c = mul(color, 1 - (i % 2) * 0.105);
+      g.quad(v(a, -half, 0), v(b, -half, 0), v(b, -half, 1), v(a, -half, 1), c, glow);
+      g.quad(v(b, half, 0), v(a, half, 0), v(a, half, 1), v(b, half, 1), c, glow);
+      g.quad(v(a, half, 0), v(b, half, 0), v(b, -half, 0), v(a, -half, 0), mul(c, 0.6), glow);
+      g.quad(v(a, -half, 1), v(b, -half, 1), v(b, half, 1), v(a, half, 1), c);
+    }
+  };
+  course(0.56, 0, 1.03, STONE);
+  course(0.76, -0.15, 0.24, TRIM, mul(WARM, 0.102));
+  course(0.64, 0.19, 0.093, GOLD, mul(WARM, 0.35));
+  course(0.74, 0.964, 0.221, TRIM);
+  const pillar = (width, low, high, color, glow) => {
+    const x = HALF + 1.24;
+    g.bar(-width, width, x - width, x + width, low + width * SLOPE, high + width * SLOPE, color, { glow, flat: true });
+  };
+  pillar(0.94, -13, 1.25, STONE_DARK);
+  pillar(0.677, 1.24, 9.82, WALL);
+  pillar(0.834, 1.24, 1.72, TRIM);
+  pillar(0.873, 8.13, 8.65, TRIM);
+  pillar(0.816, 9.56, 9.81, GOLD);
+  pillar(0.571, 9.81, 10.79, [0, 0, 0], mul(WARM, 1.31));
+  pillar(0.731, 10.74, 10.91, GOLD);
+  for (let i = 0; i < 4; i++) {
+    const v = j => at(Math.sin(j * Math.PI / 2) * 1.14, HALF + 1.24 + Math.cos(j * Math.PI / 2) * 1.14, 10.91);
+    const tip = at(0, HALF + 1.24, 13.87);
+    g.quad(v(i + 1), v(i), tip, tip, i % 2 ? STONE_DARK : WALL);
   }
-  g.bar(-0.55, 0.55, HALF + 0.05, HALF + 0.95, 0, 9.6, mul(TRIM, 0.8), { light: lampLight, flat: true });
-  g.bar(-0.75, 0.75, HALF - 0.1, HALF + 1.1, 0, 1.2, TRIM, { light: lampLight, flat: true });
   return g.build();
 }
 
@@ -191,137 +247,6 @@ function slabGeometry() {
   g.bar(0.03, STEP - 0.03, -w / 2 + 0.04, w / 2 - 0.04, -0.5, 0, STONE, { ...cut, faces: 'tfblr' });
   g.bar(-0.05, 0.09, -w / 2 + 0.04, w / 2 - 0.04, -0.03, 0.025, TRIM, { ...cut, faces: 'tf' });
   return g.build();
-}
-
-// ---------- the climber ----------
-function buildClimber({ reducedMotion = false } = {}) {
-  const mat = c => new T.MeshLambertMaterial({ color: c });
-  const M = { coat: mat('#ff6f4e'), coatDark: mat('#d9502f'), trousers: mat('#3d4c8f'), boot: mat('#8a5a3c'), sole: mat('#2a1d18'), skin: mat('#f2c09a'), hat: mat('#2f4bb0'), gold: mat('#ffc83d'), pack: mat('#a9713f'), packDark: mat('#84532d'), roll: mat('#e9dcc0'), glove: mat('#2f4bb0') };
-  const lamp = new T.MeshBasicMaterial({ color: '#ffd98a' });
-  const mesh = (geo, m, parent, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
-  const joint = (parent, x, y, z) => { const g = new T.Group(); g.position.set(x, y, z); parent.add(g); return g; };
-
-  const root = new T.Group(), body = joint(root, 0, 0, 0), hips = joint(body, 0, 1.02, 0), chest = joint(hips, 0, 0.06, 0);
-  mesh(new T.CapsuleGeometry(0.25, 0.12, 4, 10), M.trousers, hips, 0, 0, 0).scale.set(1.1, 1, 0.85);
-  mesh(new T.CylinderGeometry(0.3, 0.36, 0.72, 12), M.coat, chest, 0, 0.36, 0).scale.z = 0.8;
-  mesh(new T.SphereGeometry(0.31, 12, 8), M.coat, chest, 0, 0.7, 0).scale.set(1.12, 0.62, 0.82);
-  mesh(new T.CylinderGeometry(0.375, 0.385, 0.12, 12), M.coatDark, chest, 0, 0.02, 0).scale.z = 0.82;
-  mesh(new T.TorusGeometry(0.2, 0.085, 8, 14), M.gold, chest, 0, 0.86, 0).rotation.x = Math.PI / 2;
-  const head = joint(chest, 0, 0.94, 0);
-  mesh(new T.SphereGeometry(0.29, 16, 12), M.skin, head, 0, 0.24, 0);
-  const cap = mesh(new T.SphereGeometry(0.325, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), M.hat, head, 0, 0.27, 0.02); cap.rotation.x = 0.22;
-  const band = mesh(new T.TorusGeometry(0.315, 0.055, 8, 20), M.gold, head, 0, 0.23, 0.02); band.rotation.x = Math.PI / 2 + 0.22;
-  mesh(new T.SphereGeometry(0.1, 8, 6), M.gold, head, 0, 0.62, 0.1);
-  // Backpack with a rolled map and a small lamp: this is what the player sees most.
-  const pack = joint(chest, 0, 0.42, 0.36);
-  mesh(new T.BoxGeometry(0.56, 0.62, 0.28), M.pack, pack);
-  mesh(new T.BoxGeometry(0.6, 0.2, 0.32), M.packDark, pack, 0, 0.24, 0);
-  mesh(new T.BoxGeometry(0.4, 0.24, 0.1), M.packDark, pack, 0, -0.14, 0.17);
-  mesh(new T.BoxGeometry(0.07, 0.12, 0.03), M.gold, pack, 0, 0.13, 0.17);
-  const roll = mesh(new T.CylinderGeometry(0.12, 0.12, 0.78, 10), M.roll, pack, 0, 0.45, 0); roll.rotation.z = Math.PI / 2;
-  for (const x of [-0.24, 0.24]) { const r = mesh(new T.TorusGeometry(0.125, 0.025, 6, 12), M.gold, pack, x, 0.45, 0); r.rotation.y = Math.PI / 2; }
-  const lampHang = joint(pack, 0.34, 0.06, 0.05);
-  mesh(new T.BoxGeometry(0.13, 0.19, 0.13), lamp, lampHang, 0, -0.16, 0).castShadow = false;
-  mesh(new T.ConeGeometry(0.12, 0.09, 6), M.gold, lampHang, 0, -0.03, 0);
-
-  const leg = x => {
-    const hip = joint(hips, x, -0.04, 0);
-    mesh(new T.CapsuleGeometry(0.135, 0.3, 4, 8), M.trousers, hip, 0, -0.23, 0);
-    const knee = joint(hip, 0, -0.48, 0);
-    mesh(new T.CapsuleGeometry(0.115, 0.26, 4, 8), M.trousers, knee, 0, -0.16, 0);
-    mesh(new T.CylinderGeometry(0.14, 0.15, 0.2, 10), M.boot, knee, 0, -0.32, 0);
-    mesh(new T.BoxGeometry(0.22, 0.14, 0.4), M.boot, knee, 0, -0.42, -0.07);
-    mesh(new T.BoxGeometry(0.24, 0.05, 0.42), M.sole, knee, 0, -0.5, -0.07);
-    return { hip, knee };
-  };
-  const arm = x => {
-    const sh = joint(chest, x, 0.68, 0);
-    mesh(new T.CapsuleGeometry(0.105, 0.24, 4, 8), M.coat, sh, 0, -0.17, 0);
-    const el = joint(sh, 0, -0.36, 0);
-    mesh(new T.CapsuleGeometry(0.095, 0.2, 4, 8), M.coat, el, 0, -0.13, 0);
-    mesh(new T.SphereGeometry(0.12, 8, 6), M.glove, el, 0, -0.32, 0);
-    return { sh, el };
-  };
-  const [legL, legR, armL, armR] = [leg(-0.16), leg(0.16), arm(-0.42), arm(0.42)];
-
-  // The gold scarf is a ribbon that is reshaped every frame.
-  const N = 9, scarfGeo = new T.BufferGeometry(), pos = new Float32Array(N * 2 * 3), idx = [];
-  for (let i = 0; i < N - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
-  scarfGeo.setAttribute('position', new T.BufferAttribute(pos, 3).setUsage(T.DynamicDrawUsage));
-  scarfGeo.setIndex(idx);
-  const scarfBase = new T.Color('#8a5a00'), scarfHot = new T.Color('#ffd95c');
-  const scarfMat = new T.MeshLambertMaterial({ color: '#ffc83d', side: T.DoubleSide, emissive: '#8a5a00' });
-  const scarf = new T.Mesh(scarfGeo, scarfMat);
-  scarf.frustumCulled = false;
-  chest.add(scarf);
-
-  let phase = 0, roll2 = 0, squash = 0, duck = 0, sy = 1, sv = 0, wasAir = false;
-  function pose(dt, { speed, pull = 0, air = 0, vy = 0, slide = 0, fever = 0, mode = 'run', time = 0 }) {
-    const k = Math.min(1, speed / 11), run = mode === 'run' ? k : 0;
-    duck += ((mode === 'run' && air <= 0 ? slide : 0) - duck) * Math.min(1, dt * 16);
-    phase += dt * (mode === 'run' ? (3.2 + speed * 0.72) * (1 - duck * 0.75) : 0);
-    const sw = Math.sin(phase), co = Math.cos(phase), calm = 1 - run, breathe = Math.sin(time * 2.2) * 0.03 * calm;
-    const amp = run * (air > 0 ? 0.35 : 1) * (1 - duck);
-    const set = (L, sgn) => {
-      L.hip.rotation.x = (sgn * sw * 0.98 * amp + 0.12 * run + (air > 0 ? (sgn > 0 ? 0.9 : -0.25) : 0)) * (1 - duck) + (sgn > 0 ? -1.15 : -0.45) * duck;
-      L.knee.rotation.x = -(0.12 + 1.45 * Math.max(0, sgn * co * 0.9 + 0.2) * amp + (air > 0 ? (sgn > 0 ? 1.15 : 0.7) : 0)) * (1 - duck) - (sgn > 0 ? 0.15 : 1.55) * duck;
-    };
-    set(legL, 1); set(legR, -1);
-    const armPose = (A, sgn) => {
-      A.sh.rotation.x = (-sgn * sw * 0.85 * amp + breathe) * (1 - duck) + 0.45 * duck;
-      A.sh.rotation.z = sgn * (-0.14 - 0.05 * calm) * (1 - duck) + sgn * (-0.95) * duck;
-      A.el.rotation.x = (0.25 + 1.15 * run) * (1 - duck) + 0.7 * duck;
-    };
-    armPose(armL, 1); armPose(armR, -1);
-    if (air > 0) { armL.sh.rotation.z = -1.0; armR.sh.rotation.z = 1.0; }
-    if (mode === 'teeter') { // on the edge of the gap, arms going round
-      const w = time * 11;
-      armL.sh.rotation.set(Math.sin(w) * 1.5, 0, -1.35 + Math.cos(w) * 0.5);
-      armR.sh.rotation.set(Math.cos(w) * 1.5, 0, 1.35 + Math.sin(w) * 0.5);
-      armL.el.rotation.x = armR.el.rotation.x = 0.2;
-      legL.hip.rotation.x = 0.25; legR.hip.rotation.x = -0.15;
-    }
-    if (mode === 'cheer') { armL.sh.rotation.set(0, 0, -2.7 + Math.sin(time * 9) * 0.2); armR.sh.rotation.set(0, 0, 2.7 - Math.sin(time * 9) * 0.2); }
-    roll2 += (pull - roll2) * Math.min(1, dt * 12);
-    squash = Math.max(0, squash - dt * 5);
-    if (!reducedMotion) {
-      if (air > 0 && !wasAir) { sy = Math.max(sy, 1.08); sv = Math.max(sv, 0.7); }
-      wasAir = air > 0;
-      const ty = air > 0 ? 1 + Math.max(-0.03, Math.min(0.08, vy * 0.0075)) : 1;
-      const steps = dt > 0.02 ? 2 : 1, hdt = dt / steps;
-      for (let i = 0; i < steps; i++) {
-        sv += ((ty - sy) * 260 - sv * 16.5) * hdt;
-        sy += sv * hdt;
-      }
-      sy = Math.max(0.68, Math.min(1.18, sy));
-      const sxz = 1 + (1 - sy) * 0.75;
-      root.scale.set(sxz, sy, sxz);
-    } else {
-      wasAir = air > 0;
-      root.scale.set(1, 1, 1);
-    }
-    body.position.y = Math.abs(co) * 0.11 * amp - squash * 0.07 - duck * 0.56 + breathe * 0.4;
-    body.rotation.set((-0.2 * run) * (1 - duck) + duck * 0.78 + (mode === 'teeter' ? 0.16 + Math.sin(time * 7) * 0.12 : 0), -roll2 * 0.35, -roll2 * 0.3);
-    chest.rotation.y = sw * 0.16 * amp;
-    head.rotation.x = (0.14 * run - 0.05) * (1 - duck) - 0.58 * duck; head.rotation.y = -sw * 0.1 * amp + (calm > 0.6 && mode === 'run' ? Math.sin(time * 0.8) * 0.5 : 0);
-    lampHang.rotation.x = Math.sin(phase * 1 + 1) * 0.5 * amp;
-    const wind = 0.25 + run * 0.95;
-    for (let i = 0; i < N; i++) {
-      const t = i / (N - 1), wave = Math.sin(time * (5 + run * 6) - t * 5.5) * t;
-      const z = 0.2 + t * (0.28 + 1.35 * wind), y = 0.88 - t * (0.95 - 0.95 * wind) + wave * 0.16, x = wave * 0.2 - roll2 * t * 0.7 - 0.12;
-      const w = 0.17 - t * 0.05;
-      pos.set([x - w, y + 0.03, z, x + w, y - 0.03, z], i * 6);
-    }
-    scarfGeo.attributes.position.needsUpdate = true;
-    scarfGeo.computeVertexNormals();
-    scarfMat.emissive.copy(scarfBase).lerp(scarfHot, fever);
-    scarfMat.emissiveIntensity = 1 + fever * 0.75;
-  }
-  return {
-    root, pose,
-    jump() { if (!reducedMotion) { sy = 1.08; sv = 0.75; wasAir = true; } },
-    land() { squash = 1; wasAir = false; if (!reducedMotion) { sy = 0.76; sv = -0.35; } },
-  };
 }
 
 // ---------- gates ----------
@@ -441,7 +366,7 @@ class Sparks {
   }
   add(p, v, color, size, span, gravity = 0) {
     const i = this.i; this.i = (i + 1) % this.max;
-    this.pos.set([p.x, p.y, p.z], i * 3); this.v.set([v.x, v.y, v.z], i * 3); this.col.set([color.r, color.g, color.b], i * 3);
+    p.toArray(this.pos, i * 3); v.toArray(this.v, i * 3); color.toArray(this.col, i * 3);
     this.base[i] = size; this.life[i] = this.span[i] = span; this.g[i] = gravity;
   }
   update(dt) {
@@ -451,7 +376,8 @@ class Sparks {
       for (let k = 0; k < 3; k++) this.pos[i * 3 + k] += this.v[i * 3 + k] * dt;
       this.size[i] = this.base[i] * Math.max(0, this.life[i] / this.span[i]);
     }
-    for (const n of ['position', 'color', 'size']) this.points.geometry.attributes[n].needsUpdate = true;
+    const attrs = this.points.geometry.attributes;
+    attrs.position.needsUpdate = attrs.color.needsUpdate = attrs.size.needsUpdate = true;
   }
 }
 
@@ -511,8 +437,9 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   const CLOUDS = 130, puff = (() => {
     const g = new Shape();
     for (const [x, y, z, r] of [[0, 0, 0, 1], [0.85, -0.18, 0.2, 0.68], [-0.88, -0.14, -0.12, 0.74], [0.25, 0.3, -0.5, 0.62], [-0.3, 0.1, 0.62, 0.6]]) {
-      const ball = new T.IcosahedronGeometry(r, 1).toNonIndexed().attributes.position;
+      const sphere = new T.IcosahedronGeometry(r, 1), ball = sphere.attributes.position;
       for (let i = 0; i < ball.count; i++) { const v = Math.max(-0.42 * r, ball.getY(i)); g.p.push(ball.getX(i) + x, v + y, ball.getZ(i) + z); g.c.push(1, 1, 1); g.g.push(0, 0, 0); }
+      sphere.dispose();
     }
     return g.build();
   })();
@@ -556,7 +483,28 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   });
 
   const gates = buildGates(renderer); scene.add(gates.group);
-  const climber = buildClimber({ reducedMotion }); scene.add(climber.root);
+  const climber = buildScholarHero(T, readScholarSpec()); scene.add(climber.root);
+  const sentinel = buildCohesionSentinel(T);
+  sentinel.group.visible = false; scene.add(sentinel.group);
+  const padPool = [buildUpdraftPad(T)], pose = { reducedMotion };
+  padPool[0].group.visible = false; scene.add(padPool[0].group);
+  let pads = [], cast = -1, guardianS = 0;
+  const BEAM_STEPS = 18, SHARDS = 54;
+  const beam = inst(new T.CylinderGeometry(1, 1, 1, 5), BEAM_STEPS * 2,
+    new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending }), false);
+  const shards = inst(new T.IcosahedronGeometry(1), SHARDS,
+    new T.MeshLambertMaterial({ emissive: '#c6751e', emissiveIntensity: 0.55, flatShading: true }), false);
+  const fragments = Array.from({ length: SHARDS }, (_, i) => {
+    shards.setColorAt(i, i % 6 ? moteGold : moteHot);
+    const a = TAU * i / SHARDS;
+    return { x: Math.cos(a), y: Math.sin(a), speed: 3 + rand(i + 18) * 6, spin: rand(i) * 11, depth: 4 + rand(i + 71) * 15 };
+  });
+  for (let i = 0; i < BEAM_STEPS * 2; i++) beam.setColorAt(i, i < BEAM_STEPS ? moteGold : moteCyan);
+  const source = new T.Vector3(), previous = new T.Vector3(), point = new T.Vector3(), delta = new T.Vector3(), effectScale = new T.Vector3();
+  const brass = new T.MeshLambertMaterial({ color: '#ecaa43', emissive: '#bc7325' });
+  const armillaries = inst(new T.TorusGeometry(1, 0.025, 6, 48), 6, brass, false);
+  const studs = inst(new T.IcosahedronGeometry(1), 6 * 12, new T.MeshBasicMaterial({ color: '#ffdb82' }), false);
+  const rim = new T.Matrix4(), orbitCenter = new T.Vector3();
   const glow = new T.Mesh(new T.PlaneGeometry(9, 9), new T.ShaderMaterial({ // the climber's own pool of light on the stairs
     transparent: true, depthWrite: false, blending: T.AdditiveBlending,
     uniforms: { uFever: { value: 0 } },
@@ -642,7 +590,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     g.setIndex(idx);
     return g;
   })();
-  function bookStack(s, lane, seed) {
+  function bookStack(s, lane, seed, double = false) {
     const g = new T.Group();
     let y = 0;
     for (let i = 0; i < 3; i++) {
@@ -652,9 +600,16 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       cover.castShadow = true; one.add(cover, pages);
       one.position.y = y + h / 2; one.rotation.y = (rand(seed + i * 11) - 0.5) * 0.3; y += h; g.add(one);
     }
+    if (double) {
+      // One collision and one clean-jump reward cover the two adjacent piles.
+      const rear = g.clone();
+      for (const book of g.children) { book.position.z -= 0.91; book.position.y += 0.91 * SLOPE; }
+      rear.position.set(0, -0.91 * SLOPE, 0.91);
+      rear.rotation.y = -0.12; g.add(rear);
+    }
     place(g, s, LANES[lane], RISE);
     scene.add(g);
-    return { s, lane, g, hit: false, cleared: false };
+    return { s, lane, g, double, hit: false, cleared: false };
   }
   function archBeam(s, lane) {
     const g = new T.Group();
@@ -700,35 +655,120 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   let weatherMode = 'clear', rainMix = 0, lightning = 0, lightningTimer = 4.5, justLanded = false;
   let cameraView = 'chase', camReady = false, camBack = 7.6, camHigh = 4.2, camAhead = 8, camLookY = 0.9, camLatMix = 0.55, camFovOff = 0;
   const m4 = new T.Matrix4(), q4 = new T.Quaternion(), v3 = new T.Vector3(), one = new T.Vector3(1, 1, 1), up = new T.Vector3(0, 1, 0), e3 = new T.Euler(), cloudScale = new T.Vector3();
+  const turn = new T.Quaternion(), origin = new T.Vector3(), velocity = new T.Vector3(), sparkColor = new T.Color();
   const segMatrix = k => m4.compose(v3.set(0, k * SEG * SLOPE, 0), q4.setFromAxisAngle(up, (k * SEG) / R), one);
 
+  // Two armillary spheres, three independently turning circles each. Recycle
+  // one only after it has passed the camera, with its successor hidden by fog.
+  function moveArmillaries(s, t) {
+    const first = Math.floor(s / 72);
+    let n = 0, j = 0;
+    for (let slot = 0; slot < 2; slot++) {
+      const station = (first + slot) * 72 + 58;
+      position(orbitCenter, station, HALF + 10.4, station * SLOPE + 6.6 + 0.52 * Math.sin(t * 0.43 + station));
+      for (let i = 0; i < 3; i++) {
+        const r = 5.21 - i * 0.57;
+        q4.setFromEuler(e3.set(0.42 + i * 0.92, station / R + Math.sin(t * 0.26 + i) * 0.59, t * (i % 2 ? -0.32 : 0.27), 'XYZ'));
+        rim.compose(orbitCenter, q4, effectScale.setScalar(r));
+        armillaries.setMatrixAt(n++, rim);
+        for (let k = 0; k < 12; k++) {
+          const a = k * TAU / 12;
+          v3.set(Math.sin(a), Math.cos(a), 0).applyMatrix4(rim);
+          const size = k % 3 ? 0.119 : 0.249;
+          studs.setMatrixAt(j++, m4.compose(v3, q4, effectScale.set(size, size, size * 1.82)));
+        }
+      }
+    }
+    brass.emissiveIntensity = 0.35 + 0.18 * Math.sin(t * 1.43);
+    armillaries.count = n; studs.count = j;
+    armillaries.instanceMatrix.needsUpdate = studs.instanceMatrix.needsUpdate = true;
+  }
+
+  function moveGuardian(dt, t) {
+    if (cast < 0) {
+      if (sentinel.group.visible) sentinel.update(t, 1, 0);
+      return;
+    }
+    cast += dt;
+    const target = sentinel.group.position, yaw = guardianS / R, x = Math.cos(yaw), z = Math.sin(yaw);
+    if (cast < 0.34) {
+      const reach = Math.min(1, cast / 0.117), pulse = Math.max(0, (cast - 0.117) / 0.223);
+      sentinel.update(t, 1 - pulse, pulse);
+      climber.staffGroup.getWorldPosition(source);
+      let n = 0;
+      for (let strand = 0; strand < 2; strand++) {
+        previous.copy(source);
+        const width = strand ? 0.061 : 0.095;
+        for (let j = 1; j <= BEAM_STEPS; j++) {
+          const u = j / BEAM_STEPS * reach, arc = Math.sin(Math.PI * u);
+          const twist = (strand ? 1 : -1) * Math.sin(u * TAU * 1.7 + t * 15) * 0.28 * arc;
+          point.lerpVectors(source, target, u);
+          point.x += x * twist - z * arc * 2.3;
+          point.z -= z * twist + x * arc * 2.3;
+          point.y += arc * 0.71;
+          delta.subVectors(point, previous);
+          const length = delta.length();
+          q4.setFromUnitVectors(up, delta.normalize());
+          v3.lerpVectors(previous, point, 0.5);
+          beam.setMatrixAt(n++, m4.compose(v3, q4, effectScale.set(width, length + 0.043, width)));
+          previous.copy(point);
+        }
+      }
+      beam.material.opacity = 1 - pulse * pulse;
+      beam.count = n; beam.instanceMatrix.needsUpdate = true;
+    } else { beam.count = 0; sentinel.group.visible = false; }
+    if (cast < 0.185) return;
+    const age = cast - 0.185;
+    if (age >= 1.04) { cast = -1; shards.count = 0; return; }
+    for (let i = 0; i < SHARDS; i++) {
+      const f = fragments[i], radius = 1.33 + age * f.speed, dx = f.x * radius, forward = age * f.depth;
+      v3.set(target.x + x * dx - z * forward, target.y + f.y * radius + age * (1.3 - age * 10), target.z - z * dx - x * forward);
+      q4.setFromEuler(e3.set(age * f.spin, i + age * 5, i * 0.7 + age * 9));
+      const size = (1.04 - age) * (0.11 + f.spin * 0.008);
+      shards.setMatrixAt(i, m4.compose(v3, q4, effectScale.set(size, size * 2.73, size * 0.72)));
+    }
+    shards.count = SHARDS; shards.instanceMatrix.needsUpdate = true;
+  }
+
+  const wallCounts = [0, 0];
+  function lamp(i, s, lat, h) {
+    position(v3, s, lat, s * SLOPE + h).toArray(halos.pos, i * 3);
+    HALO.toArray(halos.col, i * 3);
+    halos.size[i] = 3.4;
+  }
+  function countInstances(mesh, count) {
+    mesh.count = count;
+    mesh.instanceMatrix.needsUpdate = true;
+  }
   function layRoad(s) {
     const k0 = Math.floor((s - 13) / SEG);
     if (k0 === lastSeg && !dirty) return;
     lastSeg = k0; dirty = false;
     let r = 0, rib = 0, cl = 0, halo = 0;
-    const w = [0, 0];
+    wallCounts.fill(0);
     for (let k = k0; k < k0 + VISIBLE; k++) {
       segMatrix(k);
       if (!gaps.has(k)) road.setMatrixAt(r++, m4);
-      const v = ((k % 2) + 2) % 2; walls[v].setMatrixAt(w[v]++, m4);
+      const v = ((k % 2) + 2) % 2; walls[v].setMatrixAt(wallCounts[v]++, m4);
       if (((k % 3) + 3) % 3 === 0 && !gaps.has(k) && !gaps.has(k - 1)) ribs.setMatrixAt(rib++, m4);
       if (((k % 2) + 2) % 2 === 0) cloth.setMatrixAt(cl++, m4);
-      const put = (ls, ll, lh) => { const p = at(k * SEG + ls, ll, (k * SEG + ls) * SLOPE + lh); halos.pos.set(p, halo * 3); halos.col.set([HALO.r, HALO.g, HALO.b], halo * 3); halos.size[halo++] = 3.4; };
-      if (!gaps.has(k)) put(6, HALF + 0.25, 2.95);
-      put(0, -HALF + 0.9, 4.1);
+      if (!gaps.has(k)) lamp(halo++, k * SEG + 6, HALF + 0.25, 2.95);
+      lamp(halo++, k * SEG, -HALF + 0.9, 4.1);
     }
     for (; halo < halos.max; halo++) halos.size[halo] = 0;
-    for (const n of ['position', 'color', 'size']) halos.points.geometry.attributes[n].needsUpdate = true;
-    [[road, r], [walls[0], w[0]], [walls[1], w[1]], [ribs, rib], [cloth, cl]].forEach(([m, n]) => { m.count = n; m.instanceMatrix.needsUpdate = true; });
+    const attrs = halos.points.geometry.attributes;
+    attrs.position.needsUpdate = attrs.color.needsUpdate = attrs.size.needsUpdate = true;
+    countInstances(road, r); countInstances(ribs, rib); countInstances(cloth, cl);
+    countInstances(walls[0], wallCounts[0]); countInstances(walls[1], wallCounts[1]);
   }
 
   // The missing stairs: 30 stones that fly in (right linker) or rise a little and drop (wrong linker).
   const ease = t => 1 - (1 - t) ** 3, tint = new T.Color();
   function moveSlabs() {
     let n = 0;
-    for (const [k, gap] of gaps) {
+    for (const gap of gaps.values()) {
       if (!gap.build && !gap.fall) continue;
+      const k = gap.segment;
       for (let i = 0; i < STEPS; i++) for (let j = 0; j < 3; j++) {
         const id = i * 3 + j, a = rand(id + k), b = rand(id * 2.3 + k), late = i * 0.055 + a * 0.12;
         let t, dy, dx, tilt, hot = 0;
@@ -746,12 +786,12 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
           const rise = ease(Math.min(1, t / 0.35)), drop = Math.max(0, t - 0.5);
           dy = -(1 - rise) * 7 - drop * drop * 16; dx = (b - 0.5) * (1 - rise) * 6; tilt = (a - 0.5) * (drop * 5 + (1 - rise) * 3);
         }
-        const s = k * SEG + i * STEP, p = at(s, (j - 1) * ((HALF * 2) / 3) + dx, k * SEG * SLOPE + (i + 1) * RISE + dy);
+        const s = k * SEG + i * STEP;
+        position(v3, s, (j - 1) * ((HALF * 2) / 3) + dx, k * SEG * SLOPE + (i + 1) * RISE + dy);
         // Slab geometry is built at the road's zero angle, so take that offset out before turning it.
-        q4.setFromAxisAngle(up, s / R); v3.set(R, 0, 0).applyQuaternion(q4);
-        const turn = new T.Quaternion().setFromEuler(e3.set(tilt, 0, tilt * 0.6));
-        m4.makeTranslation(-R, 0, 0).premultiply(new T.Matrix4().makeRotationFromQuaternion(turn)).premultiply(new T.Matrix4().makeRotationFromQuaternion(q4));
-        m4.setPosition(v3.set(m4.elements[12] + p[0], m4.elements[13] + p[1], m4.elements[14] + p[2]));
+        q4.setFromAxisAngle(up, s / R).multiply(turn.setFromEuler(e3.set(tilt, 0, tilt * 0.6)));
+        v3.sub(origin.set(R, 0, 0).applyQuaternion(q4));
+        m4.compose(v3, q4, one);
         slabs.setColorAt(n, tint.setRGB(1 + hot * 2.2, 1 + hot * 1.1, 1 - hot * 0.4)); // golden while it flies, plain stone once it lies still
         slabs.setMatrixAt(n++, m4);
       }
@@ -779,6 +819,33 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     // Gates always stand just before a segment that is taken out.
     gateSpot: s => (Math.floor(s / SEG) + 1) * SEG - 3,
     setMood,
+    setSentinel(active, s = gateAt) {
+      cast = -1; beam.count = shards.count = 0;
+      sentinel.group.visible = !!active;
+      if (!active) return;
+      guardianS = s;
+      place(sentinel.group, s, 0, 8.87);
+      sentinel.update(reducedMotion ? 0 : time, 1, 0);
+    },
+    shatterSentinel() {
+      if (!sentinel.group.visible || cast >= 0) return;
+      if (reducedMotion) { sentinel.group.visible = false; return; }
+      cast = 0;
+    },
+    setPads(list) {
+      while (padPool.length < list.length) {
+        const pad = buildUpdraftPad(T); scene.add(pad.group); padPool.push(pad);
+      }
+      for (const model of padPool) model.group.visible = false;
+      pads = list.map((pad, i) => {
+        const g = padPool[i].group, lat = pad.lat ?? LANES[pad.lane ?? 1];
+        g.visible = true;
+        place(g, pad.s, lat, RISE);
+        g.rotation.set(Math.atan(SLOPE), pad.s / R, 0, 'YXZ');
+        return { ...pad, lat, hit: false, g };
+      });
+    },
+    get pads() { return pads; },
     setGates(s, texts) {
       gateAt = s;
       place(gates.group, s, 0, RISE * 0.6);
@@ -800,11 +867,11 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
         l.wantPick = i < 0 ? 0 : k === i ? 1 : 0;
       });
     },
-    openGap(s) { gaps.set(Math.floor(s / SEG) + 1, { build: null, fall: null }); dirty = true; },
+    openGap(s) { const segment = Math.floor(s / SEG) + 1; gaps.set(segment, { segment, build: null, fall: null }); dirty = true; },
     bridge(s) { const g = gaps.get(Math.floor(s / SEG) + 1); if (g) { g.build = time; g.fall = null; } },
     crumble(s) { const g = gaps.get(Math.floor(s / SEG) + 1); if (g) g.fall = time; },
     // Once the climber is well past, the loose stones become ordinary stairs again.
-    closeGaps(s) { for (const k of [...gaps.keys()]) if ((k + 1) * SEG < s - 1) { gaps.delete(k); dirty = true; } },
+    closeGaps(s) { for (const k of gaps.keys()) if ((k + 1) * SEG < s - 1) { gaps.delete(k); dirty = true; } },
     verdict(lane, right) {
       gates.lanes.forEach((l, i) => {
         l.warmMix = 0;
@@ -821,26 +888,26 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       });
     },
     setCoins(list) { coins = list.map(c => ({ ...c, taken: false })); },
-    setBooks(list) { books.forEach(b => scene.remove(b.g)); books = list.map((b, i) => bookStack(b.s, b.lane, b.s + i)); },
+    setBooks(list) { books.forEach(b => scene.remove(b.g)); books = list.map((b, i) => bookStack(b.s, b.lane, b.s + i, b.double)); },
     setArches(list) { arches.forEach(a => scene.remove(a.g)); arches = list.map(a => archBeam(a.s, a.lane)); },
     get coins() { return coins; }, get books() { return books; }, get arches() { return arches; },
     kick(b) { b.hit = true; b.v = [(rand(b.s) - 0.5) * 5, 6, 0]; b.t = 0; },
     knockArch(a) { a.hit = true; a.t = 0; },
-    jump: () => climber.jump(),
-    land() { climber.land(); justLanded = true; },
+    jump() { justLanded = false; },
+    land() { justLanded = true; },
     setWeather(mode) { weatherMode = mode === 'rain' ? 'rain' : 'clear'; },
     get weather() { return weatherMode; },
     setCameraView(mode) { cameraView = mode === 'close' || mode === 'high' ? mode : 'chase'; },
     get cameraView() { return cameraView; },
     burst(s, lat, h, color, n, power = 5, size = 0.7, gravity = 7) {
-      const c = new T.Color(color), p = new T.Vector3(...at(s, lat, s * SLOPE + h)), v = new T.Vector3();
+      const c = sparkColor.set(color), p = position(origin, s, lat, s * SLOPE + h), v = velocity;
       for (let i = 0; i < n; i++) {
         const a = Math.random() * 6.283, z = Math.random() * 2 - 1, r = Math.sqrt(1 - z * z), k = power * (0.35 + Math.random() * 0.8);
         sparks.add(p, v.set(Math.cos(a) * r * k, z * k + power * 0.4, Math.sin(a) * r * k), c, size * (0.5 + Math.random()), 0.5 + Math.random() * 0.6, gravity);
       }
     },
     shake(k) { if (!reducedMotion) shake = Math.max(shake, k); },
-    setInset(top, bottom) { inset = { top, bottom }; },
+    setInset(top, bottom) { inset.top = top; inset.bottom = bottom; },
     resize(w, h, dpr) {
       W = w; H = h; ratio = dpr;
       renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
@@ -896,7 +963,17 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       feverGlow += ((view.fever ? 1 : 0) - feverGlow) * Math.min(1, dt * 4);
       const feverPulse = feverGlow * (reducedMotion ? 1 : 0.92 + Math.sin(time * 6) * 0.08);
       place(climber.root, s, lat, RISE * 0.6 + view.h);
-      climber.pose(dt, { speed: view.speed, pull: view.pull, air: view.h, vy: view.vy || 0, slide: view.slide || 0, fever: feverPulse, mode: view.mode, time });
+      pose.speed = view.speed; pose.pull = view.pull; pose.air = view.h; pose.vy = view.vy;
+      pose.slide = view.slide; pose.fever = feverPulse; pose.mode = view.mode; pose.dt = dt; pose.landed = justLanded;
+      climber.pose(time, pose);
+      const motionTime = reducedMotion ? 0 : time;
+      moveArmillaries(s, motionTime);
+      moveGuardian(dt, motionTime);
+      for (let i = 0; i < pads.length; i++) {
+        const pad = pads[i];
+        pad.g.visible = !pad.hit && pad.s > s - 6;
+        if (pad.g.visible) padPool[i].update(motionTime);
+      }
       if (justLanded) {
         justLanded = false;
         if (!reducedMotion) this.burst(s, lat, 0.18, view.fever ? '#ffe07a' : '#d6e4ff', 6, 2.2, 0.42, 4);
@@ -953,7 +1030,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
 
       // gates (gone before a pillar can fill the picture)
       if (s > gateAt + 5.2 && !view.title) gates.group.visible = false;
-      if (gates.group.visible) gates.lanes.forEach(l => {
+      if (gates.group.visible) for (const l of gates.lanes) {
         l.power += (l.want - l.power) * Math.min(1, dt * 9);
         l.pick += (l.wantPick - l.pick) * Math.min(1, dt * 10);
         const u = l.veil.material.uniforms; u.uTime.value = time; u.uPower.value = l.power;
@@ -965,7 +1042,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
         const near = Math.max(0, Math.min(1, (gateAt - s - 5) / 7));
         l.board.material.opacity = view.title ? 1 : near * (l.faded ? 0.35 : 1); l.board.visible = view.title || near > 0.01;
         if (s > gateAt + 0.4 && view.mode !== 'teeter') { l.want = 0; l.wantPick = 0; l.power *= Math.max(0, 1 - dt * 9); }
-      });
+      }
       // floating golden-cyan arcane runes / star motes beside the staircase (accelerate into golden speed-sparks in Fever)
       moteDrift += reducedMotion ? 0 : dt * (1.1 + feverGlow * 14.5);
       for (let i = 0; i < MOTES; i++) {
@@ -996,8 +1073,8 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       let n = 0;
       for (const c of coins) {
         if (c.taken || c.s < s - 8 || c.s > s + 110) continue;
-        const p = at(c.s, c.lat, c.s * SLOPE + RISE + 1.05 + (c.h || 0) + Math.sin(time * 3 + c.s) * 0.1);
-        m4.compose(v3.set(p[0], p[1], p[2]), q4.setFromAxisAngle(up, time * 3.2 + c.s * 0.3), one);
+        position(v3, c.s, c.lat, c.s * SLOPE + RISE + 1.05 + (c.h || 0) + Math.sin(time * 3 + c.s) * 0.1);
+        m4.compose(v3, q4.setFromAxisAngle(up, time * 3.2 + c.s * 0.3), one);
         if (n < 60) coinMesh.setMatrixAt(n++, m4);
       }
       coinMesh.count = n; coinMesh.instanceMatrix.needsUpdate = true;
@@ -1007,11 +1084,12 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
 
       // clouds and hills
       const y = s * SLOPE;
-      cloudData.forEach((c, i) => {
+      for (let i = 0; i < cloudData.length; i++) {
+        const c = cloudData[i];
         const a = c.a + time * 0.004;
         m4.compose(v3.set(Math.cos(a) * c.r, y - c.d + Math.sin(time * 0.3 + c.t) * 0.6, -Math.sin(a) * c.r), q4.setFromAxisAngle(up, c.t), cloudScale.set(c.w, c.w * 0.62, c.w * 0.85));
         clouds.setMatrixAt(i, m4);
-      });
+      }
       clouds.instanceMatrix.needsUpdate = true;
 
       // camera: behind and above the climber (chase / close / high views); on the title screen it drifts round in front of the gates
@@ -1021,10 +1099,13 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       camLat += (lat - camLat) * k;
       orbit += dt;
       const preset = CAM_VIEWS[cameraView] || CAM_VIEWS.chase;
-      const wantBack = view.title ? (tall ? 8.2 : 7.4) : preset.back[ti];
-      const wantHigh = view.title ? 2.5 : preset.high[ti];
+      // Frame the crown as well as the runner while the beam crosses the arch.
+      const focus = reducedMotion ? 0 : cast >= 0 ? Math.min(1, Math.max(0, (0.76 - cast) * 2.5)) :
+        sentinel.group.visible ? Math.min(1, Math.max(0, (38 - guardianS + s) / 25)) : 0;
+      const wantBack = view.title ? (tall ? 8.2 : 7.4) : preset.back[ti] + (13 - preset.back[ti]) * focus;
+      const wantHigh = view.title ? 2.5 : preset.high[ti] + (6.83 - preset.high[ti]) * focus;
       const wantAhead = view.title ? 8 : preset.ahead;
-      const wantLookY = view.title ? 3.0 : preset.lookY[ti];
+      const wantLookY = view.title ? 3.0 : preset.lookY[ti] + (3.21 - preset.lookY[ti]) * focus;
       const wantLatMix = view.title ? (tall ? 0.72 : 0.55) : preset.lat[ti];
       const wantFovOff = view.title ? 0 : preset.fov;
       const cl = !camReady || reducedMotion ? 1 : Math.min(1, dt * 5.5);
@@ -1038,12 +1119,12 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
 
       const back = camBack, high = camHigh - (view.slide || 0) * 0.45;
       const side = view.title && !reducedMotion ? Math.sin(orbit * 0.22) * 1.6 + 1.3 : 0;
-      const eye = at(camS - back, camLat * camLatMix + side, (camS - back) * SLOPE + high + view.h * 0.25);
-      const look = at(camS + camAhead, camLat * 0.45 + (view.title ? -0.6 : 0), (camS + camAhead) * SLOPE + camLookY);
+      const eye = position(v3, camS - back, camLat * camLatMix + side, (camS - back) * SLOPE + high + view.h * 0.25);
+      const look = position(origin, camS + camAhead, camLat * 0.45 + (view.title ? -0.6 : 0), (camS + camAhead) * SLOPE + camLookY);
       shake = Math.max(0, shake - dt * 1.6);
       const j = shake * shake * 0.5;
-      camera.position.set(eye[0] + (Math.random() - 0.5) * j, eye[1] + (Math.random() - 0.5) * j, eye[2] + (Math.random() - 0.5) * j);
-      camera.lookAt(look[0], look[1], look[2]);
+      camera.position.set(eye.x + (Math.random() - 0.5) * j, eye.y + (Math.random() - 0.5) * j, eye.z + (Math.random() - 0.5) * j);
+      camera.lookAt(look);
       const wantFov = (tall ? 72 : 56) + camFovOff + (reducedMotion ? 0 : view.sprint ? 16 : (view.fever ? 5 : 0) + Math.max(0, view.speed - 11) * 0.85);
       fov += (wantFov - fov) * Math.min(1, dt * 5);
       camera.fov = fov;
@@ -1055,15 +1136,24 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       sparks.uScale.value = halos.uScale.value = (H * ratio) / (2 * Math.tan((fov * Math.PI) / 360));
       const a = s / R, c = climber.root.position;
       sun.position.set(c.x + Math.cos(a) * 9 + Math.sin(a) * 10, c.y + 19, c.z - Math.sin(a) * 9 + Math.cos(a) * 10); // from behind on the right: it lights the climber's back and the front of the steps
-      const ahead = at(s + 3, lat * 0.5, (s + 3) * SLOPE); sun.target.position.set(...ahead);
+      position(sun.target.position, s + 3, lat * 0.5, (s + 3) * SLOPE);
       if (!warm) prepare(s);
       renderer.render(scene, camera);
     },
     dispose() {
-      scene.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) { if (m.map) m.map.dispose(); m.dispose(); } });
-      bookGeo.dispose(); archChevronGeo.dispose(); moteGeo.dispose(); moteMat.dispose(); pageMat.dispose(); archPostMat.dispose(); archBeamMat.dispose(); archTrimMat.dispose();
-      landingRingGeo.dispose(); landingRingMat.dispose(); landingDiscGeo.dispose(); landingDiscMat.dispose(); rainGeo.dispose(); rainMat.dispose();
-      covers.forEach(m => m.dispose());
+      scene.remove(climber.root, sentinel.group);
+      climber.dispose(); sentinel.dispose();
+      for (const pad of padPool) { scene.remove(pad.group); pad.dispose(); }
+      // Obstacle meshes may already have left the scene. Their library and all
+      // instanced buffers need one release, including unused cover colours.
+      const resources = new Set([bookGeo, archChevronGeo, pageMat, archPostMat, archBeamMat, archTrimMat, ...covers]);
+      scene.traverse(o => {
+        if (o.isInstancedMesh) resources.add(o);
+        if (o.geometry) resources.add(o.geometry);
+        if (o.material) { if (o.material.map) resources.add(o.material.map); resources.add(o.material); }
+      });
+      for (const resource of resources) resource.dispose();
+      sun.shadow.dispose();
       renderer.dispose(); renderer.forceContextLoss();
     },
   };

@@ -65,6 +65,8 @@ export class Run {
     this.coins = 0;
     this.log = [];                       // [{ linker, ok, topic }] for every answered gate in this run
     this.acrobats = 0;
+    this.sentinels = 0;
+    this.vaults = 0;
     this.gate = null;
   }
 
@@ -142,5 +144,9 @@ export class Run {
   }
 
   coin() { this.coins += 1; this.score += this.fever ? 10 : 5; }
+  // 29.12.2026: a missed gate costs a heart but never skips the chapter guardian.
+  isSentinelGate(gateNum = this.passed + 1) { return gateNum > 0 && gateNum % GATES_PER_CHAPTER === 0; }
+  recordSentinel() { this.sentinels += 1; this.score += 50; }
+  recordVault() { this.vaults += 1; this.score += 30; }
   recordAcrobat() { this.acrobats += 1; this.score += 25; }
 }

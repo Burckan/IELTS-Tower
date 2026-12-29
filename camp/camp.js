@@ -6,6 +6,7 @@ import {
   CampState, BridgeCatchGame, ScribeGame, SkyAscent, playableContext,
 } from './rules.js';
 import { MENTORS, MentorChat } from './npc.js';
+import { openCitadelObservatory } from './citadel3d.js';
 
 const SAVE_KEY = 'ielts_tower_camp_v1';
 const W = 960, H = 640;
@@ -263,6 +264,7 @@ export function openTowerCamp(host) {
         <div class="tc-bar"><span>Sparks</span><strong data-val="sparks"></strong><span>Tea</span><strong data-val="leaves"></strong><span class="tc-star-ic" aria-label="Golden stars">★</span><strong data-val="stars"></strong></div>
         <button type="button" class="tc-bar is-quest" data-quests aria-label="Daily quests">Quests <strong data-val="quests">0/3</strong></button>
         <button type="button" class="tc-bar is-quest is-gallery" data-gallery aria-label="Citadel Gallery">Gallery <strong data-val="gallery">0/6</strong></button>
+        <button type="button" class="tc-bar is-quest tc-obs-btn" data-observatory aria-label="3D Citadel Spire Observatory (O)">3D Spire</button>
         <button type="button" class="tc-bar is-quest tc-atmo" data-atmo aria-label="Switch courtyard atmosphere (V)"><span data-atmo-icon aria-hidden="true">${ATMO_ICON('auto')}</span><strong data-val="atmo">Auto</strong></button>
       </div>
       <button type="button" class="tc-run-btn" data-run>Tower Run 3D</button>
@@ -278,7 +280,7 @@ export function openTowerCamp(host) {
         <button type="button" class="tc-act is-primary" data-do="primary" hidden></button>
         <button type="button" class="tc-act is-talk" data-do="talk" hidden></button>
       </div>
-      <p class="tc-keys">Move: WASD / Arrows or tap courtyard · Garden: Space · Zone: E · Talk: T · Quests: Q · Gallery: G · Sky: V</p>
+      <p class="tc-keys">Move: WASD / Arrows or tap courtyard · Garden: Space · Zone: E · Talk: T · Quests: Q · Gallery: G · Spire: O · Sky: V</p>
     </div>
     <div class="tc-modal-wrap" hidden></div>
   `;
@@ -401,7 +403,7 @@ export function openTowerCamp(host) {
     toastTimer = setTimeout(() => { box.hidden = true; }, 3400);
   }
 
-  let modalTick = null, modalKey = null, done = false, raf = 0, last = 0, time = 0, visualNight = targetNightFactor();
+  let modalTick = null, modalKey = null, observatory = null, done = false, raf = 0, last = 0, time = 0, visualNight = targetNightFactor();
   let moodName = 'neutral', moodHold = 0;
   const held = new Set();
   const tone = (k, n) => host.tone && host.tone(k, n);
@@ -620,6 +622,26 @@ export function openTowerCamp(host) {
       <div class="tc-row"><button type="button" class="tc-go" data-first data-done>Back to courtyard</button></div>
     `, { className: 'tc-gallery-wall' });
     box.querySelector('[data-done]').addEventListener('click', closeModal);
+  }
+
+  function openObservatory(initialTab = 'spire') {
+    if (done || observatory) return observatory;
+    held.clear();
+    player.target = null;
+    persist();
+    tone('tick');
+    observatory = openCitadelObservatory(host, {
+      initialTab,
+      onBack: next => {
+        observatory = null;
+        if (next === 'run') {
+          close('run');
+        } else if (!done) {
+          updateHud();
+        }
+      },
+    });
+    return observatory;
   }
 
   // ---------- Garden (SPACE) ----------
@@ -2504,12 +2526,14 @@ export function openTowerCamp(host) {
   $('[data-do="talk"]').addEventListener('click', e => openMentorChat(e.currentTarget.dataset.mentor));
   $('[data-quests]').addEventListener('click', openQuestBoard);
   $('[data-gallery]').addEventListener('click', openGallery);
+  $('[data-observatory]').addEventListener('click', () => openObservatory('spire'));
   $('[data-atmo]').addEventListener('click', () => setAtmosphere());
   $('[data-leave]').addEventListener('click', () => close('lobby'));
   $('[data-run]').addEventListener('click', () => close('run'));
 
   function onKeyDown(e) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (observatory) return;
     e.stopPropagation();
     if (!modalWrap.hidden) {
       if (e.key === 'Escape') { e.preventDefault(); closeModal(); return; }
@@ -2538,6 +2562,9 @@ export function openTowerCamp(host) {
     } else if (e.key === 'g' || e.key === 'G') {
       e.preventDefault();
       openGallery();
+    } else if (e.key === 'o' || e.key === 'O') {
+      e.preventDefault();
+      openObservatory('spire');
     } else if (e.key === 'v' || e.key === 'V') {
       e.preventDefault();
       setAtmosphere();
@@ -2549,6 +2576,11 @@ export function openTowerCamp(host) {
 
   function close(next = 'lobby') {
     if (done) return;
+    if (observatory) {
+      const obs = observatory;
+      observatory = null;
+      obs.close('back');
+    }
     done = true;
     cancelAnimationFrame(raf);
     window.removeEventListener('keydown', onKeyDown, true);
@@ -2571,7 +2603,7 @@ export function openTowerCamp(host) {
   last = performance.now();
   raf = requestAnimationFrame(loop);
 
-  active = { state, updateHud, openBridgeCatch, openScribeDesk, openKettle, openSkyAscent, openMentorChat, openQuestBoard, openGallery, setAtmosphere, doGarden, close };
+  active = { state, updateHud, openBridgeCatch, openScribeDesk, openKettle, openSkyAscent, openMentorChat, openQuestBoard, openGallery, openObservatory, setAtmosphere, doGarden, close };
   window.__camp = active;
   return active;
 }

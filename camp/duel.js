@@ -11,6 +11,7 @@ const reduced = () => {
   try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
   catch (_) { return false; }
 };
+const KO_STOP = 0.14, KO_DURATION = 0.68;
 let towerDuelBg = null, towerDuelBgReady = false;
 function ensureTowerDuelBg() {
   if (towerDuelBg) return;
@@ -122,6 +123,7 @@ export function openTowerDuel(host, opts = null) {
     lastPrompt = null; lastOptions = [];
     clearTimeout(victoryTimer); victoryTimer = 0;
     pauseNext = 0; shake = 0; hitStop = 0; stormTimer = 0;
+    clearFinisher();
     for (const a of anim) { a.lunge = 0; a.hurt = 0; a.special = 0; a.cast = 0; a.ko = false; }
     sparks.length = 0; floats.length = 0; bolts.length = 0; rings.length = 0;
     embers.length = 0; starbursts.length = 0; lightning.length = 0; confetti.length = 0;
@@ -138,6 +140,11 @@ export function openTowerDuel(host, opts = null) {
 
   const tone = (k, n) => host.tone && host.tone(k, n);
   let done = false, raf = 0, last = 0, time = 0, pauseNext = 0, shake = 0, hitStop = 0, bannerTimer = 1.4, stormTimer = 0, victoryTimer = 0;
+  let finisher = null;
+  function clearFinisher() {
+    finisher = null;
+    root.classList.remove('is-ko-zoom');
+  }
   let lastPrompt = null, lastOptions = [];
   const anim = [
     { baseX: 230, lunge: 0, hurt: 0, special: 0, cast: 0, castColor: '#4cc9ff', ko: false },
@@ -248,7 +255,11 @@ export function openTowerDuel(host, opts = null) {
     const btns = root.querySelectorAll('.td-pad button');
     if (!p) { btns.forEach(b => { b.disabled = true; }); return; }
     const fresh = p !== lastPrompt;
-    if (fresh) { lastPrompt = p; lastOptions = p.options.slice(); }
+    if (fresh) {
+      lastPrompt = p; lastOptions = p.options.slice();
+      // 29.12.2026 – A miss stays counterable until the next prompt, even after lock expires.
+      for (const a of anim) a.guardBreak = null;
+    }
     $('[data-sent]').innerHTML = esc(p.q.q).replace('________', '<span class="td-gap">___</span>');
     $('[data-opts]').innerHTML = p.options.map((o, i) => `<span><b>${i + 1}</b> ${esc(o)}</span>`).join('');
     btns.forEach(b => {
@@ -275,13 +286,20 @@ export function openTowerDuel(host, opts = null) {
 
   function applyOutcome(res, picked = null) {
     if (!res) return;
+    if (res.type === 'miss' || res.type === 'both-miss') {
+      anim[res.player].guardBreak = time;
+      syncHud();
+    }
     if (res.type === 'hit') {
+      // A fast counter replaces the guard callout at the same position.
+      if (res.counter && floats.at(-1)?.text === 'GUARD OPEN!') floats.pop();
       if (!res.ko) { $('[data-banner]').hidden = true; bannerTimer = 0; }
       const att = anim[res.attacker], def = anim[res.defender];
       att.lunge = 1; def.hurt = 1;
       if (res.special) att.special = 1;
-      hitStop = res.special ? 0.085 : res.crit ? 0.07 : 0.055;
-      shake = reduced() ? 0 : (res.special ? 16 : res.crit ? 12 : 8);
+      const still = reduced();
+      hitStop = still ? 0 : res.ko ? KO_STOP : res.special ? 0.085 : res.crit ? 0.07 : 0.055;
+      shake = still ? 0 : (res.special ? 16 : res.crit ? 12 : 8);
       launchBolt(res.attacker, res.defender, res);
       addRing(def.baseX, 170, res.special ? '#ffd166' : '#ffffff', res.special ? 105 : 64);
       addSparks(def.baseX, 170, res.special ? '#ffd166' : res.attacker === 0 ? '#4cc9ff' : '#ff5d73', res.special ? 46 : 26);
@@ -305,6 +323,10 @@ export function openTowerDuel(host, opts = null) {
       if (gapEl) { gapEl.textContent = res.q.o[0]; gapEl.classList.add('is-filled'); }
       if (res.ko) {
         def.ko = true;
+        if (!still) {
+          finisher = { x: def.baseX, age: 0 };
+          root.classList.add('is-ko-zoom');
+        }
         tone('victory');
         showBanner(res.matchWinner >= 0 ? `KO! ${match.fighters[res.matchWinner].name.toUpperCase()} WINS!` : `KO! ${match.fighters[res.attacker].name.toUpperCase()} TAKES ROUND ${match.round}`, 2.4);
         if (res.matchWinner >= 0) launchConfetti(56);
@@ -386,19 +408,230 @@ export function openTowerDuel(host, opts = null) {
     endWrap.querySelector('[data-back]').addEventListener('click', close);
   }
 
-  function drawFighter(f, i) {
+  function facet(color, ...xy) {
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.moveTo(xy[0], xy[1]);
+    for (let k = 2; k < xy.length; k += 2) ctx.lineTo(xy[k], xy[k + 1]);
+    ctx.closePath(); ctx.fill();
+  }
+
+  function glow(x, y, r, color) {
+    const light = ctx.createRadialGradient(x, y, 0, x, y, r);
+    light.addColorStop(0, color); light.addColorStop(1, 'transparent');
+    ctx.fillStyle = light; ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+
+  function drawCitadel(t) {
+    ctx.save();
+    // The distant stained glass drifts more slowly than the near crystal pinnacles.
+    const drift = Math.sin(t * 0.22) * 14;
+    for (let k = 0; k < 6; k++) {
+      const x = 46 + k * 164 + drift;
+      const slope = -0.45 + Math.sin(t * 0.29 + k) * 0.16;
+      ctx.save(); ctx.transform(1, 0, slope, 1, x, 0);
+      const light = ctx.createLinearGradient(-68, 0, 70, 0);
+      light.addColorStop(0, 'transparent'); light.addColorStop(0.29, '#9367fe35');
+      light.addColorStop(0.32, '#e5c0ff45'); light.addColorStop(0.36, '#7d5aea1c');
+      light.addColorStop(0.63, '#41eaff32'); light.addColorStop(0.68, '#87fff94d'); light.addColorStop(1, 'transparent');
+      facet(light, -45, -12, 45, -12, 104, 226, -104, 226);
+      ctx.restore();
+    }
+    const haze = ctx.createLinearGradient(0, 74, 0, 310);
+    haze.addColorStop(0, 'transparent'); haze.addColorStop(0.61, '#7a6ce88f'); haze.addColorStop(1, '#16123d');
+    ctx.fillStyle = haze; ctx.fillRect(-12, 74, 924, 248);
+    const spires = [24, 79, 126, 330, 373, 534, 571, 774, 815, 870];
+    for (let k = 0; k < spires.length; k++) {
+      const depth = k % 3, size = 0.38 + depth * 0.19;
+      const x = spires[k] + drift * (0.5 + depth * 0.5);
+      const y = 118 + k * 47 % 76 + Math.sin(t * 0.78 + k) * (3 + depth);
+      ctx.save(); ctx.translate(x, y); ctx.scale(size, size);
+      ctx.globalAlpha = 0.26 + depth * 0.09;
+      facet('#171f54', -19, -12, 19, -12, 14, 35, 0, 74, -14, 38);
+      facet('#5c77bd', -19, -12, 0, -12, 0, 74, -14, 38);
+      facet('#79e7ff', -25, -9, 0, -89, 25, -9, 0, 1);
+      facet('#8454dc', 0, -89, 25, -9, 0, 1);
+      facet('#daeaff', -25, -9, 0, -89, -8, -13);
+      ctx.fillStyle = '#9ae2ff'; ctx.fillRect(-7, 9, 4, 15); ctx.fillRect(4, 9, 4, 15);
+      ctx.restore();
+    }
+    ctx.translate(450, 88);
+    ctx.globalAlpha = 0.76;
+    glow(0, 0, 112, match.suddenDeath ? '#4cc9ff91' : '#ffb96069');
+    facet('#15214e', -36, 14, 36, 14, 36, 139, 0, 201, -36, 139);
+    facet('#2f437c', -36, 14, 0, 18, 0, 201, -36, 139);
+    for (const dir of [-1, 1]) {
+      ctx.save(); ctx.scale(dir, 1);
+      facet('#3b4c92', 28, 42, 63, 42, 63, 122, 28, 156);
+      facet('#1f2864', 46, 42, 63, 42, 63, 122, 46, 140);
+      facet('#64cbf4', 24, 42, 46, -9, 68, 42);
+      facet('#8067d8', 46, -9, 68, 42, 46, 47);
+      facet('#ffd166', 0, -53, 41, 15, 0, 20);
+      facet(dir > 0 ? '#c37a48' : '#ffe89e', 0, -53, 19, 14, 0, 20);
+      facet('#e8b77f', 0, 87, 31, 79, 31, 82, 0, 91);
+      facet('#63649c', 0, 159, 31, 95, 0, 201);
+      for (let j = 0; j < 3; j++) {
+        const x = 8 + j * 18, y = j === 2 ? 59 : 29 + j * 9;
+        glow(x, y + 16, 27, '#81d4ff84');
+        facet(j === 1 ? '#d6b3ff' : '#80ddff', x - 4, y + 9, x, y, x + 4, y + 9, x + 4, y + 36, x - 4, y + 36);
+        ctx.fillStyle = '#383b79'; ctx.fillRect(x - 4, y + 18, 8, 2);
+      }
+      ctx.restore();
+    }
+    facet('#fff4be', 0, -65, 4, -52, 0, -40, -4, -52);
+    glow(0, -52, 19, '#ffe487bc');
+    ctx.restore();
+  }
+
+  function drawBridges() {
+    for (const dir of [1, -1]) {
+      ctx.save();
+      if (dir < 0) { ctx.translate(900, 0); ctx.scale(-1, 1); }
+      const glass = ctx.createLinearGradient(0, 220, 0, 281);
+      glass.addColorStop(0, '#5362a3'); glass.addColorStop(0.25, '#283571'); glass.addColorStop(1, '#131c46');
+      facet('#111639', -12, 278, 405, 278, 399, 292, 346, 322, -12, 322);
+      facet('#343874', 267, 280, 402, 280, 349, 308);
+      facet(glass, -12, 223, 370, 223, 405, 280, -12, 280);
+      ctx.strokeStyle = '#94afff47'; ctx.lineWidth = 1.4; ctx.beginPath();
+      for (let j = 0; j < 8; j++) {
+        const x = j * 52;
+        ctx.moveTo(x, 223); ctx.lineTo(x + (x - 230) * 0.26, 280);
+      }
+      ctx.moveTo(-12, 242); ctx.lineTo(381, 242); ctx.moveTo(-12, 261); ctx.lineTo(393, 261); ctx.stroke();
+      ctx.strokeStyle = '#ffc666'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-12, 223); ctx.lineTo(370, 223); ctx.lineTo(405, 280); ctx.lineTo(-12, 280); ctx.stroke();
+      ctx.fillStyle = dir > 0 ? '#58cdff' : '#ff8098';
+      ctx.fillRect(-12, 285, 404, 2);
+      for (let x = 38; x < 348; x += 91) {
+        facet('#243263', x - 29, 290, x + 29, 290, x, 320);
+        facet('#d4b675', x - 5, 295, x, 290, x + 5, 295, x, 303);
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawSigil(x, dir, armed, f, t, still) {
+    ctx.save(); ctx.translate(x, 249);
+    const tint = armed ? '#ffd166' : dir > 0 ? '#54daff' : '#ff8298';
+    ctx.save(); ctx.scale(1, 0.23);
+    glow(0, 0, 123, tint + 'bd');
+    ctx.strokeStyle = tint; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, 88, 0, 2 * Math.PI); ctx.stroke();
+    ctx.rotate(t * dir * 0.36);
+    for (let k = 0; k < 12; k++) {
+      ctx.rotate(Math.PI / 6);
+      facet('#fff5d4bc', 89, 0, 98, -4, 112, 0, 98, 4);
+    }
+    ctx.restore();
+    for (let k = 0; k < 7; k++) {
+      const shine = Math.sin(t * 3 + k * 1.8);
+      ctx.fillStyle = k % 2 ? tint + '73' : '#edfaff88';
+      ctx.fillRect(-39 + 11 * shine, k * 4.1, 83 - k * 6, 1.4);
+    }
+    if (f.cast && !still) {
+      ctx.globalAlpha = f.cast;
+      glow(dir * 42, 0, 43, f.castColor);
+    }
+    ctx.restore();
+  }
+
+  function drawRunes(x, t) {
+    ctx.save(); ctx.translate(x, 242);
+    ctx.lineWidth = 2; ctx.strokeStyle = '#fff3ac'; ctx.lineJoin = 'round';
+    for (let k = 0; k < 10; k++) {
+      const p = (t * (0.32 + k % 3 * 0.05) + k * 0.618) % 1;
+      const rx = (k % 2 ? 1 : -1) * (64 + k * 17 % 51) + Math.sin(t * 1.7 + k) * 8;
+      const ry = -p * 159;
+      ctx.globalAlpha = Math.sin(p * Math.PI);
+      glow(rx, ry, 16, '#ffab1ab8');
+      ctx.beginPath(); ctx.moveTo(rx, ry - 8); ctx.lineTo(rx, ry + 8);
+      ctx.moveTo(rx - 5, ry - 5); ctx.lineTo(rx, ry + 1); ctx.lineTo(rx + 5, ry - 5);
+      if (k % 3 === 0) { ctx.lineTo(rx, ry - 9); ctx.lineTo(rx - 5, ry - 5); }
+      if (k % 3 === 1) { ctx.moveTo(rx - 4, ry + 6); ctx.lineTo(rx + 4, ry + 2); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function hexagon(r) {
+    const w = r * Math.sqrt(3) / 2;
+    ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(w, -r / 2); ctx.lineTo(w, r / 2);
+    ctx.lineTo(0, r); ctx.lineTo(-w, r / 2); ctx.lineTo(-w, -r / 2); ctx.closePath();
+  }
+
+  function drawWard(f, i, t, still) {
+    const tint = i ? '#ff879e' : '#75e6ff';
+    ctx.save(); ctx.translate(0, -16);
+    if (f.guardBreak == null) {
+      const shine = Math.sin(t * 2.8 + i);
+      const prism = ctx.createLinearGradient(-66, -60, 66, 60);
+      prism.addColorStop(0, tint + '50'); prism.addColorStop(0.51 + shine * 0.25, '#acdaff05'); prism.addColorStop(1, tint + '66');
+      hexagon(72);
+      ctx.fillStyle = prism; ctx.fill();
+      ctx.strokeStyle = tint; ctx.lineWidth = 2; ctx.globalAlpha = 0.66 + shine * 0.14; ctx.stroke();
+      ctx.strokeStyle = '#daffff88'; ctx.lineWidth = 1.2; hexagon(66); ctx.stroke();
+      for (let k = 0; k < 6; k++) {
+        facet(k % 2 ? tint + '66' : '#edffff77', 0, -72, 62, -36, 38, -39);
+        facet('#fff', 0, -78, 4, -72, 0, -66, -4, -72);
+        ctx.rotate(Math.PI / 3);
+      }
+    } else {
+      const p = still ? 1 : Math.min(1, (time - f.guardBreak) / 0.62);
+      for (let k = 0; k < 6; k++) {
+        ctx.rotate(Math.PI / 3);
+        facet('#ff766f', 0, -72, 13, -65, 0, -68, -13, -65);
+        if (p >= 1) continue;
+        for (let j = -1; j <= 1; j++) {
+          ctx.save();
+          ctx.globalAlpha = 1 - p * p;
+          ctx.translate(j * (21 + 29 * p), -65 - p * (67 + (k * 17 + j * 23 + 48) % 54));
+          ctx.rotate((k % 2 ? -1 : 1) * (p * 5 + j * 0.45));
+          glow(0, 0, 19, tint + 'b0');
+          facet(tint, -7, -7, 9, -12, 3, 12);
+          facet('#efffff', -7, -7, 9, -12, 0, -3);
+          facet('#b69aff', 0, -3, 9, -12, 3, 12);
+          ctx.restore();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawShockwave({ x, age }) {
+    const p = age / KO_DURATION, radius = 54 + 173 * (1 - (1 - p) ** 2);
+    ctx.save(); ctx.translate(x, 178);
+    ctx.globalAlpha = 1 - p;
+    glow(0, 0, radius + 84, '#83eaffec');
+    const flash = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+    flash.addColorStop(0, '#fff'); flash.addColorStop(0.58, '#b784ff40');
+    flash.addColorStop(0.92, '#82edff99'); flash.addColorStop(1, '#edfaff');
+    ctx.fillStyle = flash; ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
+    ctx.rotate(p * 0.75); ctx.strokeStyle = '#cefaff'; ctx.lineWidth = 2.6;
+    hexagon(radius * 1.16); ctx.stroke();
+    ctx.strokeStyle = '#ffe48b'; hexagon(radius * 0.88); ctx.stroke();
+    for (let k = 0; k < 6; k++) {
+      facet('#fff8da', 0, -radius - 46, 6, -radius - 9, 0, -radius + 32, -6, -radius - 9);
+      ctx.rotate(Math.PI / 3);
+    }
+    ctx.restore();
+  }
+
+  function drawFighter(f, i, t, still) {
     const dir = i === 0 ? 1 : -1;
     const hp = match.fighters[i].hp;
     const armed = !f.ko && match.fighters[i].combo >= 2;
     const dmg = hp <= 35 ? 2 : hp <= 65 ? 1 : 0;
     const x = f.baseX + dir * f.lunge * 84 - dir * f.hurt * 24;
-    const y = 198 + (f.ko ? 36 : Math.sin(time * 5 + i * 2) * 4);
+    const fall = finisher ? clamp((finisher.age - KO_STOP) / 0.34, 0, 1) : 1;
+    const y = 198 + (f.ko ? 36 * fall : Math.sin(t * 5 + i * 2) * 4);
+    drawSigil(x, dir, armed, f, t, still);
+    if (armed && !still) drawRunes(x, t);
     ctx.save(); ctx.translate(x, y);
-    if (f.ko) ctx.rotate(-dir * 1.25);
+    if (f.ko) ctx.rotate(-dir * 1.25 * fall);
     else if (dmg) ctx.rotate(-dir * dmg * 0.04);
+    if (!f.ko) drawWard(f, i, t, still);
     // Pulsing golden Band-9 Special Armed aura
     if (armed) {
-      const pulse = 0.5 + 0.5 * Math.sin(time * 7.5 + i);
+      const pulse = 0.5 + 0.5 * Math.sin(t * 7.5 + i);
       const auraR = 56 + pulse * 10;
       const ag = ctx.createRadialGradient(0, -18, 10, 0, -18, auraR);
       ag.addColorStop(0, `rgba(255,232,138,${(0.36 + pulse * 0.18).toFixed(2)})`);
@@ -411,19 +644,17 @@ export function openTowerDuel(host, opts = null) {
       ctx.beginPath(); ctx.arc(0, -16, 47 + pulse * 4, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = '#fff5cc';
       for (let k = 0; k < 3; k++) {
-        const ang = time * 3.4 * dir + k * (Math.PI * 2 / 3);
+        const ang = t * 3.4 * dir + k * (Math.PI * 2 / 3);
         ctx.beginPath(); ctx.arc(Math.cos(ang) * (47 + pulse * 4), -16 + Math.sin(ang) * (47 + pulse * 4), 3 + pulse * 1.2, 0, Math.PI * 2); ctx.fill();
       }
     }
     // Stone rune parapet with progressive siege fractures
     ctx.fillStyle = '#334078'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(-52, 22, 104, 24, 6); ctx.fill(); ctx.stroke();
-    // Protective cohesion ward aura (flickers when damaged)
-    if (!f.ko && (dmg < 2 || Math.sin(time * 18) > -0.2)) {
-      ctx.strokeStyle = i === 0 ? `rgba(76,201,255,${0.48 - dmg * 0.14})` : `rgba(255,93,115,${0.48 - dmg * 0.14})`;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(0, -10, 44, -Math.PI * 0.85, -Math.PI * 0.15); ctx.stroke();
-    }
+    facet('#617ec0', -51, 27, -45, 22, 45, 22, 51, 27, 40, 32, -40, 32);
+    facet('#15183e', -49, 32, -40, 34, 40, 34, 49, 32, 40, 45, -40, 45);
+    facet('#ffd166', -8, 36, 0, 27, 8, 36, 0, 45);
+    facet(armed ? '#fff7bf' : i ? '#d83469' : '#26afed', -5, 36, 0, 30, 5, 36, 0, 42);
     if (dmg >= 1) {
       ctx.strokeStyle = '#0a0f2c'; ctx.lineWidth = 2.8;
       ctx.beginPath(); ctx.moveTo(dir * 16, 22); ctx.lineTo(dir * 26, 33); ctx.lineTo(dir * 14, 44); ctx.stroke();
@@ -439,12 +670,19 @@ export function openTowerDuel(host, opts = null) {
       ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(dir > 0 ? 18 : -18 - w, -26, w, 40, 20); ctx.fill();
     }
     // Flowing embroidered cloak + glowing fountain-quill staff
-    const capeWave = Math.sin(time * 7 + i) * 5;
+    const capeWave = Math.sin(t * 7 + i) * 5;
     ctx.fillStyle = i === 0 ? '#ffd166' : '#3a2c6b';
     ctx.beginPath(); ctx.moveTo(-dir * 16, -20); ctx.quadraticCurveTo(-dir * 35, -14 + capeWave, -dir * 42, -2 + capeWave); ctx.lineTo(-dir * 18, -6); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = f.hurt > 0.5 ? '#fff' : i === 0 ? '#2b82c9' : '#c7344b';
+    const robe = ctx.createLinearGradient(-dir * 19, 0, dir * 19, 0);
+    robe.addColorStop(0, i ? '#761c48' : '#15407e'); robe.addColorStop(0.65, i ? '#d63859' : '#2789d3');
+    robe.addColorStop(1, i ? '#ff7d80' : '#63caff');
+    ctx.fillStyle = f.hurt > 0.5 ? '#fff' : robe;
     ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.roundRect(-20, -24, 40, 48, 12); ctx.fill(); ctx.stroke();
+    facet('#171f4c', -14, -21, 14, -21, 0, 1);
+    facet('#ffda7e', -10, -22, 10, -22, 0, -5);
+    facet('#ffffe2', 0, -9, 4, -4, 0, 1, -4, -4);
+    ctx.fillStyle = '#ffda7e'; ctx.fillRect(-19, 10, 38, 3);
     const tipX = dir * (32 + f.lunge * 12), tipY = -22 - f.lunge * 10;
     ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 4; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(dir * 16, -10); ctx.lineTo(dir * (30 + f.lunge * 12), -20 - f.lunge * 10); ctx.stroke();
@@ -486,11 +724,24 @@ export function openTowerDuel(host, opts = null) {
   }
 
   function drawArena() {
+    const isReduced = reduced(), t = isReduced ? 0 : time;
+    const dpr = Math.ceil(clamp(window.devicePixelRatio || 1, 1, 2) * 2) / 2;
+    if (canvas.width !== 900 * dpr) {
+      canvas.width = 900 * dpr;
+      canvas.height = 310 * dpr;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.save();
-    if (shake > 0.2) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    if (finisher && !isReduced) {
+      const { x, age } = finisher;
+      const phase = age < KO_STOP ? age / KO_STOP : (KO_DURATION - age) / (KO_DURATION - KO_STOP);
+      const zoom = 1 + 0.13 * Math.sin(phase * Math.PI / 2) ** 2;
+      ctx.translate(x, 182); ctx.scale(zoom, zoom); ctx.translate(-x, -182);
+    }
+    if (!isReduced && shake > 0.2 && !(finisher && hitStop > 0)) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
     const sky = ctx.createLinearGradient(0, 0, 0, 310);
     sky.addColorStop(0, '#0a0f2c'); sky.addColorStop(0.65, '#1d2b64'); sky.addColorStop(1, '#362e66');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, 900, 310);
+    ctx.fillStyle = sky; ctx.fillRect(-12, -12, 924, 334);
     if (towerDuelBgReady) {
       ctx.save(); ctx.globalAlpha = 0.28;
       ctx.drawImage(towerDuelBg, 0, -44, 900, 506);
@@ -499,7 +750,6 @@ export function openTowerDuel(host, opts = null) {
       veil.addColorStop(0, 'rgba(10,15,44,.6)'); veil.addColorStop(1, 'rgba(20,27,72,.52)');
       ctx.fillStyle = veil; ctx.fillRect(0, 0, 900, 310);
     }
-    const isReduced = reduced();
     if (match.suddenDeath) {
       const pulse = isReduced ? 0.5 : 0.5 + 0.5 * Math.sin(time * 3.2);
       const stormVeil = ctx.createLinearGradient(0, 0, 0, 236);
@@ -528,11 +778,7 @@ export function openTowerDuel(host, opts = null) {
     }
     ctx.fillStyle = 'rgba(255,244,210,.78)';
     for (let i = 0; i < 28; i++) ctx.fillRect((i * 113) % 880 + 10, 12 + (i * 37) % 135, 2.2, 2.2);
-    // Distant Citadel spire
-    ctx.fillStyle = match.suddenDeath ? 'rgba(76,201,255,.24)' : 'rgba(255,209,102,.16)';
-    ctx.beginPath(); ctx.arc(450, 88, match.suddenDeath ? 78 : 66, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#222f66'; ctx.fillRect(426, 92, 48, 138);
-    ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.moveTo(418, 92); ctx.lineTo(450, 48); ctx.lineTo(482, 92); ctx.closePath(); ctx.fill();
+    drawCitadel(t);
     if (match.suddenDeath && !isReduced && lightning.length) {
       ctx.save();
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -554,22 +800,15 @@ export function openTowerDuel(host, opts = null) {
       }
       ctx.restore();
     }
-    // Stone bridge floor with luminous golden seam
-    ctx.fillStyle = '#263264'; ctx.fillRect(0, 232, 900, 78);
-    ctx.fillStyle = '#ffd166'; ctx.fillRect(0, 232, 900, 4);
-    for (const bx of [135, 450, 765]) {
-      const g = ctx.createRadialGradient(bx, 148, 4, bx, 148, 64);
-      g.addColorStop(0, 'rgba(255,209,102,.4)'); g.addColorStop(1, 'rgba(255,209,102,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, 148, 64, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(bx, 148, 6, 0, Math.PI * 2); ctx.fill();
-    }
+    drawBridges();
+    if (finisher && !isReduced) drawShockwave(finisher);
     for (const em of embers) {
       ctx.globalAlpha = clamp(em.life / em.max, 0, 1) * 0.65;
       ctx.fillStyle = em.color;
       ctx.beginPath(); ctx.arc(em.x, em.y, em.r, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
-    drawFighter(anim[0], 0); drawFighter(anim[1], 1);
+    drawFighter(anim[0], 0, t, isReduced); drawFighter(anim[1], 1, t, isReduced);
     for (const b of bolts) {
       if (b.t < 0) continue;
       const p = clamp(b.t / b.dur, 0, 1);
@@ -641,8 +880,14 @@ export function openTowerDuel(host, opts = null) {
   }
 
   function step(dt) {
-    time += dt;
+    // 29.12.2026 – Let the camera and impact light move through hitstop while combat is frozen.
+    if (finisher) {
+      finisher.age += dt;
+      if (reduced()) { hitStop = 0; shake = 0; clearFinisher(); }
+      else if (finisher.age >= KO_DURATION) clearFinisher();
+    }
     if (hitStop > 0) { hitStop = Math.max(0, hitStop - dt); drawArena(); return; }
+    time += dt;
     shake = Math.max(0, shake - dt * 28);
     if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) $('[data-banner]').hidden = true; }
     for (const a of anim) { a.lunge = Math.max(0, a.lunge - dt * 3.4); a.hurt = Math.max(0, a.hurt - dt * 2.8); a.special = Math.max(0, a.special - dt * 2.2); a.cast = Math.max(0, a.cast - dt * 4.2); }
@@ -686,7 +931,11 @@ export function openTowerDuel(host, opts = null) {
     if (pauseNext > 0) {
       pauseNext -= dt;
       if (pauseNext <= 0 && !match.over) {
-        if (match.roundOver) { anim[0].ko = false; anim[1].ko = false; lightning.length = 0; stormTimer = 0; match.startNextRound(); showBanner(`ROUND ${match.round} — FIGHT!`, 1.4); }
+        if (match.roundOver) {
+          clearFinisher();
+          anim[0].ko = false; anim[1].ko = false; lightning.length = 0; stormTimer = 0;
+          match.startNextRound(); showBanner(`ROUND ${match.round} — FIGHT!`, 1.4);
+        }
         else match.nextPrompt();
         syncHud(); syncPrompt();
       }
@@ -739,6 +988,7 @@ export function openTowerDuel(host, opts = null) {
 
   function close() {
     if (done) return;
+    clearFinisher();
     done = true; clearTimeout(victoryTimer); cancelAnimationFrame(raf); window.removeEventListener('keydown', onKey, true);
     if (host.hush) host.hush();
     root.remove(); document.body.classList.remove('run-open');

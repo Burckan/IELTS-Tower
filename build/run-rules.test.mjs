@@ -152,3 +152,34 @@ test('recordAcrobat adds 25 points and increments the acrobats counter', () => {
   assert.equal(run.score, 50);
 });
 
+
+test('every fifth successful gate is guarded, including after a miss and beyond the summit', () => {
+  const run = newRun();
+  for (let n = -5; n <= 30; n++) {
+    assert.equal(run.isSentinelGate(n), [5, 10, 15, 20, 25, 30].includes(n), 'gate ' + n);
+  }
+  for (let i = 0; i < 4; i++) {
+    assert.equal(run.isSentinelGate(), false);
+    run.answer(run.nextGate().right);
+  }
+  assert.equal(run.isSentinelGate(), true);
+  run.answer((run.nextGate().right + 1) % 3);
+  assert.equal(run.isSentinelGate(), true);
+  run.answer(run.nextGate().right);
+  assert.equal(run.isSentinelGate(), false);
+});
+
+test('Sentinels and Sky Vaults add independent flat bonuses even during Fever', () => {
+  const run = newRun();
+  assert.deepEqual([run.sentinels, run.vaults], [0, 0]);
+  for (let i = 0; i < R.FEVER_STREAK; i++) run.answer(run.nextGate().right);
+  const before = run.score;
+  run.recordSentinel();
+  assert.deepEqual([run.sentinels, run.vaults, run.score], [1, 0, before + 50]);
+  run.recordVault();
+  assert.deepEqual([run.sentinels, run.vaults, run.score], [1, 1, before + 80]);
+  run.recordVault();
+  assert.deepEqual([run.sentinels, run.vaults, run.score], [1, 2, before + 110]);
+  assert.ok(run.fever);
+  assert.equal(run.log.length, R.FEVER_STREAK);
+});

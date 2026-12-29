@@ -111,6 +111,31 @@ export function createMusic(getContext) {
   let ctx = null, out = null, comp = null, kit = null, kitFor = null, dry = null, wet = null, timer = null;
   let step = 0, next = 0, level = 0, target = 0.25, quiet = 1, singing = false, feverOn = false;
   let rainWanted = false, rainNodes = null;
+  let drone = null;
+
+  // 29.12.2026: keep the guardian under the spoken sentence. Both oscillators
+  // share the music's ducking gain and compressor, even during the release.
+  function sentinel(on) {
+    if (on && ctx && out && !drone) {
+      const t = ctx.currentTime, bus = ctx.createGain();
+      bus.gain.setValueAtTime(0, t);
+      bus.gain.setTargetAtTime(0.038, t, 0.38);
+      bus.connect(out);
+      const tones = [hz(38), hz(50) + 0.52].map((frequency, i) => {
+        const tone = ctx.createOscillator();
+        tone.type = i ? 'sine' : 'triangle'; tone.frequency.value = frequency;
+        tone.connect(bus); tone.start(t);
+        return tone;
+      });
+      drone = { bus, tones };
+    } else if (!on && drone) {
+      const { bus, tones } = drone, t = ctx.currentTime;
+      drone = null;
+      bus.gain.setTargetAtTime(0, t, 0.052);
+      tones[1].onended = () => { for (const tone of tones) tone.disconnect(); bus.disconnect(); };
+      for (const tone of tones) tone.stop(t + 0.32);
+    }
+  }
 
   function startRainNodes() {
     if (!ctx || !out || !kit || rainNodes) return;
@@ -274,6 +299,7 @@ export function createMusic(getContext) {
     stop() {
       clearInterval(timer); timer = null;
       feverOn = false; rainWanted = false;
+      sentinel(false);
       stopRainNodes();
       if (out) {
         const o = out, c = comp;
@@ -287,6 +313,18 @@ export function createMusic(getContext) {
       }
     },
     energy(v) { target = v; },
+    sentinel,
+    shatter() {
+      if (!ctx || !out || !kit) return;
+      const t = ctx.currentTime;
+      hit(t, 0.18, 0.19, 3900, 1.1);
+      hit(t + 0.046, 0.24, 0.12, 1650, 2.6);
+      for (let i = 0; i < 5; i++) {
+        const f = hz(62) * (i + 2), at = t + i * 0.046;
+        shimmer(f, at, 0.79 - i * 0.07, 0.064 - i * 0.007);
+        shimmer(f * 2.013, at, 0.26, 0.012);
+      }
+    },
     fever(on) {
       const nextOn = !!on;
       if (nextOn === feverOn) return;
