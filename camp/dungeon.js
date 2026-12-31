@@ -58,7 +58,7 @@ const PLACING = `
   #tower-dungeon .dg-missed b { display: block; color: #ffe494; }
   #tower-dungeon .dg-missed small { display: block; color: #a8b8d6; }
   #tower-dungeon .dg-missed button { flex: none; }
-  #tower-dungeon .dg-note { position: absolute; z-index: 20; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 28px); padding: 10px 17px; border-radius: 14px; background: #16224a; border: 1px solid rgba(255, 209, 102, .55); color: #fff6dc; font-size: .88rem; font-weight: 650; text-align: center; box-shadow: 0 12px 30px -8px #000; pointer-events: none; }
+  #tower-dungeon .dg-note { position: absolute; z-index: 25; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(460px, calc(100% - 28px)); padding: 10px 17px; border-radius: 14px; background: #16224a; border: 1px solid rgba(255, 209, 102, .55); color: #fff6dc; font-size: .88rem; font-weight: 650; line-height: 1.4; text-align: center; box-shadow: 0 12px 30px -8px #000; pointer-events: none; }
   #tower-dungeon .dg-note:empty { display: none; }
   #tower-dungeon.is-flat { background: #060b18 url(art/reunion-citadel.jpg) center / cover; }
   @media (max-width: 700px), (max-height: 480px) {
@@ -67,10 +67,10 @@ const PLACING = `
     #tower-dungeon .dg-hud-btns button { min-width: 44px; }
   }
   @media (max-width: 700px) {
-    #tower-dungeon .dg-hud > .dg-floor, #tower-dungeon .dg-hud > .dg-diff, #tower-dungeon .dg-hud > .dg-gold, #tower-dungeon .dg-hud > .dg-score { padding-inline: 7px; }
+    #tower-dungeon .dg-hud > .dg-floor, #tower-dungeon .dg-hud > .dg-diff, #tower-dungeon .dg-hud > .dg-gold, #tower-dungeon .dg-hud > .dg-score, #tower-dungeon .dg-hud > .dg-streak { padding-inline: 7px; }
     #tower-dungeon .dg-hud > .dg-foe-row, #tower-dungeon .dg-relic-bar { order: 1; }
-    #tower-dungeon .dg-relic-bar { flex: 1 1 50%; flex-wrap: nowrap; overflow-x: auto; }
-    #tower-dungeon .dg-relic-bar button { flex: none; min-height: 32px; }
+    #tower-dungeon .dg-relic-bar { flex: 1 1 50%; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    #tower-dungeon .dg-relic-bar button { flex: none; min-width: 36px; min-height: 36px; }
     #tower-dungeon .dg-log { padding: 4px 13px; font-size: .8rem; }
     #tower-dungeon .dg-bottom { gap: 7px; }
     #tower-dungeon .dg-qbox { gap: 8px; }
@@ -94,6 +94,7 @@ export function openTowerDungeon(host, { difficulty = 'medium', savedRun = null,
   const bank = new Map(items.map(q => [q.id, q]));
   const music = createMusic(host.audio);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const IS_DLC = Boolean(window.__isDlcMode) || new URLSearchParams(location.search).has('dlc') || (window.self !== window.top);
 
   const app = document.getElementById('app-root');
   const backTo = document.activeElement;
@@ -111,6 +112,7 @@ export function openTowerDungeon(host, { difficulty = 'medium', savedRun = null,
       <span class="dg-diff" data-el="diff"></span>
       <span class="dg-gold" title="Gold">🪙 <b data-el="gold"></b></span>
       <span class="dg-score" title="Score"><span class="dg-wide">Score</span><span class="dg-slim">⭐</span> <b data-el="score"></b></span>
+      <span class="dg-streak" data-el="streak" hidden></span>
       <span class="dg-hp" role="img" data-el="hp"><i></i><b></b></span>
       <span class="dg-shield" data-el="shield" title="Shield stops damage. Half of what is left fades each turn."></span>
       <span class="dg-focus" role="img" data-el="focus" title="A right Linker Strike gives 1 Focus. Band 9 Spells spend it."></span>
@@ -174,17 +176,52 @@ export function openTowerDungeon(host, { difficulty = 'medium', savedRun = null,
   const key = n => (n <= 9 ? `data-key="${n}"` : '');
 
   const timers = new Set();
+  const pulseTimers = new Map();
   const later = (ms, fn) => {
     const t = setTimeout(() => { timers.delete(t); fn(); }, ms);
     timers.add(t);
   };
-  const clearTimers = () => { timers.forEach(clearTimeout); timers.clear(); };
+  const clearTimers = () => {
+    timers.forEach(clearTimeout);
+    timers.clear();
+    pulseTimers.clear();
+  };
+
+  function pulse(node, cls, ms) {
+    if (!node || reducedMotion) return;
+    const prev = pulseTimers.get(cls);
+    if (prev) {
+      clearTimeout(prev);
+      timers.delete(prev);
+      pulseTimers.delete(cls);
+    }
+    node.classList.remove(cls);
+    void node.offsetWidth;
+    node.classList.add(cls);
+    const t = setTimeout(() => {
+      timers.delete(t);
+      pulseTimers.delete(cls);
+      node.classList.remove(cls);
+    }, ms);
+    timers.add(t);
+    pulseTimers.set(cls, t);
+  }
+
+  function showPhaseBanner(phaseShift) {
+    root.querySelectorAll('.dg-phase-banner').forEach(n => n.remove());
+    const banner = document.createElement('div');
+    banner.className = 'dg-phase-banner';
+    banner.setAttribute('role', 'status');
+    banner.innerHTML = `<strong>⚡ PHASE 2 · ENRAGED</strong><span>Break ${esc(phaseShift.ultimate)} with a Band 9 Spell!</span>`;
+    root.appendChild(banner);
+    later(1850, () => banner.remove());
+  }
 
   let noteTimer = 0;
   function note(text) {
     clearTimeout(noteTimer);
     el.note.textContent = text;
-    noteTimer = setTimeout(() => { el.note.textContent = ''; }, Math.max(2600, text.length * 60));
+    noteTimer = setTimeout(() => { el.note.textContent = ''; }, Math.max(3200, text.length * 60));
   }
 
   // Popups rise in the open part of the chamber, between the status strip (on a phone, the enemy plate) and the question card.
@@ -280,7 +317,12 @@ export function openTowerDungeon(host, { difficulty = 'medium', savedRun = null,
     el.diff.title = diff.band;
     el.gold.textContent = run.gold;
     el.score.textContent = run.score.toLocaleString('en-GB');
+    const hotStreak = run.streak >= 2;
+    el.streak.hidden = !hotStreak;
+    el.streak.textContent = hotStreak ? `🔥 ${run.streak} Streak` : '';
+    el.streak.title = hotStreak ? `${run.streak} correct answers in a row` : '';
     bar(el.hp, hp, run.maxHp);
+    el.hp.classList.toggle('is-low', hp > 0 && hp <= run.maxHp * 0.3);
     el.shield.textContent = `🛡️ ${shield}`;
     el.shield.classList.toggle('is-zero', !shield);
     el.focus.setAttribute('aria-label', `Focus ${run.focus} of ${run.maxFocus}`);
@@ -288,8 +330,8 @@ export function openTowerDungeon(host, { difficulty = 'medium', savedRun = null,
     el.statuses.innerHTML = statusHtml(run.statuses, 'you');
     el.relics.hidden = !run.relics.length;
     el.relics.innerHTML = run.relicList.map(r => {
-      const text = esc(`${r.name}: ${r.desc}`);
-      return `<button type="button" data-do="tip" data-v="${text}" title="${text}" aria-label="${text}">${r.icon}</button>`;
+      const tip = esc(`${r.icon} ${r.name} — ${r.desc}`);
+      return `<button type="button" data-do="tip" data-v="${tip}" title="${tip}" aria-label="${tip}">${r.icon}</button>`;
     }).join('');
     el.mapBtn.disabled = run.over || run.state === 'map';
     el.pauseBtn.disabled = run.over;
@@ -344,7 +386,8 @@ export function openTowerDungeon(host, { difficulty = 'medium', savedRun = null,
     };
     return ACTIONS.map(a => {
       const off = a.id === 'skill' ? !run.canCast : a.id === 'potion' ? !run.potions || full : false;
-      return `<button type="button" class="dg-act ${a.look}" data-do="act" data-v="${a.id}" ${key(a.key)} ${off ? 'disabled' : ''}>
+      const breakReady = a.id === 'skill' && breaks && run.canCast;
+      return `<button type="button" class="dg-act ${a.look}${breakReady ? ' is-break-ready' : ''}" data-do="act" data-v="${a.id}" ${key(a.key)} ${off ? 'disabled' : ''}>
         <strong>${a.name}${a.id === 'potion' ? ` ×${run.potions}` : ''}</strong><small>${about[a.id]}</small><kbd>${a.key}</kbd></button>`;
     }).join('');
   }
@@ -436,6 +479,8 @@ export function openTowerDungeon(host, { difficulty = 'medium', savedRun = null,
       else if (out.absorbed) float('foe', `Shield stops ${out.absorbed}`, 'shield', 1);
     }
     if (out.burn.enemy) float('foe', `🔥 -${out.burn.enemy}`, 'dmg', 2);
+    if (out.damage > 0 || out.burn.enemy > 0) pulse(el.plate, 'is-hit', 320);
+    if (out.crit || (asked.action === 'skill' && right) || out.interrupted) pulse(root, 'is-crit-flash', 420);
     const foe = before.foe;
     foe.hp -= out.damage + out.burn.enemy;
     foe.shield -= out.absorbed;
@@ -462,7 +507,7 @@ export function openTowerDungeon(host, { difficulty = 'medium', savedRun = null,
     const act = out.enemyAction;
     if (act.kind === 'attack' || act.kind === 'ultimate') {
       fx('enemyAttack', { dmg: act.dmg, blocked: !act.hpLost });
-      if (act.hpLost) { tone('shieldBreak'); float('you', `-${act.hpLost}`, 'dmg'); }
+      if (act.hpLost) { tone('shieldBreak'); float('you', `-${act.hpLost}`, 'dmg'); pulse(root, 'is-hurt', 380); }
       else { sfx('shield'); float('you', 'Blocked!', 'shield'); }
     } else if (act.kind === 'block') {
       sfx('shield');
@@ -473,13 +518,14 @@ export function openTowerDungeon(host, { difficulty = 'medium', savedRun = null,
       sfx('bossRoar');
       float('foe', 'Charging…', 'crit');
     }
-    if (out.reflected) float('foe', `Reflected -${out.reflected}`, 'dmg');
-    if (out.burn.player) float('you', `🔥 -${out.burn.player}`, 'dmg', 1);
+    if (out.reflected) { float('foe', `Reflected -${out.reflected}`, 'dmg'); pulse(el.plate, 'is-hit', 320); }
+    if (out.burn.player) { float('you', `🔥 -${out.burn.player}`, 'dmg', 1); if (!act.hpLost) pulse(root, 'is-hurt', 380); }
     if (out.survived) float('you', 'Gilded Bookmark!', 'heal', 2);
     if (out.phaseShift) {
       fx('setBossPhase', 2);
       sfx('bossRoar');
       float('foe', 'PHASE 2 · ENRAGED', 'crit', 1);
+      showPhaseBanner(out.phaseShift);
     }
     el.log.textContent = foeLine(out, foe);
     syncHud();
@@ -612,6 +658,7 @@ export function openTowerDungeon(host, { difficulty = 'medium', savedRun = null,
       <div class="dg-row">
         <button type="button" class="dg-go" data-do="again" ${key(1)}>New Run</button>
         <button type="button" class="dg-alt" data-do="quit" ${key(2)}>Return to Title</button>
+        ${IS_DLC ? `<button type="button" class="dg-alt" data-do="exitDlc" ${key(3)}>Return to Voyage</button>` : ''}
       </div>
       ${run.missed.length ? `<h3>Linkers to review</h3><ul class="dg-missed">${run.missed.map(m => `<li>
         <span><b>${esc(m.linker)}</b>${esc(m.sentence)}<small>${esc(m.explain)}</small></span>${hearButton(bank.get(m.id))}</li>`).join('')}</ul>`
@@ -654,7 +701,9 @@ export function openTowerDungeon(host, { difficulty = 'medium', savedRun = null,
 
   function begin(next, card) {
     clearTimers();
-    root.querySelectorAll('.dg-float').forEach(f => f.remove());
+    root.classList.remove('is-hurt', 'is-crit-flash');
+    el.plate.classList.remove('is-hit');
+    root.querySelectorAll('.dg-float, .dg-phase-banner').forEach(f => f.remove());
     host.hush?.();
     run = next;
     slot = card;
@@ -727,8 +776,14 @@ export function openTowerDungeon(host, { difficulty = 'medium', savedRun = null,
 
   const PAUSE_PAGES = {
     menu: () => `<h2>Paused</h2><div class="dg-pause-list">
-      ${[['resume', '', 'Resume'], ['page', 'save', 'Save Game'], ['page', 'load', 'Load Game'], ['page', 'settings', 'Settings'], ['quit', '', 'Quit to Title']]
-        .map(([act, v, name], i) => `<button type="button" class="${i ? 'dg-btn' : 'dg-go'}" data-do="${act}" data-v="${v}" ${key(i + 1)}>${name}</button>`).join('')}
+      ${[
+        ['resume', '', 'Resume', 'dg-go'],
+        ['page', 'save', 'Save Game', 'dg-btn'],
+        ['page', 'load', 'Load Game', 'dg-btn'],
+        ['page', 'settings', 'Settings', 'dg-btn'],
+        ['quit', '', 'Quit to Title', 'dg-btn'],
+        ...(IS_DLC ? [['exitDlc', '', 'Return to Voyage', 'dg-alt']] : []),
+      ].map(([act, v, name, cls], i) => `<button type="button" class="${cls}" data-do="${act}" data-v="${v}" ${key(i + 1)}>${name}</button>`).join('')}
       </div><p>Your run is also saved by itself after every room and when you leave.</p>`,
     save: () => `<h2>Save Game</h2>${slotsHtml('save')}`,
     load: () => `<h2>Load Game</h2>${slotsHtml('load')}`,
@@ -796,12 +851,23 @@ export function openTowerDungeon(host, { difficulty = 'medium', savedRun = null,
     load: v => loadGame(Number(v)),
     toggle: k => { host.toggle(k); sfx('menuMove'); showPause('settings'); },
     quit: () => { sfx('menuSelect'); close(); },
+    exitDlc: () => {
+      persist();
+      host.hush?.();
+      try { music.stop?.(); } catch (_) {}
+      close();
+      if (typeof window.__psMenu?.exitDlc === 'function') {
+        window.__psMenu.exitDlc();
+      } else {
+        try { window.parent?.postMessage?.({ type: 'dlc-exit' }, location.origin); } catch (_) {}
+      }
+    },
     again: () => { sfx('menuSelect'); begin(new TowerDungeonRun(items, { difficulty: run.difficulty }), -1); },
     act: chooseAction,
     answer: answerChallenge,
     back: backToMoves,
     hear: text => say(text, true),
-    tip: note,
+    tip: text => { sfx('menuMove'); note(text); },
     node: enterNode,
     relic: takeRelic,
     gold: () => takeRelic(null),
@@ -855,6 +921,9 @@ export function openTowerDungeon(host, { difficulty = 'medium', savedRun = null,
     delete window.__towerDungeon;
     clearTimers();
     clearTimeout(noteTimer);
+    root.classList.remove('is-hurt', 'is-crit-flash');
+    el.plate.classList.remove('is-hit');
+    root.querySelectorAll('.dg-float, .dg-phase-banner').forEach(f => f.remove());
     cancelAnimationFrame(raf);
     sizes.disconnect();
     window.removeEventListener('keydown', onKey, true);

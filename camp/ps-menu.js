@@ -8,6 +8,7 @@ import {
 
 const EXTRA_STYLE_ID = 'ps-menu-extra-css';
 const OTHER_OVERLAY_SELECTOR = '#tower-dungeon, .dg-root, #tower-camp, #tower-duel, #tower-obs3d, #tower-run';
+const CAMP_SAVE_KEY = 'ielts_tower_camp_v1';
 
 const DIFF_ORDER = ['easy', 'medium', 'hard', 'extreme'];
 const DIFF_FALLBACKS = {
@@ -170,6 +171,7 @@ function extractSaveMeta(raw) {
   const hpVal = src.hp ?? p.hp ?? hero.hp;
   const maxHpVal = src.maxHp ?? p.maxHp ?? hero.maxHp;
   const goldVal = src.gold ?? p.gold ?? hero.gold ?? src.coins ?? p.coins ?? 0;
+  const scoreVal = src.score ?? p.score ?? hero.score ?? 0;
 
   let relics = 0;
   const relicSource = src.relics ?? p.relics ?? hero.relics ?? src.relicCount ?? p.relicCount;
@@ -188,6 +190,7 @@ function extractSaveMeta(raw) {
     hp: Number.isFinite(Number(hpVal)) ? Number(hpVal) : null,
     maxHp: Number.isFinite(Number(maxHpVal)) ? Number(maxHpVal) : null,
     gold: Number.isFinite(Number(goldVal)) ? Number(goldVal) : 0,
+    score: Number.isFinite(Number(scoreVal)) ? Number(scoreVal) : 0,
     relics,
     savedAt,
     payload: payload || src,
@@ -359,13 +362,15 @@ export function createTowerPsMenu(host = {}) {
 
   const esc = typeof host?.esc === 'function' ? host.esc : defaultEsc;
   const playTone = createFallbackTone(host);
+  const IS_DLC = Boolean(window.__isDlcMode) || new URLSearchParams(location.search).has('dlc') || (window.self !== window.top);
+  document.body.classList.toggle('is-dlc-mode', IS_DLC);
 
   const stale = document.getElementById('ps-menu');
   if (stale) stale.remove();
 
   const root = document.createElement('div');
   root.id = 'ps-menu';
-  root.className = 'ps-menu';
+  root.className = IS_DLC ? 'ps-menu is-dlc-mode' : 'ps-menu';
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-label', 'Tower of Cohesion Title Screen');
@@ -376,6 +381,7 @@ export function createTowerPsMenu(host = {}) {
       <img src="art/reunion-citadel.jpg" alt="" decoding="async">
       <canvas class="ps-stars" aria-hidden="true"></canvas>
     </div>
+    ${IS_DLC ? '<button type="button" class="ps-back-base" data-dlc-exit>← Base Game · Voyage</button>' : ''}
     <div class="ps-shell">
       <header class="ps-brand">
         <div class="ps-crest" aria-hidden="true">
@@ -385,6 +391,7 @@ export function createTowerPsMenu(host = {}) {
             <path d="M18 3.5L22.2 8.6L18 7.2L13.8 8.6L18 3.5Z" fill="#ffd470"/>
           </svg>
         </div>
+        ${IS_DLC ? '<span class="ps-dlc-pill">STORY EXPANSION DLC</span>' : ''}
         <h1 class="ps-title">Tower of Cohesion</h1>
         <p class="ps-subtitle">IELTS Dungeon Roguelike · Cohesion Labyrinth</p>
         <div class="ps-brand-meta">
@@ -392,11 +399,14 @@ export function createTowerPsMenu(host = {}) {
         </div>
       </header>
       <div class="ps-list" role="menu" aria-label="Title Menu">
-        ${MENU_ITEMS.map((item, idx) => `
+        ${MENU_ITEMS.map((item, idx) => {
+          const itemLabel = (item.id === 'quit' && IS_DLC) ? 'Return to Voyage' : item.label;
+          return `
           <button type="button" class="ps-item" role="menuitem" data-ps-action="${item.id}" data-ps-index="${idx}">
-            <span>${esc(item.label)}</span>
+            <span>${esc(itemLabel)}</span>
           </button>
-        `).join('')}
+        `;
+        }).join('')}
       </div>
       <div class="ps-hint" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd> / <kbd>W</kbd><kbd>S</kbd> Navigate · <kbd>Enter</kbd> Select · <kbd>Esc</kbd> Back</div>
     </div>
@@ -420,6 +430,7 @@ export function createTowerPsMenu(host = {}) {
   document.body.appendChild(root);
 
   const diffBadgeEl = root.querySelector('[data-ps-diff-badge]');
+  const dlcExitBtn = root.querySelector('[data-dlc-exit]');
   const itemBtns = Array.from(root.querySelectorAll('.ps-list > .ps-item'));
   const subWrap = root.querySelector('.ps-sub-wrap');
   const subpanel = root.querySelector('.ps-subpanel');
@@ -433,6 +444,7 @@ export function createTowerPsMenu(host = {}) {
   let curtainOpenedAt = 0;
   let statusMsg = null;
   let launching = false;
+  let mounted = false;
   let starRaf = 0;
   let starLast = 0;
 
@@ -621,6 +633,63 @@ export function createTowerPsMenu(host = {}) {
     if (activeSub) renderSubpanel();
   }
 
+  function readCampStats() {
+    let raw = null;
+    try {
+      raw = typeof host?.load === 'function'
+        ? host.load(CAMP_SAVE_KEY)
+        : (typeof localStorage !== 'undefined' ? localStorage.getItem(CAMP_SAVE_KEY) : null);
+    } catch (_) {}
+    try {
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        ascent: Math.max(0, Number(parsed?.ascent) || 0),
+        summited: Boolean(parsed?.summited),
+        duelWins: Math.max(0, Number(parsed?.duelWins) || 0),
+      };
+    } catch (_) {
+      return { ascent: 0, summited: false, duelWins: 0 };
+    }
+  }
+
+  function emitDlcStatus(type = 'dlc-status') {
+    if (!IS_DLC) return;
+    try {
+      const live = liveSnapshot();
+      const target = live ? { meta: extractSaveMeta(live) } : getContinueTarget();
+      const meta = target?.meta || null;
+      const camp = readCampStats();
+      const status = {
+        hasSave: safeHasAnySave(),
+        difficulty: currentDifficultyId(),
+        act: meta?.act ?? 0,
+        floor: meta?.floor ?? 0,
+        hp: meta?.hp ?? 0,
+        maxHp: meta?.maxHp ?? 0,
+        score: meta?.score ?? 0,
+        relicsCount: meta?.relics ?? 0,
+        ascent: camp.ascent,
+        summited: camp.summited,
+        duelWins: camp.duelWins,
+      };
+      window.parent?.postMessage?.({ type, status }, location.origin);
+    } catch (_) {}
+  }
+
+  function exitToBaseGame() {
+    try {
+      const progress = liveSnapshot() || safeLoadAuto()?.payload;
+      if (progress) saveAuto(progress);
+      persistDifficulty(currentDifficultyId());
+    } catch (_) {}
+    try { host?.hush?.(); } catch (_) {}
+    try {
+      document.querySelectorAll('audio').forEach((a) => { a.pause(); a.currentTime = 0; });
+    } catch (_) {}
+    emitDlcStatus('dlc-status');
+    try { window.parent?.postMessage?.({ type: 'dlc-exit' }, location.origin); } catch (_) {}
+  }
+
   function refresh() {
     const diff = resolveDifficulty(currentDifficultyId());
     if (diffBadgeEl) {
@@ -645,6 +714,7 @@ export function createTowerPsMenu(host = {}) {
     if (activeSub && !curtainOpen) {
       renderSubpanel();
     }
+    if (mounted) emitDlcStatus('dlc-status');
   }
 
   async function launchDungeon({ difficulty, savedRun = null, slotIndex = null } = {}) {
@@ -948,7 +1018,11 @@ export function createTowerPsMenu(host = {}) {
     if (actionId === 'save') { playTone('correct', 1); openSub('save', { silent: true }); return; }
     if (actionId === 'load') { playTone('correct', 1); openSub('load', { silent: true }); return; }
     if (actionId === 'settings') { playTone('correct', 1); openSub('settings', { silent: true }); return; }
-    if (actionId === 'quit') { playTone('correct', 1); openSub('quit', { silent: true }); }
+    if (actionId === 'quit') {
+      if (IS_DLC) { exitToBaseGame(); return; }
+      playTone('correct', 1);
+      openSub('quit', { silent: true });
+    }
   }
 
   function show() {
@@ -1002,6 +1076,10 @@ export function createTowerPsMenu(host = {}) {
     syncReturnButton(true);
   }
 
+  if (dlcExitBtn) {
+    dlcExitBtn.addEventListener('click', () => exitToBaseGame());
+  }
+
   // Mouse hover & click on the 6 main menu items
   itemBtns.forEach((btn, idx) => {
     btn.addEventListener('pointerenter', () => {
@@ -1019,7 +1097,7 @@ export function createTowerPsMenu(host = {}) {
     });
     btn.addEventListener('click', () => {
       if (isItemDisabled(idx)) return;
-      host?.audio?.();
+      if (!(IS_DLC && btn.dataset.psAction === 'quit')) host?.audio?.();
       selectIndex(idx, { focusDom: false, silent: true });
       activateMenuItem(btn.dataset.psAction);
     });
@@ -1086,6 +1164,7 @@ export function createTowerPsMenu(host = {}) {
       if (!loaded) return;
       playTone('correct', 1);
       persistDifficulty(loaded.meta.difficulty);
+      emitDlcStatus('dlc-status');
       launchDungeon({
         difficulty: loaded.meta.difficulty,
         savedRun: loaded.payload,
@@ -1212,8 +1291,9 @@ export function createTowerPsMenu(host = {}) {
       e.preventDefault();
       e.stopPropagation();
       if (!isItemDisabled(focusedIndex)) {
-        host?.audio?.();
-        activateMenuItem(MENU_ITEMS[focusedIndex].id);
+        const chosenId = MENU_ITEMS[focusedIndex].id;
+        if (!(IS_DLC && chosenId === 'quit')) host?.audio?.();
+        activateMenuItem(chosenId);
       }
       return;
     }
@@ -1228,13 +1308,79 @@ export function createTowerPsMenu(host = {}) {
     }
   }
 
+  function applyDlcSync(data) {
+    if (!data || typeof data !== 'object') return;
+    if (typeof data.difficulty === 'string' && data.difficulty) {
+      persistDifficulty(data.difficulty);
+    }
+    const sound = data.sound;
+    if (sound && typeof sound === 'object' && host?.config) {
+      if (typeof sound.effects === 'boolean' && Boolean(host.config.sound) !== sound.effects) {
+        if (typeof host.toggle === 'function') host.toggle('sound');
+        else host.config.sound = sound.effects;
+      }
+      if (typeof sound.voice === 'boolean' && Boolean(host.config.voice) !== sound.voice) {
+        if (typeof host.toggle === 'function') host.toggle('voice');
+        else {
+          host.config.voice = sound.voice;
+          if (!sound.voice) host?.hush?.();
+        }
+      }
+    }
+    refresh();
+  }
+
+  function handleDlcCommand(action) {
+    const act = String(action || '').toLowerCase();
+    if (act === 'continue') {
+      if (window.__towerDungeon) return;
+      const target = getContinueTarget();
+      if (target) launchDungeon(target);
+      else show();
+      return;
+    }
+    if (act === 'new') {
+      if (window.__towerDungeon) {
+        try { window.__towerDungeon.close(); } catch (_) {}
+      }
+      if (!isVisible()) show();
+      openSub('new', { silent: true });
+      return;
+    }
+    if (act === 'title') {
+      if (window.__towerDungeon) {
+        try { window.__towerDungeon.close(); } catch (_) {}
+      }
+      show();
+      closeSub({ silent: true });
+    }
+  }
+
+  if (IS_DLC) {
+    window.addEventListener('message', (e) => {
+      if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
+      if (e.data.type === 'dlc-sync') {
+        applyDlcSync(e.data);
+      } else if (e.data.type === 'dlc-command') {
+        handleDlcCommand(e.data.action);
+      }
+    });
+  }
+
   window.addEventListener('keydown', onKeyDown, true);
   window.addEventListener('resize', () => { if (isVisible()) drawStars(performance.now(), 0); });
 
-  const api = { show, hide, openSub, closeSub, isVisible, refresh };
+  const api = { show, hide, openSub, closeSub, isVisible, refresh, emitDlcStatus, exitDlc: exitToBaseGame };
   activeInstance = api;
-  window.__psMenu = { show, hide, openSub, closeSub, selectIndex, refresh, isVisible };
+  window.__psMenu = { show, hide, openSub, closeSub, selectIndex, refresh, isVisible, emitDlcStatus, exitDlc: exitToBaseGame };
 
   show();
+  mounted = true;
+  emitDlcStatus('dlc-ready');
+
+  const launchParam = new URLSearchParams(location.search).get('launch');
+  if (launchParam) {
+    handleDlcCommand(launchParam);
+  }
   return api;
 }

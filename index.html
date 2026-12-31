@@ -10345,6 +10345,28 @@
     renderRunCard();
     renderCampCard();
 
+    // Built-in Story Expansion DLC detection & same-origin parent audio/difficulty sync
+    const DLC_MODE = new URLSearchParams(location.search).has('dlc') || (window.self !== window.top);
+    window.__isDlcMode = DLC_MODE;
+    document.body.classList.toggle('is-dlc-mode', DLC_MODE);
+    if (DLC_MODE) {
+      window.addEventListener('message', (e) => {
+        if (e.origin !== location.origin || !e.data || e.data.type !== 'dlc-sync') return;
+        const { sound, difficulty } = e.data;
+        if (sound && typeof sound === 'object' && window.towerHost?.config) {
+          if (typeof sound.effects === 'boolean' && Boolean(window.towerHost.config.sound) !== sound.effects) {
+            window.towerHost.toggle('sound');
+          }
+          if (typeof sound.voice === 'boolean' && Boolean(window.towerHost.config.voice) !== sound.voice) {
+            window.towerHost.toggle('voice');
+          }
+        }
+        if (typeof difficulty === 'string' && ['easy', 'medium', 'hard', 'extreme'].includes(difficulty.toLowerCase())) {
+          storageSet('ielts_tower_difficulty_v1', difficulty.toLowerCase());
+        }
+      });
+    }
+
     // PlayStation RPG Title Menu boot (loads camp/camp.css + camp/ps-menu.js lazily)
     (function bootPsTitleMenu() {
       const returnBtn = document.getElementById('btn-ps-title');
@@ -10359,6 +10381,7 @@
         });
       };
       const openPsMenu = async () => {
+        const created = !menuPromise;
         if (!menuPromise) {
           menuPromise = (async () => {
             const [, mod] = await Promise.all([ensureCampCss(), import('./camp/ps-menu.js')]);
@@ -10372,7 +10395,7 @@
           });
         }
         const menu = await menuPromise;
-        if (menu) menu.show();
+        if (menu && !created) menu.show();
         return menu;
       };
       if (returnBtn) {
@@ -10390,7 +10413,7 @@
     // ==================== INSTALLABLE APP ====================
     // Offline support (service worker), an "Install app" button, the offline-download progress and the update notice.
     (function installableApp() {
-      const APP_BUILD = '3ef16ab232';
+      const APP_BUILD = '9c7bfcf012';
       const ua = navigator.userAgent || '';
       const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       const isMacSafari = !isIOS && /Macintosh/.test(ua) && /Version\/\d+.*Safari\//.test(ua) && !/Chrome|Chromium|Edg\/|Firefox|OPR\//.test(ua);
@@ -10471,9 +10494,10 @@
       const topBar = document.getElementById('btn-lexicon');
       if (topBar && topBar.parentElement) topBar.parentElement.insertBefore(installBtn, topBar);
 
+      const isDlc = Boolean(window.__isDlcMode) || new URLSearchParams(location.search).has('dlc') || (window.self !== window.top);
       const canShowHelp = () => isIOS || isMacSafari;
       function refreshInstallButton() {
-        const show = !isStandalone() && (!!deferredPrompt || canShowHelp());
+        const show = !isDlc && !isStandalone() && (!!deferredPrompt || canShowHelp());
         installBtn.classList.toggle('hidden', !show);
       }
 
@@ -10549,7 +10573,8 @@
       refreshInstallButton();
 
       // ---------- service worker: offline copy + updates ----------
-      const swAllowed = 'serviceWorker' in navigator &&
+      // When embedded as a same-origin Story Expansion DLC, let the host Voyage PWA Service Worker remain sole controller.
+      const swAllowed = !isDlc && 'serviceWorker' in navigator &&
         (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
       if (!swAllowed) return;
 
